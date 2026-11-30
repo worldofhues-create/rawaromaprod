@@ -23,11 +23,12 @@ import { verifyBody } from './signing.js';
 import {
   validateEnvelope, INBOUND_FROM_ALEMBIC, decideInbound, decideAcceptance,
   validateInboundPayload, isPermanentDbError, BRIDGE_CODES, normalizeRequirementPayload, requirementHoldOf,
+  clockSkewSeconds, BRIDGE_CLOCK_SKEW_TOLERANCE_SECONDS,
   type LocalStatus, type BridgeEnvelope, type NormalizedRequirementFields,
 } from './contract.js';
 import { convertQty } from './quantity.js';
 
-const { productionRequirement, inboundEvent, connectorConfig, outbox } = bridgeSchema;
+const { productionRequirement, inboundEvent, connectorConfig, outbox, auditEvents } = bridgeSchema;
 
 /** The transaction handle every apply step runs on (M4: one tx per inbound event). */
 type Tx = Parameters<Parameters<BridgeDb['transaction']>[0]>[0];
@@ -128,6 +129,18 @@ export class ImporterService {
 
       if (inserted.length === 0) {
         return { status: 200, body: { outcome: 'already_seen' } };
+      }
+
+      // FIX-RP E259: a sender clock far from ours is put on file once per event (not per
+      // duplicate). It changes nothing about the decision below, which is by version.
+      const skew = clockSkewSeconds(env.occurredAt, new Date());
+      if (skew !== null) {
+        await tx.insert(auditEvents).values({
+          actorId: null, action: 'bridge.clock_skew', entityType: 'bridge_inbound_event', entityId: env.eventId,
+          after: { eventId: env.eventId, type: env.type, aggregateId: env.aggregate.id, occurredAt: env.occurredAt,
+            skewSeconds: skew, toleranceSeconds: BRIDGE_CLOCK_SKEW_TOLERANCE_SECONDS },
+          occurredAt: new Date(),
+        });
       }
 
       const existing = (await tx.select().from(productionRequirement)

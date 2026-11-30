@@ -464,6 +464,24 @@ export interface InboundDecisionInput {
   readonly eventType: string;
 }
 
+/**
+ * FIX-RP E259: how far ALEMBIC's `occurred_at` may sit from the factory's clock before it is a
+ * discrepancy worth recording. The same 300 s window the signed bridge already allows a timestamp
+ * (internal-bridge-signing.ts). Ordering never depends on it: an event applies by its
+ * per-requirement `version` (decideInbound), so a wrong clock on either side cannot reorder state.
+ * It is recorded so somebody fixes the clock before a time-bound rule (a need-by date, an expiry)
+ * is judged on it.
+ */
+export const BRIDGE_CLOCK_SKEW_TOLERANCE_SECONDS = 300;
+
+/** Seconds `occurredAt` is ahead of (+) or behind (-) `now`; null when it is within tolerance or unparseable. */
+export function clockSkewSeconds(occurredAt: string, now: Date): number | null {
+  const t = Date.parse(occurredAt);
+  if (!Number.isFinite(t)) return null;
+  const s = Math.round((t - now.getTime()) / 1000);
+  return Math.abs(s) > BRIDGE_CLOCK_SKEW_TOLERANCE_SECONDS ? s : null;
+}
+
 export type InboundDecision =
   | { readonly action: 'duplicate' }
   | { readonly action: 'unknown_aggregate' }

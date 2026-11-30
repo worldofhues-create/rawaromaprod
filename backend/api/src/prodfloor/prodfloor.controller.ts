@@ -75,6 +75,11 @@ export class ProdfloorController {
   param(@Param('id') id: string, @Body() b: B, @CurrentUser() p: AuthPrincipal) { return this.qc.updateParameter(id, b, p); }
 
   /* QC rounds */
+  /** FIX-RP P33: recurring QC failures by checkpoint, material and supplier. */
+  @Permissions('quality:qc_inspections:read')
+  @Get('v1/prodfloor/qc/recurring')
+  recurring(@Query() q: { days?: string; min?: string }) { return this.qc.recurring(q); }
+
   @Permissions('quality:qc_inspections:read')
   @Get('v1/prodfloor/qc/batches/:id')
   qcBatch(@Param('id') id: string) { return this.qc.batch(id); }
