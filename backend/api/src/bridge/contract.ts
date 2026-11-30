@@ -89,6 +89,9 @@ export const OUTBOUND_TO_ALEMBIC = [
   // riding on it so their commitment is re-read there. backend-kernel events/payables-facts.ts
   // emitPurchaseOrderDeliveryDateChanged. ALEMBIC accepts it on st8/fix-rp-2.
   'procurement.po.delivery_date_changed',
+  // E211 (ALEMBIC QA-D-806): raw materials issued to a batch, the batch's totals only (no lot, material or
+  // line quantity: that is the formula). consumption.service.ts emitBatchIssued. ALEMBIC accepts it on st8/fix-rp-3.
+  'production.batch.issued',
   // IMPORT-RP-COST (owner 2026-11-13, LD-156): a material's purchase price as recorded (a sheet or the
   // screen), for Books. One fact per price row; its own aggregate (`material_cost`, the price row's
   // id). Body: api/src/imports/purchase-price.service.ts costFact(). Never a formula or a quantity.

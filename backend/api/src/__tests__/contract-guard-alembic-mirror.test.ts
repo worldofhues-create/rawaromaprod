@@ -42,6 +42,9 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
   // QA-D-852 (E080): alembic st8/fix-rp-2 @ 6b063ebf8 packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES
   // (migration 1680). Not yet on ALEMBIC's release branch: until it is, a sent fact parks there and is re-sent.
   'procurement.po.delivery_date_changed',
+  // E211 (QA-D-806): alembic st8/fix-rp-3 @ 171a63476 packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES
+  // (migration 1721). Not yet on ALEMBIC's release branch: until it is, a sent fact parks there and is re-sent.
+  'production.batch.issued',
   // FACTORY-DOCS: alembic st4/docs-auto @ 1ac64c85a packages/domain/src/bridge/envelope.ts:46 (handleGcmsFact,
   // apps/api/src/compliance/gcms.ts). Not yet on ALEMBIC's release branch: until it is, a sent fact parks here.
   'qc.gcms.attached',

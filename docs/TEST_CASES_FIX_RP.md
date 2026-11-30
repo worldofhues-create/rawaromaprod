@@ -86,6 +86,10 @@ All 10 `tc-*.test.ts` files and the touched regression files were run in one inv
 - **Typecheck:** `tsc --noEmit` passed, with exit code 0, in both `backend/api` and
   `backend/cluster-procurement`.
 
+## E211 (ALEMBIC QA-D-806), 2026-12-01
+
+`production.batch.issued` is written to the bridge outbox in the material-issue debit's own transaction (`consumption.service.ts` "emitBatchIssued"). It carries the batch's totals only: issue and order ids, the order number, the line count, total integer mg and the cost at the PO rates of the lots taken (rounded once to the paisa; null with `not_on_file` when a lot has no rupee PO rate). No lot, material, line quantity or share is sent, because a batch's issue line by line is its formula. ALEMBIC accepts it on st8/fix-rp-3 and posts raw -> WIP. Test: `tc-production-batch-issued.test.ts` 3/3. `bridge-poison.test.ts` now sets aside outbox rows other files left unsent before it starts, because a single drain sends only the 50 oldest.
+
 ## PostGIS-only tests (run 2026-12-01)
 
 `auto-draft-list-order.test.ts` 4/4 and `automation-app-role-grants.test.ts` 5/5, against a throwaway Postgres 17 + PostGIS on port 5030. Nothing to fix.
