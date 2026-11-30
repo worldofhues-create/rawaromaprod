@@ -25,7 +25,7 @@ Postgres 14 database named `relgate_rp_*`, one test file at a time, with
 | P09 | tc-bridge-requirements: "P09: a requirement is transmitted in, acknowledged out, and reconciled by ALEMBIC…" | proven | PASS |
 | E068 | tc-bridge-requirements: "E068: a signed requirement is accepted and acknowledged…", "E068 contract: …golden envelope" | proven | PASS |
 | E069 | tc-bridge-requirements: "E069: ALEMBIC re-sending a requirement whose response was lost creates no second requirement…" | proven | PASS |
-| E204 | tc-bridge-requirements: "E204: two tenants' requirements share the factory…" | proven | PASS on the RawProd side. The Alembic gap is QA-D-840 |
+| E204 | tc-bridge-requirements: "E204: two tenants' requirements share the factory…" | proven | PASS. ALEMBIC now refuses an event naming another tenant (QA-D-840, alembic st8/fix-rp-2 @ af822c080) |
 | E259 | tc-bridge-requirements: "E259: an event stamped by a clock far from the factory's…" | built: `bridge.clock_skew` audit, ordering by version | PASS |
 | E260 | tc-bridge-requirements: "E260: ALEMBIC unreachable: the factory's work commits, acknowledgements queue…" | proven | PASS |
 | E250 | tc-platform-kiosk-revoke: "E250: a kiosk revoked from the desk is refused on its next protected action…" | proven | PASS |
@@ -46,12 +46,12 @@ Postgres 14 database named `relgate_rp_*`, one test file at a time, with
 | E077 | tc-procurement-po: "E077: a PO over the configured threshold names its independent approvers…" | built: `GET v1/purchase-orders/:id/approval-route` | PASS |
 | E078 | tc-procurement-po: two "E078: …" tests | fixed: a PO at `PENDING_L2_APPROVAL` was never chased | PASS |
 | E079 | tc-procurement-po: two "E079: …" tests | fixed: the PO went to our own staff only, never to the supplier | PARTIAL-PROVIDER (Resend, the real send) |
-| E080 | tc-procurement-po: "E080: a supplier date change is recorded beside the old promise…" | built: `POST v1/purchase-orders/:id/delivery-date` | PASS on the RawProd side. Alembic does not receive the event yet: QA-D-852 |
+| E080 | tc-procurement-po: "E080: a supplier date change is recorded beside the old promise…" | built: `POST v1/purchase-orders/:id/delivery-date` | PASS. Sent to ALEMBIC as `procurement.po.delivery_date_changed` (QA-D-852, alembic st8/fix-rp-2 @ 6b063ebf8) |
 | E081 | tc-procurement-po: "E081: goods arriving against an open PO open a receiving task…" | proven | PASS |
 | E082 | tc-procurement-po: "E082: a quantity mismatch is held, not absorbed…" | proven | PASS |
 | E083 | tc-procurement-po: "E083: a new lot is born with its own identity in QUARANTINE…" | proven | PASS |
 | E232 | tc-procurement-suppliers: five "E232: …" tests | built: `GET v1/supplier-performance` and the signed fact `supplier_performance` | PASS (Alembic side: QA-D-851) |
-| E024 | tc-production-capacity: two "E024: …" tests | built: the signed fact `ready_date` | PASS on the RawProd side. The promise engine does not read it yet: QA-D-853 |
+| E024 | tc-production-capacity: two "E024: …" tests | built: the signed fact `ready_date` | PASS. ALEMBIC's late-deliveries answer reads it (QA-D-853, alembic st8/fix-rp-2 @ 6b063ebf8) |
 | E231 | tc-production-capacity: two "E231: …" tests | built: the signed fact `manufacture_next` | PASS (Alembic side: QA-D-850) |
 | E085 | tc-production-formula: "E085: an accepted requirement resolves to the product's approved formula version…" | proven | PASS |
 | E086 | tc-production-formula and tc-vault-versions: "E086: …" | proven | PASS |
@@ -86,16 +86,16 @@ All 10 `tc-*.test.ts` files and the touched regression files were run in one inv
 - **Typecheck:** `tsc --noEmit` passed, with exit code 0, in both `backend/api` and
   `backend/cluster-procurement`.
 
+## PostGIS-only tests (run 2026-12-01)
+
+`auto-draft-list-order.test.ts` 4/4 and `automation-app-role-grants.test.ts` 5/5, against a throwaway Postgres 17 + PostGIS on port 5030. Nothing to fix.
+
 ## Left
 
 - **E114:** a feed from a QC instrument, which needs a documented device contract.
 - **E079:** a live send through Resend.
 - **E090:** the station side.
-- **QA-D-840:** the Alembic webhook does not compare the envelope's `org_id` with the tenant of the
-  endpoint.
-- **QA-D-852:** carry `procurement.po.delivery_date_changed` to Alembic, and recompute the
-  promise there.
-- **QA-D-853:** the promise engine should read `ready_date`.
+- **QA-D-840, QA-D-852, QA-D-853:** fixed on alembic `st8/fix-rp-2`. Before deploy, confirm RawProd production's `ALEMBIC_ASSERTION_TENANT_ID`, when set, is ALEMBIC's tenant id: `fallbackOrgId` stamps it on facts with no requirement, and ALEMBIC now refuses any other.
 - **Web screens:** none exist yet for supplier options, supplier performance, the approval route, the
   delivery-date change or the recurring-failures route.
 - **A superseded version and the instruction route:** once a new formula version is approved,

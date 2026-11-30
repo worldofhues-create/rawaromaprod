@@ -76,7 +76,7 @@ export {
   type MaterialChangeKind,
   type SupplierRule,
 } from './continuity.js';
-export { emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitGoodsReceiptFact } from './payables-facts.js';
+export { emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitGoodsReceiptFact, emitPurchaseOrderDeliveryDateChanged } from './payables-facts.js';
 // PROM-3 / PROM-6: one batch's process record, as ALEMBIC is told it.
 export { qcPromiseBlockOf, restRecordOf, fgPromiseBlockOf } from './lot-promise.js';
 export {

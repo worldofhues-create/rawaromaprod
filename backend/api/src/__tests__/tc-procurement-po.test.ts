@@ -5,6 +5,7 @@
  * (Resend, behind EmailTransport) is the part these tests cannot reach.
  */
 import { test, before, after } from 'node:test';
+import { OUTBOUND_TO_ALEMBIC } from '../bridge/contract.js';
 import assert from 'node:assert/strict';
 import { randomUUID, createHash } from 'node:crypto';
 import { ConflictException } from '@nestjs/common';
@@ -191,6 +192,14 @@ test('E080: a supplier date change is recorded beside the old promise, becomes t
   const [ev] = await s`select payload from procurement.outbox where aggregate_id = ${po} and type = 'procurement.po.delivery_date_changed'`;
   const p = typeof ev!.payload === 'string' ? JSON.parse(ev!.payload) : ev!.payload;
   assert.deepEqual([p.newDate, p.affectedOrderRefs], ['2031-02-20', [orderRef]]);
+  /* QA-D-852: the same change goes to ALEMBIC on the bridge, so the customer's commitment there is
+     re-read too. Ids, the PO number and dates only: no line, material or quantity. */
+  const [bx] = await s`select payload from bridge.outbox where aggregate_id = ${po} and type = 'procurement.po.delivery_date_changed'`;
+  assert.ok(bx, 'a bridge row for ALEMBIC');
+  const bp = typeof bx!.payload === 'string' ? JSON.parse(bx!.payload) : bx!.payload;
+  assert.deepEqual(Object.keys(bp).sort(), ['affected_order_refs', 'new_date', 'po_id', 'po_number', 'previous_date']);
+  assert.deepEqual([bp.previous_date, bp.new_date, bp.affected_order_refs], ['2031-02-01', '2031-02-20', [orderRef]]);
+  assert.ok((OUTBOUND_TO_ALEMBIC as readonly string[]).includes('procurement.po.delivery_date_changed'), 'and the relay may send it');
   // every reader takes the newest acknowledgement as the promise (poLate, supplier performance)
   const due = await s`select a.accepted_delivery_date::text d from procurement.vendor_po_ack a where a.purchase_order_id = ${po} order by a.acknowledged_dt desc nulls last limit 1`;
   assert.equal(due[0]!.d, '2031-02-20');

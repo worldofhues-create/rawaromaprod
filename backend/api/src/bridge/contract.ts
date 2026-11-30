@@ -85,6 +85,10 @@ export const OUTBOUND_TO_ALEMBIC = [
   'procurement.po.amended',
   'procurement.po.cancelled',
   'inventory.grn.created',
+  // QA-D-852 (Test_Cases E080): the supplier moved a PO's accepted date; names the ALEMBIC order refs
+  // riding on it so their commitment is re-read there. backend-kernel events/payables-facts.ts
+  // emitPurchaseOrderDeliveryDateChanged. ALEMBIC accepts it on st8/fix-rp-2.
+  'procurement.po.delivery_date_changed',
   // IMPORT-RP-COST (owner 2026-11-13, LD-156): a material's purchase price as recorded (a sheet or the
   // screen), for Books. One fact per price row; its own aggregate (`material_cost`, the price row's
   // id). Body: api/src/imports/purchase-price.service.ts costFact(). Never a formula or a quantity.

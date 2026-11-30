@@ -18,7 +18,7 @@ import {
 } from '@nestjs/common';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import type { AuthPrincipal } from '@core/backend-kernel';
-import { recordOutbox, emitPurchaseOrderFact, emitPurchaseOrderCancelled } from '@core/backend-kernel';
+import { recordOutbox, emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitPurchaseOrderDeliveryDateChanged } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import {
   PROCUREMENT_DB,
@@ -805,6 +805,8 @@ export class PoService {
          where production_order_id::text in (${sql.join(orderIds.map((o) => sql`${o}`), sql`, `)}) order by 1`)) as unknown as Array<{ orderRef: string }>).map((r) => r.orderRef);
       const payload = { purchaseOrderId: id, vendorId: po.vendorId ?? null, previousDate, newDate: body.acceptedDeliveryDate, affectedProductionOrderIds: orderIds, affectedOrderRefs: refs };
       await recordOutbox(tx, outbox, poDeliveryDateChanged, payload, id);
+      /* QA-D-852: and to ALEMBIC, so the customer's commitment there is re-read on the new date. */
+      await emitPurchaseOrderDeliveryDateChanged(tx, id, { previousDate, newDate: body.acceptedDeliveryDate, affectedOrderRefs: refs });
       return { purchaseOrder: po, ack, ...payload };
     });
   }
