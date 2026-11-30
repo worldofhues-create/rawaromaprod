@@ -53,6 +53,7 @@ const WIRED: ReadonlyArray<readonly [Ctl, string, string, string]> = [
   [FloorController, 'leftover', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/leftover'],
   [FloorController, 'step', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/steps/:seq'],
   [FloorController, 'assignMixer', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/assign'],
+  [FloorController, 'autoAssignMixer', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/auto-assign'], // FIX-RP P28/E090/E095
   [FloorController, 'completeMix', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/complete'],
   [InspectionsController, 'dispose', 'qc.release', 'POST v1/qc-inspections/:id/disposition'],
   [FactoryDeskController, 'decideQc', 'qc.release', 'POST v1/prodfloor/qc/batches/:id/rounds/:round/decision'],

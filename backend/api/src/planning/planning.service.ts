@@ -8,6 +8,8 @@
  */
 import { netQty, notTotalled, type Netted } from '@core/data-kernel';
 import { availableIn, stockPosition, unitOf } from '../inventory-view/stock-position.js';
+import { incomingSupply } from '../inventory-view/incoming-supply.js';
+import { evaluateSuppliers, supplierPerformanceFact } from '../facts/supplier-facts.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { PG_CLIENT } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
@@ -26,8 +28,14 @@ export class PlanningService {
     // STOCK2-3: on-hand, reserved and open requirements each add up in their own units, so they are
     // netted exactly in the material's unit. A material whose stock cannot be totalled shows no
     // figures and a note, and sorts first: it is the row nobody can judge from a number.
-    const rows = await this.sql<{ materialId: string; materialCode: string | null; materialName: string | null; level: string; uom: string | null; suggestedVendor: string | null }[]>`
+    const rows = await this.sql<{ materialId: string; materialCode: string | null; materialName: string | null; level: string; uom: string | null; suggestedVendor: string | null;
+      suggestedVendorId: string | null; leadTimeDays: number | null; minOrderQty: string | null; today: string; expectedBy: string | null }[]>`
       select m.material_id::text as "materialId",
+             pv.vendor_id::text as "suggestedVendorId",
+             pv.lead_time_days as "leadTimeDays",
+             pv.min_order_qty::text as "minOrderQty",
+             current_date::text as today,
+             case when pv.lead_time_days is null then null else (current_date + pv.lead_time_days)::text end as "expectedBy",
              m.material_code as "materialCode",
              m.material_name as "materialName",
              coalesce(m.reorder_level, m.min_stock, 0)::text as level,
@@ -43,6 +51,11 @@ export class PlanningService {
              ) as "suggestedVendor"
       from masterdata.material m
       left join platform.uom_master mu on mu.uom_id = m.uom_id
+      -- Test_Cases P26: the vendor to order from, its lead time and minimum (preferred mapping first).
+      left join lateral (
+        select vm.vendor_id, vm.lead_time_days, vm.min_order_qty from procurement.vendor_rm_mapping vm
+         where vm.material_id = m.material_id and upper(coalesce(vm.status, 'ACTIVE')) = 'ACTIVE'
+         order by vm.is_preferred desc nulls last, vm.created_dt asc limit 1) pv on true
       where coalesce(m.reorder_level, m.min_stock, 0) > 0`;
     const ids = rows.map((r) => r.materialId);
     const positions = await stockPosition(this.sql, ids);
@@ -53,7 +66,8 @@ export class PlanningService {
          and (sr.status is null or upper(sr.status) <> 'CLOSED')
          and upper(coalesce(sr.requirement_source, '')) <> 'REORDER_SUGGESTION'
        group by 1, 2`;
-    const items = rows.map(({ level, ...r }) => {
+    const incoming = await incomingSupply(this.sql, ids);
+    const items = rows.map(({ level, today, minOrderQty, expectedBy, ...r }) => {
       const p = positions.get(r.materialId);
       const uom = r.uom ?? unitOf(p);
       const reqs = open.filter((o) => o.material_id === r.materialId);
@@ -68,10 +82,34 @@ export class PlanningService {
         reorderLevel: Number(level), openReq: fig(openReq),
         shortage: blank === null ? null : Math.max(0, fig(short) ?? 0),
         unitNote: bad && 'refused' in bad ? notTotalled(bad) : null,
+        ...this.toOrder(blank === null ? null : Math.max(0, fig(short) ?? 0), incoming.get(r.materialId)?.parts ?? [], uom, minOrderQty, today, expectedBy),
       };
     });
     const rank = (x: { shortage: number | null }) => (x.shortage === null ? Infinity : x.shortage);
     items.sort((a, b) => rank(b) - rank(a) || String(a.materialCode).localeCompare(String(b.materialCode)));
     return { items: items.slice(0, lim), nextCursor: null };
+  }
+
+  async supplierOptions(materialId: string) {
+    return { items: await evaluateSuppliers(this.sql, materialId), nextCursor: null };
+  }
+
+  async supplierPerformance() {
+    return supplierPerformanceFact(this.sql, {});
+  }
+
+  /** Test_Cases P26 / E074: what to order, net of what is already on order (open PO balance, PR not
+   *  yet ordered), raised to the vendor's minimum; and when. `orderBy` is today when there is anything
+   *  to order (the material is already at or under its reorder level), null when nothing is; the
+   *  expected date is today plus the vendor's lead time, null when no lead time is on file -- never a
+   *  guessed one. A figure that cannot be worked out in the material's unit is null, not zero. */
+  private toOrder(shortage: number | null, onOrderParts: Parameters<typeof netQty>[0], uom: string | null, minOrderQty: string | null, today: string, expectedBy: string | null) {
+    const onOrderNet = netQty(onOrderParts, [], uom);
+    const onOrder = 'refused' in onOrderNet ? null : Number(onOrderNet.qty);
+    if (shortage === null || onOrder === null) return { onOrder, toOrder: null, orderBy: null, expectedBy: null };
+    let toOrder = Math.max(0, shortage - onOrder);
+    const moq = minOrderQty == null ? 0 : Number(minOrderQty);
+    if (toOrder > 0 && moq > toOrder) toOrder = moq;
+    return { onOrder, toOrder, orderBy: toOrder > 0 ? today : null, expectedBy: toOrder > 0 ? expectedBy : null };
   }
 }

@@ -752,11 +752,61 @@ export class FloorStationService {
       const before = await this.assignedMixer(tx, jobId);
       if (before && before !== who) {
         const [mixing] = await tx<{ n: number }[]>`select count(*)::int as n from production.floor_mix_step where floor_job_id = ${jobId} and done_dt is not null`;
-        if ((mixing?.n ?? 0) > 0) throw new ConflictException(`${j.job_no} is already being mixed by its assigned mixer.`);
+        // FIX-RP (Test_Cases E090): a batch stays with its mixer once mixing starts, UNLESS that
+        // mixer is no longer available (account suspended, role removed): the batch is then handed
+        // to an eligible mixer rather than left stranded with nobody allowed to finish it.
+        if ((mixing?.n ?? 0) > 0 && (await this.mixerAvailable(tx, before))) throw new ConflictException(`${j.job_no} is already being mixed by its assigned mixer.`);
       }
       await tx`update production.floor_job set mixer_assigned_to = ${who}, mixer_assigned_by = ${principal.userId}, mixer_assigned_dt = now() where floor_job_id = ${jobId}`;
       return { floorJobId: jobId, jobNo: j.job_no, mixerAssignedTo: who };
     });
+  }
+
+  /** FIX-RP (E090): an active account that still holds the mixer role. */
+  private async mixerAvailable(sql: Sql | TransactionSql, userId: string): Promise<boolean> {
+    const [m] = await sql<{ ok: boolean }[]>`
+      select exists (select 1 from iam.user_master u join iam.user_role_mapping urm on urm.user_id = u.user_id
+                       join iam.role_master r on r.role_id = urm.role_id
+                      where u.user_id::text = ${userId} and lower(r.role_code) = 'mixer' and coalesce(u.is_active, true)
+                        and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE' and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE') as ok`;
+    return !!m?.ok;
+  }
+
+  /** FIX-RP (Test_Cases P28, E090, E095): the mixer the system would give this batch: an available
+   *  mixer who did not pick or verify it, with the fewest batches already assigned and not finished
+   *  (ties: the one who has waited longest since their last assignment, then by id). People only. */
+  async suggestMixer(sql: Sql | TransactionSql, jobId: string): Promise<{ userId: string; name: string | null; openBatches: number } | null> {
+    const [j] = await sql<{ picked_by: string | null; verified_by: string | null }[]>`select picked_by, verified_by from production.floor_job where floor_job_id = ${jobId}`;
+    const rows = await sql<{ id: string; name: string | null; open: number; last: string | null }[]>`
+      select u.user_id::text as id, min(u.user_name) as name,
+             (select count(*)::int from production.floor_job f where f.mixer_assigned_to = u.user_id::text and f.stage <> 'DONE' and f.floor_job_id <> ${jobId}) as open,
+             (select max(f.mixer_assigned_dt)::text from production.floor_job f where f.mixer_assigned_to = u.user_id::text) as last
+        from iam.user_master u join iam.user_role_mapping urm on urm.user_id = u.user_id
+        join iam.role_master r on r.role_id = urm.role_id
+       where lower(r.role_code) = 'mixer' and coalesce(u.is_active, true) and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE'
+         and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE'
+         and u.user_id::text <> all(${[j?.picked_by ?? '', j?.verified_by ?? '']}::text[])
+       group by u.user_id
+       order by 3 asc, 4 asc nulls first, 1 asc
+       limit 1`;
+    return rows[0] ? { userId: rows[0].id, name: rows[0].name, openBatches: rows[0].open } : null;
+  }
+
+  /** POST /v1/floor/jobs/:id/mix/auto-assign — FIX-RP (P28, E090, E095): the system assigns the batch
+   *  to suggestMixer's choice, through assignMixer's own checks. Idempotent while the holder is
+   *  available; a batch whose mixer is unavailable is handed on. */
+  async autoAssignMixer(jobId: string, principal: AuthPrincipal) {
+    const held = await this.assignedMixer(this.sql, jobId);
+    if (held && (await this.mixerAvailable(this.sql, held))) {
+      const j = await this.job(jobId);
+      return { floorJobId: jobId, jobNo: j.job_no, mixerAssignedTo: held, changed: false, why: 'The assigned mixer is available, so the batch stays with them.' };
+    }
+    const pick = await this.suggestMixer(this.sql, jobId);
+    if (!pick) throw new ConflictException('No available mixer can take this batch: everyone eligible is away, or picked or verified it.');
+    const r = await this.assignMixer(jobId, pick.userId, principal);
+    return { ...r, changed: true, why: held
+      ? `The assigned mixer is not available; handed to the available mixer with the fewest open batches (${pick.openBatches}).`
+      : `Assigned to the available mixer with the fewest open batches (${pick.openBatches}).` };
   }
 
   /** GET /v1/floor/jobs/:id/mix/assignment — STAGE-2-RP (STK-38): what the supervisor's "Assign mixer"
@@ -781,7 +831,9 @@ export class FloorStationService {
       : null;
     return {
       floorJobId: jobId, jobNo: j.job_no, stage: j.stage,
-      assigned: a?.who ? { userId: a.who, name: assignedName, assignedAt: a.at, assignedBy: a.by } : null,
+      assigned: a?.who ? { userId: a.who, name: assignedName, assignedAt: a.at, assignedBy: a.by, available: await this.mixerAvailable(this.sql, a.who) } : null,
+      /** FIX-RP (P28, E090): who the system would assign (auto-assign), or null when nobody can. */
+      suggested: await this.suggestMixer(this.sql, jobId),
       /** true once a mixing step is done: the batch then stays with its mixer (assignMixer refuses a change). */
       mixingStarted: (a?.done ?? 0) > 0,
       mixers: people.map((p) => ({

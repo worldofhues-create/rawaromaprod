@@ -242,9 +242,49 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     if (!rule) return;
+    if (r.type === 'procurement.po.issued') await this.sendPoToVendor(r.id, payload);
     const intended = await this.emailsForRoles(rule.roles);
     const body = this.body(rule.subject, `A ${r.type} event needs the ${rule.roles.filter((x) => x !== 'owner').join('/') || 'owner'} team.`, payload, rule.cta, rule.screen);
     await this.deliver(r.id, r.type, rule.subject, body, intended);
+  }
+
+  /**
+   * Test_Cases E079: an issued PO goes to the SUPPLIER, not only to our own procurement team. It used to
+   * be emailed to staff alone, so a PO was "issued" with nobody outside the building told. The vendor's
+   * contact email on file gets the PO number, date and total and is asked to acknowledge with a delivery
+   * date (the acknowledgement is tracked: ACKNOWLEDGED on the PO, and the ack-overdue scan below chases
+   * it). No line, material or quantity is put in the mail. A vendor with no email on file is said to the
+   * procurement team instead, so the PO is sent by hand rather than silently not at all. One send per
+   * issued event, ever (its own event id on the notification log).
+   */
+  private async sendPoToVendor(outboxId: string, payload: Record<string, unknown>): Promise<void> {
+    const poId = typeof payload.purchaseOrderId === 'string' ? payload.purchaseOrderId : null;
+    if (!poId) return;
+    const eventId = this.synthId(`po-vendor:${outboxId}`);
+    const done = (await this.sql`select 1 from platform.notification_log where event_id = ${eventId} and status in ('SENT', 'LOGGED')`) as unknown as unknown[];
+    if (done.length) return;
+    const [po] = (await this.sql`
+      select po.po_number, po.order_date::text as order_date, po.total_amount::text as total, v.vendor_name, nullif(trim(v.contact_email), '') as email
+        from procurement.purchase_order po left join procurement.vendor_details v on v.vendor_id = po.vendor_id
+       where po.purchase_order_id = ${poId}`) as Array<{ po_number: string | null; order_date: string | null; total: string | null; vendor_name: string | null; email: string | null }>;
+    if (!po) return;
+    const number = po.po_number ?? poId;
+    if (!po.email) {
+      await this.condition(`po-vendor-missing:${outboxId}`, 'procurement.po.vendor_unreachable', `PO ${number} issued: the vendor has no email on file`,
+        `Purchase order ${number} was issued, but ${po.vendor_name ?? 'its vendor'} has no contact email on file, so it was not sent.`, { poNumber: number }, ['procurement', 'owner'],
+        'Send the PO to the vendor by hand, and add the vendor\'s email so the next one goes by itself.', 'Purchase orders');
+      return;
+    }
+    const subject = `Purchase order ${number} from Raw Aroma Chem`;
+    const body = [
+      `Dear ${po.vendor_name ?? 'supplier'},`,
+      '',
+      `Raw Aroma Chem has issued purchase order ${number}${po.order_date ? ` dated ${po.order_date}` : ''}${po.total ? `, total INR ${po.total}` : ''}.`,
+      'Please acknowledge it, with the date you will deliver, by replying to this email.',
+      '',
+      '— Raw Aroma Chem purchasing',
+    ].join('\n');
+    await this.deliver(eventId, 'procurement.po.sent_to_vendor', subject, body, [po.email]);
   }
 
   // ---------------- (2) periodic condition scan ----------------
@@ -307,8 +347,12 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
         this.logger.warn(`notifier scan: dead-letter check skipped (platform.notification_log does not exist in any real database): ${(e as Error).message}`);
       }
       // -- per-row alerts (one email per offending record, ever) --
+      // Test_Cases E078: PENDING_L2_APPROVAL joins the escalation. A PO over the approval threshold
+      // whose second approver was away sat there with no reminder and no escalation, ever: the list
+      // named only the first-level states. It is NOT added to the auto-approve below: a PO that needs
+      // a second, independent approver is never approved by a clock.
       // (inbound QC HOLD now notifies immediately via the quality.qc.hold outbox event, not here.)
-      const stuck = (await this.sql`select purchase_order_id id, po_number, total_amount::text total_amount, created_dt::text created_dt from procurement.purchase_order where upper(status) in ('DRAFT','PENDING','PENDING_APPROVAL') and total_amount >= 25000 and created_dt <= now() - interval '24 hours'`) as Array<Record<string, unknown>>;
+      const stuck = (await this.sql`select purchase_order_id id, po_number, total_amount::text total_amount, created_dt::text created_dt from procurement.purchase_order where upper(status) in ('DRAFT','PENDING','PENDING_APPROVAL','PENDING_L2_APPROVAL') and total_amount >= 25000 and created_dt <= now() - interval '24 hours'`) as Array<Record<string, unknown>>;
       for (const p of stuck) {
         await this.condition(`po-escalate:${p.id}`, 'procurement.po.escalation', 'PO escalation — high-value order stuck >24h',
           `A purchase order ≥ ₹25,000 has been awaiting approval for over 24 hours and needs owner sign-off (it is above the auto-approve threshold).`, p, ['owner'],

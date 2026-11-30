@@ -32,6 +32,15 @@ export const FACT_KINDS = [
   "po_late",
   "factory_status",
   "batch_quarantine",
+  /* FIX-RP (Test_Cases E231, E024): "what should be made next" by demand AND factory capacity, and
+     when an ALEMBIC order is predicted ready, with its evidence. Counts, statuses and dates only:
+     no material, floor code, share or formula field (manufacture-facts.ts). */
+  "manufacture_next",
+  "ready_date",
+  /* FIX-RP (Test_Cases E232): which supplier is underperforming -- per supplier, receipts on time
+     and late against the vendor's accepted date, and incoming-QC verdicts on its lots. Counts, dates
+     and rates only (supplier-facts.ts). */
+  "supplier_performance",
 ] as const;
 export type FactKind = (typeof FACT_KINDS)[number];
 
@@ -51,6 +60,9 @@ export const FACT_KIND_PERMISSION: Readonly<Record<FactKind, string>> = {
   po_late: "procurement:purchase_order:read",
   factory_status: "production:production_order:read",
   batch_quarantine: "quality:qc_inspections:read",
+  manufacture_next: "production:production_order:read",
+  ready_date: "production:production_order:read",
+  supplier_performance: "procurement:vendor_details:read",
 };
 
 /* Plain substring matches, not word-bounded: fact kinds are snake_case

@@ -12,6 +12,7 @@ import {
 import { PoService } from './po.service.js';
 import {
   acknowledgePurchaseOrder,
+  changeDeliveryDate,
   amendPurchaseOrder,
   approvePurchaseOrder,
   cancelPurchaseOrder,
@@ -21,6 +22,7 @@ import {
   createVendorPoAck,
   listQuery,
   type AcknowledgePurchaseOrder,
+  type ChangeDeliveryDate,
   type AmendPurchaseOrder,
   type ApprovePurchaseOrder,
   type CancelPurchaseOrder,
@@ -86,6 +88,24 @@ export class PoController {
     @CurrentUser() principal: AuthPrincipal,
   ) {
     return this.pos.acknowledgePurchaseOrder(id, body, principal);
+  }
+
+  // Test_Cases E077/E078: who may approve next, and where it escalates when nobody can. Read only.
+  @Permissions('procurement:purchase_order:read')
+  @Get('v1/purchase-orders/:id/approval-route')
+  approvalRoute(@Param('id') id: string) {
+    return this.pos.approvalRoute(id);
+  }
+
+  // Test_Cases E080: the supplier changes the date it accepted; the plan and commitments that rode on it are flagged.
+  @Permissions('procurement:purchase_order:write')
+  @Post('v1/purchase-orders/:id/delivery-date')
+  changeDeliveryDate(
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(changeDeliveryDate)) body: ChangeDeliveryDate,
+    @CurrentUser() principal: AuthPrincipal,
+  ) {
+    return this.pos.changeDeliveryDate(id, body, principal);
   }
 
   // G2/V4 §113 — new revision linked to the original; re-approval per existing thresholds.

@@ -25,7 +25,7 @@ import {
   procurementSchema,
   type ProcurementDb,
 } from '../cluster-procurement.tokens.js';
-import { poIssued, poAmended, poCancelled } from '../cluster-procurement.events.js';
+import { poIssued, poAmended, poCancelled, poDeliveryDateChanged } from '../cluster-procurement.events.js';
 import type { Page, ListQuery } from '../cluster-procurement.dtos.js';
 import type {
   AcknowledgePurchaseOrder,
@@ -37,6 +37,7 @@ import type {
   CreatePurchaseOrderItem,
   CreateVendorPoAck,
   PurchaseOrderItemInput,
+  ChangeDeliveryDate,
 } from '../cluster-procurement.dtos.js';
 import { ensure, paginate } from '../_helpers.js';
 
@@ -589,6 +590,70 @@ export class PoService {
     });
   }
 
+  /**
+   * Test_Cases E077 / E078: WHO may approve this PO next, worked out rather than left to whoever
+   * opens the screen first. The next approval is level 2 when the PO sits in PENDING_L2_APPROVAL,
+   * else level 1 (and `requiresSecondLevel` says whether a second will follow, from the same
+   * configured threshold approvePurchaseOrder enforces). An eligible approver is an ACTIVE user
+   * holding the approve permission (`procurement:purchase_order:write`, the route's own), who is
+   * neither the PO's creator nor, at level 2, its first approver: the same independence the
+   * approval itself enforces, so nobody is pointed at a person who would be refused. A suspended or
+   * inactive user is unavailable and is not listed. When nobody is eligible, the approval goes up
+   * the hierarchy (`escalateTo`): the owner role, the same target the stuck-PO escalation mails.
+   * Read only: it assigns nobody silently and approves nothing.
+   */
+  async approvalRoute(id: string) {
+    return this.db.transaction(async (tx) => {
+      const po = (await tx.select().from(purchaseOrder).where(eq(purchaseOrder.purchaseOrderId, id)).limit(1))[0];
+      if (!po) throw new NotFoundException(`purchase_order not found: ${id}`);
+      const current = String(po.status ?? '').toUpperCase();
+      if (!['DRAFT', 'PENDING', 'PENDING_APPROVAL', 'PENDING_L2_APPROVAL'].includes(current)) {
+        const none: Array<{ userId: string; userName: string | null }> = [];
+        return { purchaseOrderId: id, status: current, awaitingApproval: false, level: null, requiresSecondLevel: false, excluded: [] as Array<{ userId: string; why: string }>, eligible: none, escalateTo: none };
+      }
+      const level = current === 'PENDING_L2_APPROVAL' ? 2 : 1;
+      const threshold = await this.poApprovalThreshold(tx, po.createdBy ?? null);
+      const requiresSecondLevel = level === 1 && threshold != null && Number(po.totalAmount ?? 0) >= threshold;
+      const excluded: Array<{ userId: string; why: string }> = [];
+      if (po.createdBy) excluded.push({ userId: po.createdBy, why: 'created the purchase order' });
+      if (level === 2) {
+        const first = (await tx.select({ approverUserId: poApprovalOrder.approverUserId }).from(poApprovalOrder)
+          .where(eq(poApprovalOrder.purchaseOrderId, id)).orderBy(desc(poApprovalOrder.poApprovalOrderId)).limit(1))[0];
+        if (first?.approverUserId) excluded.push({ userId: first.approverUserId, why: 'gave the first approval' });
+      }
+      const notThese = excluded.map((e) => e.userId);
+      // Approval is per organisation (the threshold is the creator's organisation's): the approvers
+      // named are that organisation's. A creator with no organisation on file is approved by anyone eligible.
+      let org: string | null = null;
+      if (po.createdBy && /^[0-9a-f-]{36}$/i.test(po.createdBy)) {
+        org = ((await tx.execute(sql`select organization_id::text as org from iam.user_master where user_id = ${po.createdBy}::uuid`)) as unknown as Array<{ org: string | null }>)[0]?.org ?? null;
+      }
+      const holders = (await tx.execute(sql`
+        select distinct u.user_id::text as "userId", u.user_name as "userName"
+          from iam.user_master u
+          join iam.user_role_mapping urm on urm.user_id = u.user_id and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE'
+          join iam.role_master rm on rm.role_id = urm.role_id and coalesce(rm.status, 'ACTIVE') <> 'INACTIVE'
+          join iam.role_permission_mapping rpm on rpm.role_id = rm.role_id and coalesce(rpm.status, 'ACTIVE') <> 'INACTIVE'
+          join iam.permission_master pm on pm.permission_id = rpm.permission_id
+         where pm.permission_code = 'procurement:purchase_order:write'
+           and (${org}::uuid is null or u.organization_id = ${org}::uuid)
+           and coalesce(u.is_active, true) = true and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE'
+         order by 2 nulls last, 1`)) as unknown as Array<{ userId: string; userName: string | null }>;
+      const eligible = holders.filter((h) => !notThese.includes(h.userId));
+      const escalateTo = eligible.length > 0 ? [] : ((await tx.execute(sql`
+        select distinct u.user_id::text as "userId", u.user_name as "userName"
+          from iam.user_master u
+          join iam.user_role_mapping urm on urm.user_id = u.user_id and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE'
+          join iam.role_master rm on rm.role_id = urm.role_id
+         where lower(rm.role_code) = 'owner'
+           and (${org}::uuid is null or u.organization_id = ${org}::uuid)
+           and coalesce(u.is_active, true) = true and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE'
+         order by 2 nulls last, 1`)) as unknown as Array<{ userId: string; userName: string | null }>)
+        .filter((h) => !notThese.includes(h.userId));
+      return { purchaseOrderId: id, status: current, awaitingApproval: true, level, requiresSecondLevel, excluded, eligible, escalateTo };
+    });
+  }
+
   /* ── FLOW: PO issue → ISSUED + emit procurement.po.issued ───────────── */
 
   async issuePurchaseOrder(id: string, principal: AuthPrincipal) {
@@ -695,6 +760,52 @@ export class PoService {
       );
 
       return { purchaseOrder: updated, ack };
+    });
+  }
+
+  /**
+   * Test_Cases E080: the supplier changes its delivery date. Recorded as a new acknowledgement (the
+   * old one stays, so the history of promises is kept), which every reader already takes as current
+   * (latest acknowledgement wins: poLate, supplier performance). The production orders whose supply
+   * rode on this PO (its PR's requirement names them) and the ALEMBIC requirements planned onto those
+   * orders are worked out and carried on a `procurement.po.delivery_date_changed` event, so the plan
+   * and the customer commitment are re-read on the new date instead of standing on the old one.
+   * Only an issued, acknowledged or part-received PO has a delivery date to move.
+   */
+  async changeDeliveryDate(id: string, body: ChangeDeliveryDate, principal: AuthPrincipal) {
+    return this.db.transaction(async (tx) => {
+      const po = (await tx.select().from(purchaseOrder).where(eq(purchaseOrder.purchaseOrderId, id)).for('update').limit(1))[0];
+      if (!po) throw new NotFoundException(`purchase_order not found: ${id}`);
+      const st = String(po.status ?? '').toUpperCase();
+      if (!['ISSUED', 'ACKNOWLEDGED', 'PARTIALLY_RECEIVED'].includes(st)) {
+        throw new ConflictException(`Only an issued, acknowledged or part-received purchase order has a delivery date to change (current: ${st || '(none)'}).`);
+      }
+      const prev = (await tx.execute(sql`
+        select accepted_delivery_date::text as d from procurement.vendor_po_ack
+         where purchase_order_id = ${id} and accepted_delivery_date is not null
+         order by acknowledged_dt desc nulls last, created_dt desc limit 1`)) as unknown as Array<{ d: string }>;
+      const previousDate = prev[0]?.d ?? null;
+      if (previousDate === body.acceptedDeliveryDate) {
+        throw new ConflictException(`The supplier's accepted date is already ${previousDate}; nothing changed.`);
+      }
+      const ack = ensure((await tx.insert(vendorPoAck).values({
+        vendorPoAckId: uuidv7(), purchaseOrderId: id, vendorId: po.vendorId, acknowledgedDt: new Date(),
+        acceptedDeliveryDate: body.acceptedDeliveryDate, remarks: `Delivery date changed${previousDate ? ` from ${previousDate}` : ''}: ${body.reason.trim()}`,
+        status: 'ACTIVE', createdBy: principal.userId, updatedBy: principal.userId,
+      }).returning())[0]);
+      const affected = (await tx.execute(sql`
+        select distinct substring(sr.requirement_source from 'PRODUCTION_ORDER:(.*)$') as "productionOrderId"
+          from procurement.purchase_request pr
+          join procurement.stock_requirement sr on sr.stock_requirement_id = pr.stock_requirement_id
+         where pr.purchase_request_id = ${po.purchaseRequestId ?? null}::uuid
+           and sr.requirement_source like 'PRODUCTION_ORDER:%'`)) as unknown as Array<{ productionOrderId: string }>;
+      const orderIds = affected.map((a) => a.productionOrderId).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+      const refs = orderIds.length === 0 ? [] : ((await tx.execute(sql`
+        select distinct order_ref as "orderRef" from bridge.production_requirement
+         where production_order_id::text in (${sql.join(orderIds.map((o) => sql`${o}`), sql`, `)}) order by 1`)) as unknown as Array<{ orderRef: string }>).map((r) => r.orderRef);
+      const payload = { purchaseOrderId: id, vendorId: po.vendorId ?? null, previousDate, newDate: body.acceptedDeliveryDate, affectedProductionOrderIds: orderIds, affectedOrderRefs: refs };
+      await recordOutbox(tx, outbox, poDeliveryDateChanged, payload, id);
+      return { purchaseOrder: po, ack, ...payload };
     });
   }
 

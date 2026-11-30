@@ -19,7 +19,8 @@
  * the material, minus `sum(stock_reservation.reserved_qty)` for that material's batches still
  * ACTIVE (released_dt IS NULL). Batches still in QUARANTINE never reach `inventory_batch` (see
  * QuarantineIntakeService / IncomingQcOutcomeService), so they are correctly excluded from
- * "available" without any extra filter.
+ * "available" without any extra filter. Test_Cases E074: supply already on order is counted too
+ * (inventory-view/incoming-supply.ts), so a material with a PO on its way is not ordered twice.
  *
  * Grouping: each short material's DRAFT purchase request is grouped by its preferred vendor
  * (`procurement.vendor_rm_mapping.is_preferred`, falling back to any mapped vendor); materials
@@ -35,6 +36,7 @@
  */
 import { netQty, notTotalled } from '@core/data-kernel';
 import { stockPosition } from '../inventory-view/stock-position.js';
+import { incomingSupply } from '../inventory-view/incoming-supply.js';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PG_CLIENT } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
@@ -123,11 +125,23 @@ export class MaterialShortageService implements OnModuleInit, OnModuleDestroy {
     // STOCK2-3: a line in g against lots in kg was compared as raw numbers, so 500 g read as short of
     // 2 kg and a purchase request went out for stock on the shelf. Netted exactly in the line's unit.
     // A line that cannot be compared raises no figure: it is named in the decision instead.
-    const positions = await stockPosition(tx, [...new Set(ingredients.map((i) => i.material_id))], { exceptDocumentId: productionOrderId });
+    const materialIds = [...new Set(ingredients.map((i) => i.material_id))];
+    const positions = await stockPosition(tx, materialIds, { exceptDocumentId: productionOrderId });
+    // Test_Cases E074: supply already on order (open PO balance, PR not yet ordered) is counted, so the
+    // same kilos are never requested twice; supply earmarked for another production order is not.
+    const incoming = await incomingSupply(tx, materialIds, { forProductionOrderId: productionOrderId });
     const notCompared: string[] = [];
+    for (const [m, s] of incoming) for (const n of s.notCounted) notCompared.push(`${m.slice(0, 8)} on order: ${n}`);
+    // A part on order that does not convert into the line's unit is left out (and named), never allowed
+    // to blank the whole comparison: leaving supply out can only order more, not less.
+    const onOrderIn = (m: string, uom: string | null) => (incoming.get(m)?.parts ?? []).filter((part) => {
+      const ok = !('refused' in netQty([part], [], uom));
+      if (!ok) notCompared.push(`${m.slice(0, 8)} on order in ${String(part.uom ?? 'no unit')} not counted`);
+      return ok;
+    });
     const short = ingredients.flatMap((i) => {
       const p = positions.get(i.material_id);
-      const gap = netQty([{ qty: String(i.required_qty ?? 0), uom: i.uom_code }, ...(p?.reserved ?? [])], p?.onHand ?? [], i.uom_code);
+      const gap = netQty([{ qty: String(i.required_qty ?? 0), uom: i.uom_code }, ...(p?.reserved ?? [])], [...(p?.onHand ?? []), ...onOrderIn(i.material_id, i.uom_code)], i.uom_code);
       if ('refused' in gap) { notCompared.push(`${i.material_id.slice(0, 8)} (${notTotalled(gap)})`); return []; }
       const shortQty = Number(gap.qty);
       return shortQty > 0.0001 ? [{ materialId: i.material_id, uomId: i.uom_id, requiredQty: Number(i.required_qty ?? 0), shortQty }] : [];

@@ -234,6 +234,15 @@ export class FloorController {
     return this.stations.assignMixer(id, String(body?.userId ?? ''), p);
   }
 
+  /** FIX-RP (Test_Cases P28, E090, E095): the system assigns the batch to the available mixer with the
+   *  fewest open batches, or hands it on when its mixer is no longer available. */
+  @Permissions('production:floor_job:write')
+  @RequiredFlag('floor.kiosk.writes') // FEATURE-SWITCHES: refused, in words, while the switch is off
+  @Post('v1/floor/jobs/:id/mix/auto-assign')
+  autoAssignMixer(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() p: AuthPrincipal) {
+    return this.stations.autoAssignMixer(id, p);
+  }
+
   /** STAGE-2-RP (STK-38): who holds the batch and who may be given it, for the supervisor's control. */
   @Permissions('production:floor_job:write')
   @Get('v1/floor/jobs/:id/mix/assignment')

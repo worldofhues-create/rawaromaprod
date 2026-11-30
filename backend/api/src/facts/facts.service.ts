@@ -22,6 +22,8 @@ import { PG_CLIENT } from "@core/backend-kernel";
 import { BRIDGE_DB, type BridgeDb } from "../bridge/bridge.tokens.js";
 import { verifySignedBridgeRequest } from "../bridge/signed-request.js";
 import type { FactKind } from "./facts.contract.js";
+import { manufactureNext, readyDate } from "./manufacture-facts.js";
+import { supplierPerformanceFact } from "./supplier-facts.js";
 
 /** S3 security review item 5's windows (300 s old, 5 s future) and the single-use nonce now live
  *  in bridge/signed-request.ts, shared with the factory catalogue endpoint. */
@@ -137,6 +139,12 @@ export class FactsService {
         return this.factoryStatus();
       case "batch_quarantine":
         return params.batchNumber ? this.batchQuarantine(params.batchNumber) : null;
+      case "manufacture_next":
+        return manufactureNext(this.sql, { sku: params.sku ?? null }) as unknown as Promise<Record<string, unknown>>;
+      case "supplier_performance":
+        return supplierPerformanceFact(this.sql, { vendorCode: params.vendorCode ?? null });
+      case "ready_date":
+        return params.orderRef ? readyDate(this.sql, params.orderRef) as unknown as Promise<Record<string, unknown> | null> : null;
       default: {
         /* Unreachable while `kind` stays a `FactKind` — assigning it to `never` here is a
            compile error the moment a new member is added to `FACT_KINDS` without this

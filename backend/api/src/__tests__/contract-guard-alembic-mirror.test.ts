@@ -46,6 +46,12 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
 const ALEMBIC_RAWPROD_FACT_KINDS = [
   'production_requirement_status', 'material_availability', 'po_status', 'grn_status', 'qc_status', 'fg_atp', 'dispatch_status',
   'production_blockers', 'po_late', 'factory_status', 'batch_quarantine',
+  // FIX-RP (Test_Cases E231, E024), 2026-12-01: NOT yet copied from an ALEMBIC commit. ALEMBIC's
+  // RAWPROD_FACT_KINDS gains these on branch st8/fix-rp-bridge (the lead's Alembic contract test);
+  // replace this note with that commit when it lands. Until then ALEMBIC simply never asks for them.
+  'manufacture_next', 'ready_date',
+  // FIX-RP (Test_Cases E232), 2026-12-01: same arrangement as the two above.
+  'supplier_performance',
 ];
 const ALEMBIC_EMITTED_UOMS = ['mg'];
 const ALEMBIC_BELIEVED_RP_UOMS = ['mg', 'g', 'kg', 't', 'ml', 'l', 'pcs', 'nos', 'ea'];
