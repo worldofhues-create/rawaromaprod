@@ -30,7 +30,11 @@ import { signGcmsFileUrl } from './file-url.js';
 
 const { outbox, connectorConfig, productionRequirement, auditEvents } = bridgeSchema;
 
-interface PendingRow {
+interface RelayEvent {
+  id: string; type: string; payload: unknown; aggregateId: string | null; occurredAt: Date; attempts: number;
+}
+
+export interface PendingRow {
   id: string; type: string; payload: unknown; aggregate_id: string | null;
   occurred_at: Date | string; attempts: number;
 }
@@ -118,94 +122,13 @@ export class BridgeRelayService implements OnModuleDestroy {
     `)) as unknown as PendingRow[];
 
     for (const row of pending) {
-      const ev = {
-        id: row.id, type: row.type, payload: row.payload, aggregateId: row.aggregate_id,
-        occurredAt: row.occurred_at instanceof Date ? row.occurred_at : new Date(row.occurred_at),
-        attempts: Number(row.attempts),
-      };
-      const rawPayload = { ...(ev.payload as Record<string, unknown>) };
-      const version = typeof rawPayload._bridge_version === 'number' ? rawPayload._bridge_version : 1;
-      // Lane produce: a fact (fg.batch.received) is keyed to its own aggregate but belongs to a
-      // requirement's journey — the emitter names that journey's correlation id and org here.
-      const metaCorrelation = typeof rawPayload._correlation_id === 'string' ? rawPayload._correlation_id : null;
-      const metaOrg = typeof rawPayload._org_id === 'string' ? rawPayload._org_id : null;
-      // Transport metadata, not part of the safe payload.
-      delete rawPayload._bridge_version;
-      delete rawPayload._correlation_id;
-      delete rawPayload._org_id;
-      // FACTORY-DOCS: a GC-MS fact's file link is minted HERE, fresh at every attempt, never stored:
-      // a link baked in at attach time would have expired by the time a backed-off retry went out,
-      // and ALEMBIC would answer 502 to every retry until the event parked.
-      const gcmsReportId = typeof rawPayload[bridgeContracts.GCMS_REPORT_META_KEY] === 'string'
-        ? rawPayload[bridgeContracts.GCMS_REPORT_META_KEY] as string : null;
-      delete rawPayload[bridgeContracts.GCMS_REPORT_META_KEY];
-      if (ev.type === bridgeContracts.QC_GCMS_ATTACHED) {
-        const base = this.config?.get('BRIDGE_FILE_BASE_URL');
-        const sha = typeof rawPayload.sha256 === 'string' ? rawPayload.sha256 : null;
-        if (!base || !gcmsReportId || !sha) {
-          // Not sent: a fact whose file ALEMBIC cannot open would be refused. Backs off, then parks
-          // where an operator sees it, replayable once the base URL is configured.
-          await this.recordFailure(ev, {}, !base
-            ? 'BRIDGE_FILE_BASE_URL is not set: the GC-MS file link cannot be formed'
-            : 'the queued GC-MS fact names no report or sha256');
-          continue;
-        }
-        rawPayload.file = {
-          url: signGcmsFileUrl({
-            baseUrl: base, reportId: gcmsReportId, sha256: sha, nowMs: Date.now(),
-            ttlSeconds: bridgeContracts.GCMS_FILE_URL_TTL_SECONDS, connectorSecret: secret,
-          }),
-        };
+      const built = await this.envelopeFor(row, secret);
+      const ev = built.ev;
+      if ('error' in built) {
+        await this.recordFailure(ev, {}, built.error);
+        continue;
       }
-
-      const req = ev.aggregateId
-        ? (await this.db.select({ orgId: productionRequirement.orgId }).from(productionRequirement)
-            .where(eq(productionRequirement.alembicRequirementId, ev.aggregateId)).limit(1))[0]
-        : undefined;
-
-      // G1/PB-08: not every bridge.outbox row is about a production_requirement any more —
-      // emitBridgeManualEvent (bridge-emit.ts) writes rows for other RawProd aggregates (e.g. a
-      // sales order) that have no production_requirement to look an org id up from. Rather than
-      // mislabel every such row as 'production_requirement' (the aggregate.type this envelope
-      // used to hardcode unconditionally), resolve it from the event's own name: this codebase's
-      // event-type convention is PascalCase starting with the aggregate's noun (Production*,
-      // SalesOrder*, …), so a type this relay doesn't recognize as production-requirement-shaped
-      // is reported as the aggregate it actually names instead of a silently wrong guess.
-      const complianceType = (bridgeContracts.COMPLIANCE_AGGREGATE_TYPES as Record<string, string>)[ev.type]
-        ?? (ev.type === bridgeContracts.FG_BATCH_RECEIVED ? bridgeContracts.FG_BATCH_AGGREGATE_TYPE
-          // PROM-2: the rest record is about one maceration run.
-          : ev.type === bridgeContracts.BATCH_REST_RECORDED ? bridgeContracts.BATCH_REST_AGGREGATE_TYPE
-          // PROM-3: the reference approval is about one reference standard.
-          : ev.type === bridgeContracts.QC_REFERENCE_ESTABLISHED ? bridgeContracts.QC_REFERENCE_AGGREGATE_TYPE
-          // PROM-5: a product's continuity record, and one material change.
-          : ev.type === bridgeContracts.PRODUCT_CONTINUITY_CURRENT ? bridgeContracts.PRODUCT_CONTINUITY_AGGREGATE_TYPE
-          : ev.type === bridgeContracts.PRODUCT_MATERIAL_CHANGED ? bridgeContracts.MATERIAL_CHANGE_AGGREGATE_TYPE
-          // PROM-6: the rules state is about the factory's rules; a rest begun is about one maceration run.
-          : ev.type === bridgeContracts.FACTORY_RULES_STATE ? bridgeContracts.FACTORY_RULES_AGGREGATE_TYPE
-          : ev.type === bridgeContracts.BATCH_REST_STARTED ? bridgeContracts.BATCH_REST_AGGREGATE_TYPE : undefined);
-      const aggregateType = complianceType ?? (ev.type.startsWith('SalesOrder') ? 'sales_order'
-        // ALEMBIC Books phase 2: payables facts name their own aggregate.
-        : ev.type.startsWith('procurement.po.') ? 'purchase_order'
-        : ev.type === 'inventory.grn.created' ? 'goods_receipt'
-        // IMPORT-RP-COST: a recorded purchase price is its own aggregate (the price row).
-        : ev.type === 'material.cost.recorded' ? 'material_cost'
-        // E211: raw materials issued to a batch: the issue is its own aggregate (consumption.service.ts).
-        : ev.type === 'production.batch.issued' ? 'material_issue'
-        : 'production_requirement');
-      const orgId = req?.orgId ?? metaOrg ?? (await this.fallbackOrgId());
-
-      const body = JSON.stringify({
-        event_id: ev.id,
-        version,
-        type: ev.type,
-        org_id: orgId,
-        correlation_id: metaCorrelation ?? rawPayload.correlation_id ?? ev.aggregateId,
-        causation_id: null,
-        occurred_at: ev.occurredAt.toISOString(),
-        source: 'rawprod',
-        aggregate: { type: aggregateType, id: ev.aggregateId },
-        payload: rawPayload,
-      });
+      const body = built.body;
       let res: Response;
       try {
         res = await this.fetchImpl(config.webhookUrl, {
@@ -229,6 +152,102 @@ export class BridgeRelayService implements OnModuleDestroy {
         await this.recordFailure(ev, { status: res.status, body: await readBody(res) });
       }
     }
+  }
+
+  /**
+   * The signed envelope for one outbox row, exactly as ALEMBIC receives it: the same bytes the drain POSTs, so a
+   * replay (E256, `since`) and a delivery cannot differ. `error` when the row cannot be sent yet (a GC-MS fact with
+   * no file base URL); the drain backs it off and parks it, the replay skips it.
+   */
+  async envelopeFor(row: PendingRow, secret: string): Promise<{ ev: RelayEvent; body: string } | { ev: RelayEvent; error: string }> {
+    const ev = {
+      id: row.id, type: row.type, payload: row.payload, aggregateId: row.aggregate_id,
+      occurredAt: row.occurred_at instanceof Date ? row.occurred_at : new Date(row.occurred_at),
+      attempts: Number(row.attempts),
+    };
+    const rawPayload = { ...(ev.payload as Record<string, unknown>) };
+    const version = typeof rawPayload._bridge_version === 'number' ? rawPayload._bridge_version : 1;
+    // Lane produce: a fact (fg.batch.received) is keyed to its own aggregate but belongs to a
+    // requirement's journey — the emitter names that journey's correlation id and org here.
+    const metaCorrelation = typeof rawPayload._correlation_id === 'string' ? rawPayload._correlation_id : null;
+    const metaOrg = typeof rawPayload._org_id === 'string' ? rawPayload._org_id : null;
+    // Transport metadata, not part of the safe payload.
+    delete rawPayload._bridge_version;
+    delete rawPayload._correlation_id;
+    delete rawPayload._org_id;
+    // FACTORY-DOCS: a GC-MS fact's file link is minted HERE, fresh at every attempt, never stored:
+    // a link baked in at attach time would have expired by the time a backed-off retry went out,
+    // and ALEMBIC would answer 502 to every retry until the event parked.
+    const gcmsReportId = typeof rawPayload[bridgeContracts.GCMS_REPORT_META_KEY] === 'string'
+      ? rawPayload[bridgeContracts.GCMS_REPORT_META_KEY] as string : null;
+    delete rawPayload[bridgeContracts.GCMS_REPORT_META_KEY];
+    if (ev.type === bridgeContracts.QC_GCMS_ATTACHED) {
+      const base = this.config?.get('BRIDGE_FILE_BASE_URL');
+      const sha = typeof rawPayload.sha256 === 'string' ? rawPayload.sha256 : null;
+      if (!base || !gcmsReportId || !sha) {
+        // Not sent: a fact whose file ALEMBIC cannot open would be refused. Backs off, then parks
+        // where an operator sees it, replayable once the base URL is configured.
+        return { ev, error: !base
+          ? 'BRIDGE_FILE_BASE_URL is not set: the GC-MS file link cannot be formed'
+          : 'the queued GC-MS fact names no report or sha256' };
+      }
+      rawPayload.file = {
+        url: signGcmsFileUrl({
+          baseUrl: base, reportId: gcmsReportId, sha256: sha, nowMs: Date.now(),
+          ttlSeconds: bridgeContracts.GCMS_FILE_URL_TTL_SECONDS, connectorSecret: secret,
+        }),
+      };
+    }
+
+    const req = ev.aggregateId
+      ? (await this.db.select({ orgId: productionRequirement.orgId }).from(productionRequirement)
+          .where(eq(productionRequirement.alembicRequirementId, ev.aggregateId)).limit(1))[0]
+      : undefined;
+
+    // G1/PB-08: not every bridge.outbox row is about a production_requirement any more —
+    // emitBridgeManualEvent (bridge-emit.ts) writes rows for other RawProd aggregates (e.g. a
+    // sales order) that have no production_requirement to look an org id up from. Rather than
+    // mislabel every such row as 'production_requirement' (the aggregate.type this envelope
+    // used to hardcode unconditionally), resolve it from the event's own name: this codebase's
+    // event-type convention is PascalCase starting with the aggregate's noun (Production*,
+    // SalesOrder*, …), so a type this relay doesn't recognize as production-requirement-shaped
+    // is reported as the aggregate it actually names instead of a silently wrong guess.
+    const complianceType = (bridgeContracts.COMPLIANCE_AGGREGATE_TYPES as Record<string, string>)[ev.type]
+      ?? (ev.type === bridgeContracts.FG_BATCH_RECEIVED ? bridgeContracts.FG_BATCH_AGGREGATE_TYPE
+        // PROM-2: the rest record is about one maceration run.
+        : ev.type === bridgeContracts.BATCH_REST_RECORDED ? bridgeContracts.BATCH_REST_AGGREGATE_TYPE
+        // PROM-3: the reference approval is about one reference standard.
+        : ev.type === bridgeContracts.QC_REFERENCE_ESTABLISHED ? bridgeContracts.QC_REFERENCE_AGGREGATE_TYPE
+        // PROM-5: a product's continuity record, and one material change.
+        : ev.type === bridgeContracts.PRODUCT_CONTINUITY_CURRENT ? bridgeContracts.PRODUCT_CONTINUITY_AGGREGATE_TYPE
+        : ev.type === bridgeContracts.PRODUCT_MATERIAL_CHANGED ? bridgeContracts.MATERIAL_CHANGE_AGGREGATE_TYPE
+        // PROM-6: the rules state is about the factory's rules; a rest begun is about one maceration run.
+        : ev.type === bridgeContracts.FACTORY_RULES_STATE ? bridgeContracts.FACTORY_RULES_AGGREGATE_TYPE
+        : ev.type === bridgeContracts.BATCH_REST_STARTED ? bridgeContracts.BATCH_REST_AGGREGATE_TYPE : undefined);
+    const aggregateType = complianceType ?? (ev.type.startsWith('SalesOrder') ? 'sales_order'
+      // ALEMBIC Books phase 2: payables facts name their own aggregate.
+      : ev.type.startsWith('procurement.po.') ? 'purchase_order'
+      : ev.type === 'inventory.grn.created' ? 'goods_receipt'
+      // IMPORT-RP-COST: a recorded purchase price is its own aggregate (the price row).
+      : ev.type === 'material.cost.recorded' ? 'material_cost'
+      // E211: raw materials issued to a batch: the issue is its own aggregate (consumption.service.ts).
+      : ev.type === 'production.batch.issued' ? 'material_issue'
+      : 'production_requirement');
+    const orgId = req?.orgId ?? metaOrg ?? (await this.fallbackOrgId());
+
+    const body = JSON.stringify({
+      event_id: ev.id,
+      version,
+      type: ev.type,
+      org_id: orgId,
+      correlation_id: metaCorrelation ?? rawPayload.correlation_id ?? ev.aggregateId,
+      causation_id: null,
+      occurred_at: ev.occurredAt.toISOString(),
+      source: 'rawprod',
+      aggregate: { type: aggregateType, id: ev.aggregateId },
+      payload: rawPayload,
+    });
+    return { ev, body };
   }
 
   /** One failed attempt: classify, decide (retry after N s, or park), record, audit a park. */

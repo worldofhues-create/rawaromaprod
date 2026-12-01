@@ -15,6 +15,7 @@ import { ConfigAdminService } from './config-admin.service.js';
 import { RequirementsQueueService } from './requirements-queue.service.js';
 import { BridgeRelayService } from './relay.service.js';
 import { OutboxAdminService } from './outbox-admin.service.js';
+import { OutboxReplayService } from './outbox-replay.service.js'; /* E256 (FIX-RETRY) */
 import { GcmsFileController, GcmsFileService } from './gcms-file.controller.js';
 import { BRIDGE_DB, drizzle, bridgeSchema } from './bridge.tokens.js';
 
@@ -32,6 +33,7 @@ import { BRIDGE_DB, drizzle, bridgeSchema } from './bridge.tokens.js';
     ConfigAdminService,
     RequirementsQueueService,
     OutboxAdminService,
+    OutboxReplayService,
     GcmsFileService,
     BridgeRelayService,
   ],
