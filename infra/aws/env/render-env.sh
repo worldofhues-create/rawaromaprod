@@ -59,6 +59,7 @@ COMMON="NODE_ENV=production
 APP_ENV=prod
 PORT=4100
 PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem
+NODE_EXTRA_CA_CERTS=/etc/rawprod/rds-global-bundle.pem
 ALEMBIC_ASSERTION_ISSUER=alembic
 ALEMBIC_ASSERTION_AUDIENCE=rawprod"
 case "${1:?app|vault}" in
@@ -100,6 +101,7 @@ X
   put /etc/rawprod/migrate.env <<X
 NODE_ENV=production
 PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem
+NODE_EXTRA_CA_CERTS=/etc/rawprod/rds-global-bundle.pem
 DATABASE_URL=$MIGURL
 SKIP_TARGETS=formula
 DB_APP_ROLE=$APPROLE
@@ -144,6 +146,7 @@ X
   put /etc/rawprod/vault-migrate.env <<X
 NODE_ENV=production
 PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem
+NODE_EXTRA_CA_CERTS=/etc/rawprod/rds-global-bundle.pem
 FORMULA_DATABASE_URL=$MIGFURL
 SKIP_TARGETS=main
 X
