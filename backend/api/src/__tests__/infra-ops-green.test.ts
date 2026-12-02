@@ -137,7 +137,7 @@ test('nginx: the live console-config / vault-config injection and the rawvault v
   assert.doesNotMatch(vault, /proxy_pass http:\/\/rawprod_api_cf\/;/, 'the whole main API is no longer proxied');
   assert.match(vault, /location = \/vault-config\.js/);
   assert.match(vault, /sub_filter '<script src="\/vault\.js"><\/script>' '<script src="\/vault-config\.js"><\/script><script src="\/vault\.js"><\/script>';/);
-  assert.match(vault, /upstream rawvault_api_private \{ server 172\.31\.51\.157:4100;/);
+  assert.match(vault, /upstream rawvault_api_private \{ server 10\.40\.10\.10:4100;/);
   for (const loc of vault.match(/location[^{]*\{[^}]*\}/g) ?? []) {
     if (/proxy_pass|try_files \/vault-config/.test(loc)) {
       assert.match(loc, /include \/etc\/nginx\/rawprod\/security-headers-vault\.conf;/, `rawvault.conf location without headers:\n${loc}`);

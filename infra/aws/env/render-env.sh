@@ -45,7 +45,7 @@ keep(){ local v; v=$(current "$1" "$2"); [ -z "$v" ] || printf '%s=%s\n' "$1" "$
 git_sha(){ git -c safe.directory="$E$1" -C "$E$1" rev-parse HEAD 2>/dev/null || current GIT_SHA "$2"; }
 umask 077; install -d -m 755 "$E/etc/rawprod"
 put(){ local f=$E$1; local t; t=$(mktemp "$E/etc/rawprod/.envXXXX"); cat > "$t"; chmod 600 "$t"; [ "$(id -u)" != 0 ] || chown root:root "$t"; mv -f "$t" "$f"; echo "rendered $1 ($(wc -l < "$f") lines)"; }
-VAULT_PRIVATE=172.31.51.157      # the vault box; also infra/aws/nginx/rawvault.conf's upstream
+VAULT_PRIVATE=10.40.10.10      # the vault box; also infra/aws/nginx/rawvault.conf's upstream
 COMMON="NODE_ENV=production
 APP_ENV=prod
 PORT=4100

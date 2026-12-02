@@ -361,11 +361,11 @@ same nginx authenticator as raw.huecycle.in; `certbot.timer` renews. Change proc
   factory/platform/vault, plus their console-config.js / vault-config.js); nothing in this file changes.
 - rawvault (owner decision 2026-09-24): its own vhost `infra/aws/nginx/rawvault.conf` → `sites-enabled/zz-rawvault.conf`
   (loads after rawprod-cf-origin.conf, reuses `upstream rawprod_api_cf`). Static `/var/www/rawprod-cf/vault`; `/auth/`,
-  `/rpc|/crypto/|/v1/` and `/health` → vault box `172.31.51.157:4100` over the private network; `/main/` → the MAIN
+  `/rpc|/crypto/|/v1/` and `/health` → vault box `10.40.10.10:4100` over the private network; `/main/` → the MAIN
   RawProd API on this box (sign-in channel, prefix stripped).
 - rawdemovault (recorded from live 2026-09-25, lane cfg-rp): `infra/aws/nginx/rawdemovault.conf` →
   `sites-enabled/zz-rawdemovault.conf`, the same shape pointed at the DEMO side: static `/var/www/rawprod-demo-cf/vault`,
-  API → vault box `172.31.51.157:4111` (vault-demo-api), `/main/` → `upstream rawprod_demo_api` (4110, from
+  API → vault box `10.40.10.10:4111` (vault-demo-api), `/main/` → `upstream rawprod_demo_api` (4110, from
   rawaroma-demo-origin.conf). It loads before zz-rawvault.conf and relies on that file's http-level `limit_req_status 429`.
 - Browser config (OPS_GREEN §17, recorded from live 2026-09-25): every static console gets `console-config.js`
   (`window.ALEMBIC_CONSOLE_URL`) injected by `sub_filter` ahead of `shell.js`/`platform.js`; rawvault gets
