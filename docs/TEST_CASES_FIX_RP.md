@@ -60,7 +60,7 @@ Postgres 14 database named `relgate_rp_*`, one test file at a time, with
 | E088 | tc-production-floor: "E088: released materials become exact mg quantities, each with its tolerance…" | proven | PASS |
 | P12 | tc-production-floor: "P12: each station sees only what its step needs…" | proven | PASS |
 | E094 | tc-production-floor: "E094: a floor user asking for the unrestricted formula is refused, and the refusal is recorded" | proven | PASS |
-| E283 | tc-production-floor: "E283: two active batches on the same material each get their own lot stock…" | proven | PASS |
+| E283 | tc-production-floor: "E283: two active batches on the same material each get their own lot stock…"; tc-station-queue: "E283: ten batches put on the floor at once, each three times, then picked, verified and mixed at once…" | fixed: two plans naming the same materials in a different order deadlocked on their lots, so of ten batches handed over at once only two reached the floor; a repeated open answered 500. Built: stations per stage | PASS |
 | E089 | tc-production-floor: "E089 / P27: competing batches get a feasible sequence…" | proven | PASS |
 | P27 | same test as E089 | proven | PASS |
 | P28 | tc-production-floor: "P28 / E095: the system assigns the batch to an available, qualified mixer…" | built: `POST v1/floor/jobs/:id/mix/auto-assign` | PASS |
@@ -120,6 +120,19 @@ Cut from `origin/fd/vf-fix` @ `b4563ba`. Migration `scripts/migrations/2026-12-0
 - **Station by station.** `GET v1/floor/stations/board` lists each stage's stations with status, reason, capabilities,
   the next job and the queue in the floor queue's own order, then the held jobs with their reasons. The RawProd web
   shell's new **Stations** screen (production and superadmin) draws it and holds the supervisor's actions.
+- **E283, material.** `reserveOrderTx` (`cluster-production/src/planning/reserve.ts`) now locks every lot the order may
+  draw on in one statement, in lot-id order, before counting. Before, each line locked its own material's lots in the
+  order's line order, so two orders naming A then B, and B then A, deadlocked. Postgres failed one plan, and only 2 of 10
+  concurrent batches reached the floor (first run of the test: "deadlock detected" x 26). The same order opened twice
+  at once is now refused in words ("put on the floor a moment ago by another request"). Before, it was a raw unique
+  violation.
+- **The concurrency test.** Ten batches over three shared materials, named in rotating line orders. Each lot holds
+  exactly five batches' worth, so a gram promised twice would leave a batch short. Each batch is opened three times at
+  once, then picked, verified and mixed at once, with every finishing step sent three times. The test asserts these:
+  one job per order; every line reserved once, on one lot; each lot promised exactly what it holds; an eleventh batch
+  refused as short; one placement per job per stage, spread across the stations; exactly one of three finishing calls
+  goes through; after the debit every lot is empty; and each finished batch holds exactly its lines' weights, naming
+  the lots they came from.
 - **Contract with ALEMBIC:** unchanged. No bridge fact, envelope or route ALEMBIC calls was touched.
 
 ## Left

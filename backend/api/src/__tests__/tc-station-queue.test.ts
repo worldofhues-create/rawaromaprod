@@ -22,6 +22,7 @@ import { ensureSchema, testClient, principal, closeTestClient, TEST_DATABASE_URL
 import { signedTyped } from '../../../test-support/typed-check-fixtures.js';
 import { PickingService, MixingService, BatchService } from '@ra/cluster-production';
 import type { VaultPort } from '../../../cluster-formula/src/vault-port.js';
+import { ConsumptionService } from '../consumption/consumption.service.js';
 import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FloorStationService } from '../floor/floor-station.service.js';
 import { FloorQueueService } from '../floor/floor-queue.service.js';
@@ -37,7 +38,7 @@ const big = postgres(TEST_DATABASE_URL, { max: 40, prepare: false });
 const sql = () => testClient();
 const uid = () => crypto.randomUUID();
 const tag = () => uid().slice(0, 6).toUpperCase();
-let codes: FloorCodeService, stations: FloorStationService, queue: FloorQueueService, board: StationQueueService;
+let codes: FloorCodeService, stations: FloorStationService, queue: FloorQueueService, board: StationQueueService, consumption: ConsumptionService;
 
 const admin = principal({ roles: ['admin'], userId: uid() });
 const proc = principal({ roles: ['procurement'], userId: uid(), permissions: ['masterdata:material:reveal'] });
@@ -52,6 +53,7 @@ before(async () => {
   stations = new FloorStationService(big as never, codes, new PickingService(db as never, vault), new MixingService(db as never), new BatchService(db as never));
   queue = new FloorQueueService(big as never, new PolicyService(big as never), codes);
   board = new StationQueueService(big as never, queue);
+  consumption = new ConsumptionService(big as never);
 });
 after(async () => {
   // Stations made here leave the pool, so no later file's job is queued at one (a note, not a delete:
@@ -243,3 +245,98 @@ test('E090: the system gives the station, a person overrides it with a reason, o
   assert.match(String(moved.placement?.why), new RegExp(`cannot do ${cap2}`));
 });
 
+test('E283: ten batches put on the floor at once, each three times, then picked, verified and mixed at once: one job each, one station per stage, no lot taken twice, raw out equals finished in', async () => {
+  const t = tag(), cap = `e283_${t.toLowerCase()}`;
+  const pickS = [await station(`EP1-${t}`, 'PICK', [cap]), await station(`EP2-${t}`, 'PICK', [cap]), await station(`EP3-${t}`, 'PICK', [cap])];
+  const verS = [await station(`EV1-${t}`, 'VERIFY', [cap]), await station(`EV2-${t}`, 'VERIFY', [cap])];
+  const mixS = [await station(`EM1-${t}`, 'MIX', [cap]), await station(`EM2-${t}`, 'MIX', [cap])];
+  const fam = await family();
+  const mats = [await material(fam, NAMES[0]!), await material(fam, NAMES[1]!), await material(fam, NAMES[2]!)];
+  // Two lots per material, each holding exactly five batches' worth: ten batches use every gram, so a
+  // gram promised twice would leave some batch short.
+  const per = [40, 25, 10];
+  const lots = mats.map((m, i) => [lot(m.id, per[i]! * 5, '2098-01-01'), lot(m.id, per[i]! * 5, '2099-01-01')]);
+  const lotIds = (await Promise.all(lots.flat())).map((l) => l.inventoryBatchId);
+  // Each order names the three materials in a different order, so their lots are reached in a different order.
+  const orders: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rot = [0, 1, 2].map((k) => (k + i) % 3);
+    orders.push(await order(rot.map((k) => ({ materialId: mats[k]!.id, grams: per[k]! }))));
+  }
+  const opened = await Promise.allSettled(orders.flatMap((o) => [0, 1, 2].map(() => stations.createJob(o, { stationNeeds: { PICK: [cap], VERIFY: [cap], MIX: [cap] } }, admin))));
+  const ok = opened.filter((r) => r.status === 'fulfilled').map((r) => (r as PromiseFulfilledResult<Awaited<ReturnType<FloorStationService['createJob']>>>).value);
+  const refused = opened.filter((r) => r.status === 'rejected').map((r) => String((r as PromiseRejectedResult).reason?.message ?? r));
+  assert.equal(ok.length, 10, `one job per order; refusals: ${refused.join(' | ')}`);
+  for (const m of refused) assert.match(m, /already on the floor|a moment ago by another request/, 'every second and third attempt is refused as already on the floor, in words');
+  const jobs = await sql()`select floor_job_id::text as id, production_order_id::text as o, floor_station_id::text as s, station_held_reason as held from production.floor_job where production_order_id = any(${orders}::uuid[])`;
+  assert.equal(jobs.length, 10);
+  assert.equal(new Set(jobs.map((j) => j.o)).size, 10);
+
+  // Material: every line reserved once, on one lot; no lot promised beyond what it holds.
+  const lines = await sql()`select production_order_id::text as o, reserved_mg::int as mg, reserved_batch_id::text as lot, required_mg::int as need from production.production_order_ingredients where production_order_id = any(${orders}::uuid[])`;
+  assert.equal(lines.length, 30);
+  for (const l of lines) assert.ok(l.mg === l.need && l.lot, 'each line reserved in full on one lot');
+  const res = await sql()`select reserved_for_document_id::text as o, inventory_batch_id::text as lot, reserved_qty::float as g from inventory.stock_reservation where reserved_for_document_id = any(${orders}::uuid[]) and released_dt is null`;
+  assert.equal(res.length, 30, 'three reservations per order, none doubled by the repeated attempts');
+  for (const id of lotIds) {
+    const [{ on } = { on: 0 }] = await sql()`select quantity_on_hand::float as on from inventory.inventory_batch where inventory_batch_id = ${id}`;
+    const held = res.filter((r) => r.lot === id).reduce((a, r) => a + r.g, 0);
+    assert.equal(held, on, `lot ${id}: promised exactly what it holds, never more`);
+  }
+  // An eleventh batch finds nothing free.
+  const eleventh = await order([{ materialId: mats[0]!.id, grams: per[0]! }]);
+  await assert.rejects(() => stations.createJob(eleventh, {}, admin), /short of stock/);
+
+  // Stations: every job at one of this run's pick stations, placed once, none held.
+  const stageEvents = async (stage: string) => sql()`select floor_job_id::text as j, kind, to_station_id::text as "to" from production.floor_station_event where floor_job_id = any(${jobs.map((j) => j.id)}::uuid[]) and stage = ${stage}`;
+  const ids = (xs: Array<{ floorStationId: string }>) => new Set(xs.map((x) => x.floorStationId));
+  for (const j of jobs) { assert.equal(j.held, null); assert.ok(ids(pickS).has(j.s), 'at one of the pick stations'); }
+  assert.deepEqual((await stageEvents('PICK')).map((e) => e.kind).sort(), Array(10).fill('JOB_QUEUED'), 'placed once each');
+  const load = pickS.map((s) => jobs.filter((j) => j.s === s.floorStationId).length);
+  assert.ok(Math.max(...load) - Math.min(...load) <= 1, `spread over the pick stations, fewest first: ${load.join('/')}`);
+
+  // The floor works all ten at once; every finishing step is sent three times.
+  const thrice = async <T>(f: () => Promise<T>) => {
+    const r = await Promise.allSettled([f(), f(), f()]);
+    const won = r.filter((x) => x.status === 'fulfilled');
+    assert.equal(won.length, 1, `exactly one of three goes through: ${r.filter((x) => x.status === 'rejected').map((x) => String((x as PromiseRejectedResult).reason?.message)).join(' | ')}`);
+    return (won[0] as PromiseFulfilledResult<T>).value;
+  };
+  const made = await Promise.all(jobs.map(async (j, i) => {
+    const picker = who('picker'), verifier = who('verifier'), mixer = who('mixer');
+    await pickAll(j.id, picker);
+    await thrice(() => stations.completePick(j.id, { tote: `E${t}-${i}` }, picker));
+    await verifyAll(j.id, verifier);
+    await thrice(() => stations.completeVerify(j.id, verifier));
+    for (const s of (await stations.mixView(j.id)).steps) await stations.doStep(j.id, s.seq, mixer);
+    return thrice(() => stations.completeMix(j.id, mixer));
+  }));
+  assert.equal(new Set(made.map((m) => m.oilBatchId)).size, 10, 'ten finished batches, one per job');
+  for (const [stage, set] of [['VERIFY', verS], ['MIX', mixS]] as const) {
+    const ev = await stageEvents(stage);
+    assert.deepEqual(ev.map((e) => e.kind).sort(), Array(10).fill('JOB_QUEUED'), `placed once each at ${stage}`);
+    for (const e of ev) assert.ok(ids(set).has(e.to), `at one of this run's ${stage} stations`);
+  }
+  const after = await sql()`select floor_station_id::text as s from production.floor_job where floor_job_id = any(${jobs.map((j) => j.id)}::uuid[])`;
+  for (const a of after) assert.ok(ids(mixS).has(a.s), 'each mixed at one of the mixing stations');
+
+  // Raw and finished stock move together through the formula: each lot gave exactly what the batches
+  // that picked it weighed in, every lot is now empty, and each batch holds exactly its lines.
+  for (let n = 0; n < 5; n++) await (consumption as unknown as { drain(): Promise<void> }).drain();
+  const picked = await sql()`select fl.picked_batch_id::text as lot, fl.actual_mg::int as mg, fj.oil_batch_id::text as batch from production.floor_line fl join production.floor_job fj on fj.floor_job_id = fl.floor_job_id where fj.floor_job_id = any(${jobs.map((j) => j.id)}::uuid[])`;
+  assert.equal(picked.length, 30);
+  for (const id of lotIds) {
+    const [{ on } = { on: -1 }] = await sql()`select quantity_on_hand::float as on from inventory.inventory_batch where inventory_batch_id = ${id}`;
+    const took = picked.filter((p) => p.lot === id).reduce((a, p) => a + p.mg, 0);
+    assert.equal(on, 0, `lot ${id}: every gram went into a batch (${took} mg picked), nothing taken twice`);
+  }
+  for (const m of made) {
+    const mine = picked.filter((p) => p.batch === m.oilBatchId);
+    const [ob] = await sql()`select coalesce(sum(delta_mg), 0)::int as mg from production.oil_batch_movement where oil_batch_id = ${m.oilBatchId} and kind = 'MADE'`;
+    assert.equal(ob!.mg, mine.reduce((a, p) => a + p.mg, 0), 'the finished batch holds exactly what its lines weighed');
+    const cons = await sql()`select consumed_for_document_id::text as lot from production.oil_batch_consumption where oil_batch_id = ${m.oilBatchId}`;
+    assert.deepEqual(cons.map((c) => c.lot).sort(), mine.map((p) => p.lot).sort(), 'and names the lot each line came from');
+  }
+  const open = await sql()`select count(*)::int as n from inventory.stock_reservation where reserved_for_document_id = any(${orders}::uuid[]) and released_dt is null`;
+  assert.equal(open[0]!.n, 0, 'every reservation was consumed by its own issue');
+});

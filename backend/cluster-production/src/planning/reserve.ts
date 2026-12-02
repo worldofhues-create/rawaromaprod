@@ -116,6 +116,21 @@ export async function reserveOrderTx(tx: ReserveTx, productionOrderId: string, u
      where production_order_id = ${productionOrderId}::uuid and required_mg is not null and material_id is not null
      order by created_dt, production_order_ingredient_id
        for update`);
+  // E283: lock every lot this order may draw on, in one statement and in lot-id order, before any
+  // line is counted. Each line used to lock its own material's lots as it reached it, in the order's
+  // own line order, so two orders naming the same materials in a different order (A then B, B then A)
+  // each held one material's lots and waited for the other's: Postgres broke the deadlock by failing
+  // one plan, and of ten batches handed over at once only two reached the floor. A fixed lock order
+  // means a second plan waits for the first and then sees its holds. The per-line FOR UPDATE below
+  // then re-locks rows this transaction already holds, which waits on nobody.
+  const materials = [...new Set(lines.filter((l) => Number(l.reserved_mg ?? 0) < Number(l.required_mg)).map((l) => l.material_id))];
+  if (materials.length) {
+    await tx.execute(sql`
+      select ib.inventory_batch_id from inventory.inventory_batch ib
+       where ib.material_id in (${sql.join(materials.map((m) => sql`${m}::uuid`), sql`, `)}) and ib.quantity_on_hand > 0
+       order by ib.inventory_batch_id
+         for update`);
+  }
   let reserved = 0;
   const short: Shortfall[] = [];
   for (const [i, l] of lines.entries()) {

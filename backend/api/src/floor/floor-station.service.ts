@@ -244,6 +244,15 @@ export class FloorStationService {
       ...lines.map((l, i) => `Add line ${i + 1}: ${l.code}, the verified weight, in this order`),
       ...(opts.steps ?? []).map((s) => String(s).trim()).filter(Boolean),
     ];
+    // E283: the same order opened twice at once. The first insert wins on the unique order; the second
+    // waited on it and failed with a raw unique violation, which reached the person as a 500.
+    const onFloor = (e: unknown): never => {
+      const pg = e as { code?: string; constraint_name?: string; constraint?: string };
+      if (pg?.code === '23505' && /production_order_id/.test(String(pg.constraint_name ?? pg.constraint ?? ''))) {
+        throw new ConflictException('This order was put on the floor a moment ago by another request.');
+      }
+      throw e;
+    };
     return this.sql.begin(async (tx) => {
       // PROD-D-4: a job made for an approved cover suggestion is SUGGESTED and ranks below every
       // customer order; the suggestion is linked so it is not counted as planned stock twice.
@@ -274,7 +283,7 @@ export class FloorStationService {
       // E090: the system queues the job at a pick station (or holds it, saying why).
       const station = placed(await placeJob(tx, jobId, principal.userId));
       return { floorJobId: jobId, jobNo, lines: lines.length, steps: steps.length, promiseDt: promise, source, station };
-    });
+    }).catch(onFloor);
   }
 
   private async lockJob(tx: TransactionSql, jobId: string): Promise<JobRow> {
