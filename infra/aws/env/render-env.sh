@@ -28,7 +28,16 @@
 # RENDER_ROOT (test-only) prefixes every path this script reads or writes, so
 # backend/api/src/__tests__/infra-live-capture.test.ts can run it for real against a sandbox. Empty on a box.
 set -euo pipefail
-export AWS_DEFAULT_REGION=us-west-2
+# ESTATE-V2: the box's own region, from instance metadata (IMDSv2), so the same script renders in the old
+# us-west-2 estate and the new one. RAWPROD_AWS_REGION overrides it. Under RENDER_ROOT (the sandboxed test)
+# there is no metadata service, and the test's stubbed aws ignores the region, so it keeps us-west-2.
+imds_region(){ local t; t=$(curl -fsS -m 2 -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60" 2>/dev/null) || return 0
+  curl -fsS -m 2 -H "X-aws-ec2-metadata-token: $t" http://169.254.169.254/latest/meta-data/placement/region 2>/dev/null || true; }
+if [ -n "${RAWPROD_AWS_REGION:-}" ]; then AWS_DEFAULT_REGION=$RAWPROD_AWS_REGION
+elif [ -n "${RENDER_ROOT:-}" ]; then AWS_DEFAULT_REGION=us-west-2
+else AWS_DEFAULT_REGION=$(imds_region); [ -n "$AWS_DEFAULT_REGION" ] || { echo "render-env: cannot read this box's region from instance metadata; set RAWPROD_AWS_REGION" >&2; exit 1; }
+fi
+export AWS_DEFAULT_REGION
 g(){ aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text; }
 has_param(){ aws ssm get-parameter --name "$1" --query Parameter.Name --output text >/dev/null 2>&1; }
 E="${RENDER_ROOT:-}"
@@ -117,7 +126,7 @@ $COMMON
 VAULT_MODE=true
 FORMULA_DATABASE_URL=$FDBURL
 FORMULA_KMS_KEY_ID=$VKMS
-FORMULA_KMS_REGION=us-west-2
+FORMULA_KMS_REGION=$(case "$VKMS" in arn:aws:kms:*) printf %s "$VKMS" | cut -d: -f4 ;; *) printf %s "$AWS_DEFAULT_REGION" ;; esac)
 # P0 decision (2026-09-24, lane FIXV): vault-api verifies RawProd-issued JWTs (VONLY design,
 # see vault-api.service's own header) — it MUST use the SAME signing key as rawprod-api's
 # api.env, so this reads the rawprod JWT_SECRET param directly rather than a separate
