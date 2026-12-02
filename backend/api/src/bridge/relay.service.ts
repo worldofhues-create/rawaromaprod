@@ -189,6 +189,8 @@ export class BridgeRelayService implements OnModuleDestroy {
         : ev.type === 'inventory.grn.created' ? 'goods_receipt'
         // IMPORT-RP-COST: a recorded purchase price is its own aggregate (the price row).
         : ev.type === 'material.cost.recorded' ? 'material_cost'
+        // E211: raw materials issued to a batch: the issue is its own aggregate (consumption.service.ts).
+        : ev.type === 'production.batch.issued' ? 'material_issue'
         : 'production_requirement');
       const orgId = req?.orgId ?? metaOrg ?? (await this.fallbackOrgId());
 

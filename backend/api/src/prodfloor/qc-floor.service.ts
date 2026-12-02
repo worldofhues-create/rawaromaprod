@@ -32,6 +32,7 @@ import { PolicyService, evaluateOrHold, reworkFrom } from './policy-port.js';
 import { decideQc, type Checkpoint, type QcResult } from './qc-decision.js';
 import { toBaseUnits } from './receiving-rule.js';
 import { holdSubject, resolveRmLot } from './lot-trace.service.js';
+import { recurringFailures, releaseRecommendation, type RoundFact } from './qc-intelligence.js';
 
 type Row = Record<string, unknown>;
 const TYPES = ['PASS_FAIL', 'RANGE', 'REFERENCE'];
@@ -181,7 +182,55 @@ export class QcFloorService {
     const hold = (await this.sql`select lot_hold_id::text as "lotHoldId", reason, held_dt as "heldDt" from inventory.lot_hold where subject_type = 'OIL_BATCH' and subject_id = ${oilBatchId} and released_dt is null`)[0] ?? null;
     const pinnedProduct = pin ? String((await this.sql`select product_id::text as p from quality.qc_checkpoint_set where qc_checkpoint_set_id = ${String(pin.id)}`)[0]!.p) : null;
     return { batch: b, rounds, reworks, hold, checkpoints: pin ? await this.setCheckpoints(this.sql, String(pin.id)) : null, productId: pinnedProduct,
+      releaseRecommendation: await this.recommendationFor(this.sql, oilBatchId),
       ...(await this.qcContext(oilBatchId, pinnedProduct)) };
+  }
+
+  /**
+   * FIX-RP E119: once a held batch passes its retest, the evidence for lifting the hold. Read from the
+   * rounds as recorded (the failed round is never rewritten) and the open QC hold; null otherwise.
+   */
+  private async recommendationFor(q: Sql | TransactionSql, oilBatchId: string) {
+    const rows = await q`select r.round_no, r.decision, r.results, r.inspector_id, r.stage, s.version from quality.batch_qc_round r
+                          join quality.qc_checkpoint_set s on s.qc_checkpoint_set_id = r.qc_checkpoint_set_id where r.oil_batch_id = ${oilBatchId} order by r.round_no`;
+    const [hold] = await q`select lot_hold_id::text as id, reason, source from inventory.lot_hold where subject_type = 'OIL_BATCH' and subject_id = ${oilBatchId} and released_dt is null`;
+    const names = new Map((await q`select c.qc_checkpoint_id::text as id, c.name from quality.qc_checkpoint c where c.qc_checkpoint_set_id in
+                                     (select qc_checkpoint_set_id from quality.batch_qc_round where oil_batch_id = ${oilBatchId})`).map((c) => [String(c.id), String(c.name)]));
+    const facts: RoundFact[] = rows.map((r) => {
+      const res = (typeof r.results === 'string' ? JSON.parse(r.results) : r.results) as { failed?: string[] };
+      return { roundNo: Number(r.round_no), decision: String(r.decision), failed: res.failed ?? [], inspectorId: String(r.inspector_id), stage: (r.stage as string) ?? null, specVersion: Number(r.version) };
+    });
+    return releaseRecommendation(facts, hold ? { lotHoldId: String(hold.id), reason: String(hold.reason), source: (hold.source as string) ?? null } : null, (id) => names.get(id) ?? id);
+  }
+
+  /**
+   * FIX-RP P33: recurring failures over the last `days` (default 180): the same checkpoint failing on
+   * one product across batches, and raw lots failing incoming QC by material and by supplier.
+   */
+  async recurring(query: { days?: string; min?: string } = {}) {
+    const days = Math.min(Math.max(Number.parseInt(String(query.days ?? '180'), 10) || 180, 1), 3650);
+    const min = Math.min(Math.max(Number.parseInt(String(query.min ?? '2'), 10) || 2, 2), 100);
+    const since = new Date(Date.now() - days * 86_400_000).toISOString();
+    const rounds = await this.sql`select r.oil_batch_id::text as oil, o.batch_number, s.product_id::text as product_id, pm.product_code, r.results
+                                    from quality.batch_qc_round r join quality.qc_checkpoint_set s on s.qc_checkpoint_set_id = r.qc_checkpoint_set_id
+                                    left join packaging.product_master pm on pm.product_id = s.product_id
+                                    left join production.oil_batch_master o on o.oil_batch_id = r.oil_batch_id
+                                   where r.created_dt >= ${since}::timestamptz and r.decision <> 'APPROVE'`;
+    const ids = new Set<string>();
+    for (const r of rounds) for (const id of (((typeof r.results === 'string' ? JSON.parse(r.results) : r.results) as { failed?: string[] }).failed ?? [])) ids.add(id);
+    const names = ids.size ? new Map((await this.sql`select qc_checkpoint_id::text as id, name from quality.qc_checkpoint where qc_checkpoint_id = any(${[...ids]}::uuid[])`).map((c) => [String(c.id), String(c.name)])) : new Map<string, string>();
+    const checkpointFailures = rounds.flatMap((r) => ((((typeof r.results === 'string' ? JSON.parse(r.results) : r.results) as { failed?: string[] }).failed) ?? [])
+      .map((id) => ({ productId: String(r.product_id), productCode: (r.product_code as string) ?? null, checkpointName: names.get(id) ?? id, batchNumber: (r.batch_number as string) ?? null, oilBatchId: String(r.oil) })));
+    const lots = await this.sql`select rb.rm_batch_id::text as rm, rb.batch_number, rb.material_id::text as material_id, m.material_code, g.vendor_id::text as vendor_id, v.vendor_name
+                                  from quality.qc_inspections i join inventory.rm_batch_master rb on rb.rm_batch_id = i.rm_batch_id
+                                  left join masterdata.material m on m.material_id = rb.material_id
+                                  left join inventory.grn_items gi on gi.grn_item_id = rb.grn_item_id
+                                  left join inventory.grn_master g on g.grn_id = gi.grn_id
+                                  left join procurement.vendor_details v on v.vendor_id = g.vendor_id
+                                 where upper(coalesce(i.overall_result, '')) in ('REJECT', 'FAIL') and i.created_dt >= ${since}::timestamptz`;
+    const lotRejections = lots.map((l) => ({ rmBatchId: String(l.rm), lotNumber: (l.batch_number as string) ?? null, materialId: (l.material_id as string) ?? null,
+      materialCode: (l.material_code as string) ?? null, vendorId: (l.vendor_id as string) ?? null, vendorName: (l.vendor_name as string) ?? null }));
+    return { days, min, signals: recurringFailures({ checkpointFailures, lotRejections }, min) };
   }
 
   /** PROM-3: the QC context for a product not yet pinned (the screen asks once the product is chosen). */
@@ -284,6 +333,7 @@ export class QcFloorService {
       if (HOLDING.includes(d.decision)) await holdSubject(tx, 'OIL_BATCH', oilBatchId, `QC ${d.decision}: ${reasons.join(' ')}`, 'QC_ROUND', principal.userId);
       if (d.lotHold) await holdSubject(tx, 'RM_LOT', String(body.rmBatchId), 'Raw lot found faulty in batch QC', 'QC_ROUND', principal.userId);
       return { roundId: round.id, roundNo: round.round_no, stage, referenceBasis, referenceStandardId, decision: d.decision, failed: d.failed, reasons, capaId, lotHold: d.lotHold,
+        releaseRecommendation: d.decision === 'APPROVE' ? await this.recommendationFor(tx, oilBatchId) : null,
         policy: { ruleId: pol.ruleId, version: pol.version, explain: pol.explain } };
     });
   }

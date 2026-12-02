@@ -51,7 +51,7 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import { PG_CLIENT } from '@core/backend-kernel';
 import { convertQty, mgToQty } from '@core/data-kernel';
-import type { Sql } from 'postgres';
+import type { Sql, TransactionSql } from 'postgres';
 import { raiseAlert } from '../floor-ops/floor-alerts.js';
 
 const FIX_UNIT = 'a supervisor corrects the unit on the pick line or the lot. The debit then runs by itself and this alert closes. Until then the lot shows more than the shelf holds.';
@@ -185,6 +185,7 @@ export class ConsumptionService implements OnModuleInit, OnModuleDestroy {
       ).map((f) => [f.line_id as string, f as unknown as { target_mg: string; actual_mg: string | null }]));
 
       let applied = 0;
+      const taken: Array<{ invBatch: string; qty: string; lotUom: string | null }> = []; // E211: what left each lot, in its unit
       for (const l of rows) {
         if (!l.inv_batch || !(Number(l.qty) > 0)) continue; // need a known batch AND a known qty to decrement
         const fl = l.line_id ? floor.get(l.line_id) : undefined;
@@ -223,6 +224,7 @@ export class ConsumptionService implements OnModuleInit, OnModuleDestroy {
              where inventory_batch_id = ${l.inv_batch} and reserved_for_document_id = ${l.order_id}
                and released_dt is null`;
         }
+        taken.push({ invBatch: l.inv_batch, qty, lotUom: l.lot_uom });
         applied++;
       }
       // STOCK-FIX-RP (STK-9): planning reserved each line on one lot. A picker may take another lot of the
@@ -237,8 +239,71 @@ export class ConsumptionService implements OnModuleInit, OnModuleDestroy {
            where ib.inventory_batch_id = r.inventory_batch_id and r.reserved_for_document_id = ${orderId} and r.released_dt is null
              and ib.material_id in (select mii.material_id from production.material_issue_item mii where mii.material_issue_id = ${issueId})`;
       }
+      if (applied && orderId) await emitBatchIssued(tx, issueId, orderId, taken);
       await tx`update inventory.material_issue_applied set item_count = ${applied} where material_issue_id = ${issueId}`;
       if (applied) this.logger.log(`consumption: issue ${issueId.slice(0, 8)} → ${applied} batch(es) decremented`);
     });
   }
 }
+
+/**
+ * E211 (ALEMBIC QA-D-806): `production.batch.issued`, written to the bridge outbox in the debit's
+ * own transaction, so it exists exactly when the lots were debited (a refused issue rolls it back;
+ * the claim above makes it once). ALEMBIC's books move the cost from raw stock to bulk oil (WIP).
+ *
+ * FORMULA IS CORE IP: a batch's issue line by line IS its formula (a lot is a material; per-lot mg
+ * against one batch are its proportions). So this carries the BATCH'S TOTALS only -- the order, its
+ * number, the line count, total mg and total cost -- and no lot, material, line quantity or share.
+ * One credit to raw and one debit to WIP need nothing more.
+ *
+ * Cost is the PO rate of each lot taken (lot -> GRN line -> PO line), the quantity converted exactly
+ * into the PO line's unit, summed, and rounded ONCE to the paisa. A lot with no rupee PO rate on file
+ * makes the whole cost null ('not_on_file'): never a guess, never a partial total that reads as whole.
+ * total_mg is null when a line is not a mass. Integer mg as a decimal string, as every mg on the wire.
+ */
+async function emitBatchIssued(tx: TransactionSql, issueId: string, orderId: string,
+  taken: ReadonlyArray<{ invBatch: string; qty: string; lotUom: string | null }>): Promise<void> {
+  let mg: bigint | null = 0n;
+  for (const t of taken) {
+    const m = convertQty(t.qty, t.lotUom, 'mg');
+    /* convertQty keeps the lot's scale ('125000.0000'); a fraction of a mg is not a whole mg and refuses. */
+    const whole = 'refused' in m ? null : /^(\d+)(?:\.0*)?$/.exec(m.qty);
+    if (!whole) { mg = null; break; }
+    mg += BigInt(whole[1]!);
+  }
+  const rates = (await tx`
+    select ib.inventory_batch_id::text as inv_batch, poi.rate::text as rate, pu.uom_code as po_uom,
+           (po.currency_id is null or upper(coalesce(c.currency_code, '')) = 'INR') as rupees
+      from inventory.inventory_batch ib
+      left join inventory.rm_batch_master rb on rb.rm_batch_id = ib.rm_batch_id
+      left join inventory.grn_items gi on gi.grn_item_id = rb.grn_item_id
+      left join procurement.purchase_order_items poi on poi.purchase_order_item_id = gi.purchase_order_item_id
+      left join procurement.purchase_order po on po.purchase_order_id = poi.purchase_order_id
+      left join platform.currency_master c on c.currency_id = po.currency_id
+      left join platform.uom_master pu on pu.uom_id = poi.uom_id
+     where ib.inventory_batch_id = any(${taken.map((t) => t.invBatch)}::uuid[])`) as unknown as Array<{ inv_batch: string; rate: string | null; po_uom: string | null; rupees: boolean | null }>;
+  const byLot = new Map(rates.map((r) => [r.inv_batch, r]));
+  const qtys: string[] = [], prices: string[] = [];
+  let costed = true;
+  for (const t of taken) {
+    const r = byLot.get(t.invBatch);
+    const inPoUnit = r?.rate != null && r.rupees ? convertQty(t.qty, t.lotUom, r.po_uom) : null;
+    if (!inPoUnit || 'refused' in inPoUnit) { costed = false; break; }
+    qtys.push(inPoUnit.qty); prices.push(r!.rate!);
+  }
+  let costPaise: number | null = null;
+  if (costed) {
+    const [v] = await tx`
+      select round(sum(q::numeric * r::numeric) * 100)::bigint::text as paise
+        from unnest(${qtys}::text[], ${prices}::text[]) as x(q, r)`;
+    costPaise = v?.paise != null && Number.isSafeInteger(Number(v.paise)) ? Number(v.paise) : null;
+  }
+  const [order] = await tx`select order_number from production.production_order where production_order_id = ${orderId}`;
+  const payload = {
+    issue_id: issueId, batch_id: orderId, batch_number: (order?.order_number as string | null) ?? null,
+    issued_at: new Date().toISOString(), lines: taken.length, total_mg: mg === null ? null : mg.toString(),
+    cost_paise: costPaise, cost_basis: costPaise === null ? 'not_on_file' : 'po_rate',
+  };
+  await tx`insert into bridge.outbox (type, aggregate_id, payload) values ('production.batch.issued', ${issueId}, ${JSON.stringify(payload)}::jsonb)`;
+}
+

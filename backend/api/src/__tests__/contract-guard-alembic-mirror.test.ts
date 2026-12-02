@@ -39,6 +39,12 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
   // lands, replace this note with its commit. Until ALEMBIC accepts the type a fact waits parked in
   // bridge.outbox and is replayed under the same event id, so RawProd must not go live with this first.
   'material.cost.recorded',
+  // QA-D-852 (E080): alembic st8/fix-rp-2 @ 6b063ebf8 packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES
+  // (migration 1680). Not yet on ALEMBIC's release branch: until it is, a sent fact parks there and is re-sent.
+  'procurement.po.delivery_date_changed',
+  // E211 (QA-D-806): alembic st8/fix-rp-3 @ 171a63476 packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES
+  // (migration 1721). Not yet on ALEMBIC's release branch: until it is, a sent fact parks there and is re-sent.
+  'production.batch.issued',
   // FACTORY-DOCS: alembic st4/docs-auto @ 1ac64c85a packages/domain/src/bridge/envelope.ts:46 (handleGcmsFact,
   // apps/api/src/compliance/gcms.ts). Not yet on ALEMBIC's release branch: until it is, a sent fact parks here.
   'qc.gcms.attached',
@@ -46,6 +52,10 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
 const ALEMBIC_RAWPROD_FACT_KINDS = [
   'production_requirement_status', 'material_availability', 'po_status', 'grn_status', 'qc_status', 'fg_atp', 'dispatch_status',
   'production_blockers', 'po_late', 'factory_status', 'batch_quarantine',
+  // FIX-RP (Test_Cases E231, E024, E232): alembic st8/fix-rp-bridge @ 5b2b6d7e9
+  // packages/domain/src/copilot/rawprod-facts.ts RAWPROD_FACT_KINDS. Not yet on ALEMBIC's release
+  // branch: until it is, production ALEMBIC simply never asks for them.
+  'manufacture_next', 'ready_date', 'supplier_performance',
 ];
 const ALEMBIC_EMITTED_UOMS = ['mg'];
 const ALEMBIC_BELIEVED_RP_UOMS = ['mg', 'g', 'kg', 't', 'ml', 'l', 'pcs', 'nos', 'ea'];

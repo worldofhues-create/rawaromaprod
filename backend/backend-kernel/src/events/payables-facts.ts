@@ -150,3 +150,23 @@ export async function emitGoodsReceiptFact(tx: BridgeEmitTx, grnId: string): Pro
       rejected_qty: l.rejected_qty ?? '0', uom: l.uom_code ?? 'NOS' })),
   });
 }
+
+/**
+ * QA-D-852 (Test_Cases E080): the supplier moved the date it accepted for `poId`. Carries the PO's
+ * root id and number, the old and new date, and the ALEMBIC order refs whose production rode on
+ * it, so ALEMBIC re-reads the customer's commitment for those orders. Ids, a number and dates
+ * only: never a line, a material or a quantity (a material joined to an order is the formula's
+ * shadow). Written in the caller's transaction, beside the domain event it mirrors.
+ */
+export async function emitPurchaseOrderDeliveryDateChanged(tx: BridgeEmitTx, poId: string,
+  change: { previousDate: string | null; newDate: string; affectedOrderRefs: readonly string[] }): Promise<void> {
+  const head = ((await tx.execute(sql`select po_number from procurement.purchase_order where purchase_order_id = ${poId}`)) as unknown as
+    { po_number: string | null }[])[0];
+  if (!head?.po_number) return;
+  const { rootId, rootNumber } = await rootOf(tx, poId);
+  await emitBridgeManualEvent(tx, 'procurement.po.delivery_date_changed', poId, {
+    po_id: rootId, po_number: rootNumber ?? head.po_number, previous_date: change.previousDate, new_date: change.newDate,
+    affected_order_refs: [...change.affectedOrderRefs],
+  });
+}
+

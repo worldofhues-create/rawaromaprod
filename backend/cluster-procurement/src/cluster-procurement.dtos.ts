@@ -262,6 +262,13 @@ export const acknowledgePurchaseOrder = z.object({
 });
 export type AcknowledgePurchaseOrder = z.infer<typeof acknowledgePurchaseOrder>;
 
+/** Test_Cases E080: the supplier changes the delivery date it accepted. A date and a reason, both required. */
+export const changeDeliveryDate = z.object({
+  acceptedDeliveryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date, YYYY-MM-DD'),
+  reason: z.string().trim().min(1, 'say why the date moved'),
+});
+export type ChangeDeliveryDate = z.infer<typeof changeDeliveryDate>;
+
 /**
  * POST /v1/purchase-orders/:id/amend (G2/V4 §113) — a non-DRAFT PO cannot have its items/fields
  * edited directly (409); this creates a new DRAFT revision instead, linked to the original via

@@ -40,6 +40,12 @@ before(async () => {
             values ('default', true, ${WEBHOOK}, ${sealSecret(SECRET)})
             on conflict (id) do update set enabled = true, webhook_url = excluded.webhook_url,
                                            hmac_secret_sealed = excluded.hmac_secret_sealed`;
+  /* ISOLATION (E211): one drain sends the 50 oldest due rows. Files that run before this one on the
+     shared test database leave their own outbox rows unsent -- every material issue now writes a
+     production.batch.issued -- and 138 of them pushed this file's rows out of the first drain. They
+     are not this file's to deliver, so they are set aside first; every assertion below is still about
+     the rows this file queues. */
+  await sql`update bridge.outbox set published_at = now() where published_at is null`;
   importer = new ImporterService(bridgeDb(), sql);
   relay = new BridgeRelayService(bridgeDb());
   admin = new OutboxAdminService(bridgeDb());

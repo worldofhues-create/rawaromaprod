@@ -85,6 +85,13 @@ export const OUTBOUND_TO_ALEMBIC = [
   'procurement.po.amended',
   'procurement.po.cancelled',
   'inventory.grn.created',
+  // QA-D-852 (Test_Cases E080): the supplier moved a PO's accepted date; names the ALEMBIC order refs
+  // riding on it so their commitment is re-read there. backend-kernel events/payables-facts.ts
+  // emitPurchaseOrderDeliveryDateChanged. ALEMBIC accepts it on st8/fix-rp-2.
+  'procurement.po.delivery_date_changed',
+  // E211 (ALEMBIC QA-D-806): raw materials issued to a batch, the batch's totals only (no lot, material or
+  // line quantity: that is the formula). consumption.service.ts emitBatchIssued. ALEMBIC accepts it on st8/fix-rp-3.
+  'production.batch.issued',
   // IMPORT-RP-COST (owner 2026-11-13, LD-156): a material's purchase price as recorded (a sheet or the
   // screen), for Books. One fact per price row; its own aggregate (`material_cost`, the price row's
   // id). Body: api/src/imports/purchase-price.service.ts costFact(). Never a formula or a quantity.
@@ -462,6 +469,24 @@ export interface InboundDecisionInput {
   readonly lastAppliedVersion: number;
   readonly currentStatus: LocalStatus | null;
   readonly eventType: string;
+}
+
+/**
+ * FIX-RP E259: how far ALEMBIC's `occurred_at` may sit from the factory's clock before it is a
+ * discrepancy worth recording. The same 300 s window the signed bridge already allows a timestamp
+ * (internal-bridge-signing.ts). Ordering never depends on it: an event applies by its
+ * per-requirement `version` (decideInbound), so a wrong clock on either side cannot reorder state.
+ * It is recorded so somebody fixes the clock before a time-bound rule (a need-by date, an expiry)
+ * is judged on it.
+ */
+export const BRIDGE_CLOCK_SKEW_TOLERANCE_SECONDS = 300;
+
+/** Seconds `occurredAt` is ahead of (+) or behind (-) `now`; null when it is within tolerance or unparseable. */
+export function clockSkewSeconds(occurredAt: string, now: Date): number | null {
+  const t = Date.parse(occurredAt);
+  if (!Number.isFinite(t)) return null;
+  const s = Math.round((t - now.getTime()) / 1000);
+  return Math.abs(s) > BRIDGE_CLOCK_SKEW_TOLERANCE_SECONDS ? s : null;
 }
 
 export type InboundDecision =

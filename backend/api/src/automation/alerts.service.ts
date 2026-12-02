@@ -118,7 +118,7 @@ export class AutomationAlertsService implements OnModuleInit, OnModuleDestroy {
     const rows = (await this.sql`
       select purchase_order_id::text as id, po_number, updated_dt
         from procurement.purchase_order
-       where upper(status) in ('DRAFT', 'PENDING', 'PENDING_APPROVAL')
+       where upper(status) in ('DRAFT', 'PENDING', 'PENDING_APPROVAL', 'PENDING_L2_APPROVAL') -- E078: the second approver too
          and updated_dt <= now() - (${PO_OVERDUE_HOURS} || ' hours')::interval
        order by updated_dt asc
        limit 100
