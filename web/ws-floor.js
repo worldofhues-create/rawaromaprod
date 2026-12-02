@@ -74,6 +74,7 @@
   /* ── nav: new floor roles and who sees which screen ─────────────────────────────────── */
   var NAV = {
     floorqueue: ['floorqueue', 'Floor queue', 'activity', '__floorqueue__'],
+    floorstations: ['floorstations', 'Stations', 'grid', '__floorstations__'],
     floorpick: ['floorpick', 'Pick', 'boxOut', '__floorpick__'],
     floorverify: ['floorverify', 'Verify', 'scale', '__floorverify__'],
     floormix: ['floormix', 'Mix', 'flask', '__floormix__'],
@@ -97,7 +98,7 @@
     ROLES[k].nav.push(['tutorial', 'Tutorials', 'bookOpen', '__tutorial__']);
   });
   // FLOOR-TEMP-1: Temperatures for the roles that log or own them (the server decides each action).
-  var ADD = { superadmin: ['floorqueue', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps'], qc: ['floortemps'] };
+  var ADD = { superadmin: ['floorqueue', 'floorstations', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps'], qc: ['floortemps'] };
   Object.keys(ADD).forEach(function (role) {
     var R = ROLES[role]; if (!R) return;
     ADD[role].forEach(function (k) { if (!R.nav.some(function (n) { return n[0] === k; })) R.nav.push(NAV[k].slice()); });
@@ -105,7 +106,7 @@
   if (window.RaRoutes) {
     var WS = window.RaRoutes.WORKSPACE, SL = window.RaRoutes.SLUG;
     Object.keys(NEW_ROLES).forEach(function (k) { if (!WS[k]) WS[k] = k; });
-    SL.__floorqueue__ = 'floor-queue'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix';
+    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix';
     SL.__floorscan__ = 'scan-a-lot'; SL.__rules__ = 'rules'; SL.__floorcolours__ = 'floor-colours'; SL.__floortemps__ = 'temperatures';
   }
 
@@ -701,6 +702,89 @@
     };
   }
 
+  /* ── E090: production station by station ──────────────────────────────────────────────
+   * Each stage's stations with their status, the reason one is unavailable, what each can do and its
+   * queue in the floor queue's order; the jobs no station can take, held with the reason. The server
+   * chooses every station (and says why); a supervisor takes a station out or back with a reason,
+   * adds one, or moves a job to another station that can take it, with a reason. */
+  async function viewStations(item, V) {
+    V.innerHTML = '<div class="loading">Loading…</div>';
+    var res = await call('/v1/floor/stations/board');
+    if (res.status >= 400) { V.innerHTML = errBox(err(res, 'The stations are not available.')); return; }
+    var d = data(res) || { stages: [] }, sup = can('production:floor_job:write');
+    var word = { PICK: 'Pick', VERIFY: 'Verify', MIX: 'Mix' };
+    var jobRow = function (j, pos) {
+      return '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)">' + (pos ? '<b>' + esc(pos) + '</b>' : '') + code(j.jobNo) +
+        (j.ready ? '' : chip('a', 'Waiting on ' + (j.waitingOn || []).join(', '))) + (j.stopped ? chip('r', 'Line stopped') : '') +
+        '<span style="flex:1;min-width:200px;color:var(--ink-3)">' + esc(j.reason || j.why || '') + '</span>' +
+        (sup ? btn('fl-mv-' + j.floorJobId, 'Move', 'sm', ' data-move="' + esc(j.floorJobId) + '" data-jobno="' + esc(j.jobNo) + '"') : '') + '</div>';
+    };
+    V.innerHTML = (sup ? '<div style="margin-bottom:14px">' + btn('fl-st-add', 'Add a station', 'p', big()) + '</div>' : '') + d.stages.map(function (g) {
+      return '<div class="card" style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px"><b style="font-size:18px">' + esc(word[g.stage] || g.stage) + '</b>' +
+        (!g.stations.length ? '<div style="color:var(--ink-3)">No ' + esc((word[g.stage] || g.stage).toLowerCase()) + ' station is set up, so these jobs queue for the stage.</div>' + g.byStage.map(function (j, i) { return jobRow(j, i + 1); }).join('') : '') +
+        g.stations.map(function (st) {
+          var up = st.status === 'AVAILABLE';
+          return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px">' +
+            '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(st.code) + '<span>' + esc(st.name) + '</span>' + chip(up ? 'g' : 'r', up ? 'Available' : 'Unavailable') +
+            (st.capabilities.length ? '<span style="color:var(--ink-3)">Can do ' + esc(st.capabilities.join(', ')) + '</span>' : '') +
+            (sup ? (up ? btn('fl-st-dn-' + st.floorStationId, 'Mark unavailable', 'sm', ' data-down="' + esc(st.floorStationId) + '" data-code="' + esc(st.code) + '"')
+              : btn('fl-st-up-' + st.floorStationId, 'Mark available', 'sm', ' data-up="' + esc(st.floorStationId) + '" data-code="' + esc(st.code) + '"')) : '') + '</div>' +
+            (up ? '' : '<div style="margin-top:6px">' + esc(st.reason) + '</div>') +
+            (st.next ? '<div style="margin-top:6px"><b>Next:</b> ' + esc(st.next.jobNo) + '</div>' : '') +
+            (st.jobs.length ? st.jobs.map(function (j) { return jobRow(j, j.position); }).join('') : '<div style="margin-top:6px;color:var(--ink-3)">Nothing queued here.</div>') + '</div>';
+        }).join('') +
+        (g.held.length ? '<div role="alert"><b>Held: no station can take these</b>' + g.held.map(function (j) { return jobRow(j, null); }).join('') + '</div>' : '') +
+        (g.unplaced.length ? '<div><b>Not at a station yet</b>' + g.unplaced.map(function (j) { return jobRow(j, null); }).join('') + '</div>' : '') + '</div>';
+    }).join('');
+    var again = function () { viewStations(item, V); };
+    var add = $('fl-st-add');
+    if (add) add.onclick = function () {
+      askForm({ title: 'Add a station', submit: 'Add', intro: 'A station works one stage. Jobs that need nothing in particular can go to any station of their stage; a job that needs something (heated, a large vessel) goes only to a station that can do it.',
+        fields: [{ n: 'code', l: 'Code', req: true, help: 'Short, e.g. MIX-2' }, { n: 'name', l: 'Name' }, { n: 'stage', l: 'Stage', t: 'select', req: true, opts: [['PICK', 'Pick'], ['VERIFY', 'Verify'], ['MIX', 'Mix']] },
+          { n: 'caps', l: 'What it can do (optional)', help: 'Comma separated, e.g. heated, large_vessel' }],
+        onSubmit: async function (v, fail, close) {
+          var caps = String(v.caps || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+          var r = await call('/v1/floor/stations', { method: 'POST', body: { code: v.code, name: v.name, stage: v.stage, capabilities: caps } });
+          if (r.status >= 400) { fail(err(r, 'The station was not added.')); return; }
+          close(); toast(data(r).station.code + ' added.', 'good'); again();
+        } });
+    };
+    V.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () {
+      askForm({ title: 'Take ' + b.getAttribute('data-code') + ' out', submit: 'Mark unavailable', tone: 'bad', intro: 'Its queued jobs move to another station of the same stage that can do what they need, with every step done kept. A job no station can take is held, with the reason, until one comes back.',
+        fields: [{ n: 'reason', l: 'Why is it unavailable?', t: 'textarea', req: true }],
+        onSubmit: async function (v, fail, close) {
+          var r = await call('/v1/floor/stations/' + b.getAttribute('data-down') + '/unavailable', { method: 'POST', body: { reason: v.reason } });
+          if (r.status >= 400) { fail(err(r, 'The station was not changed.')); return; }
+          var o = data(r);
+          close(); toast(o.moved.length + ' moved, ' + o.held.length + ' held.', o.held.length ? 'bad' : 'good'); again();
+        } });
+    }; });
+    V.querySelectorAll('[data-up]').forEach(function (b) { b.onclick = function () {
+      askForm({ title: b.getAttribute('data-code') + ' back in service', submit: 'Mark available', intro: 'Held jobs of this stage that it can take are queued here.',
+        fields: [{ n: 'reason', l: 'Note (optional)' }],
+        onSubmit: async function (v, fail, close) {
+          var r = await call('/v1/floor/stations/' + b.getAttribute('data-up') + '/available', { method: 'POST', body: { reason: v.reason } });
+          if (r.status >= 400) { fail(err(r, 'The station was not changed.')); return; }
+          close(); toast(data(r).queued.length + ' queued at ' + b.getAttribute('data-code') + '.', 'good'); again();
+        } });
+    }; });
+    V.querySelectorAll('[data-move]').forEach(function (b) { b.onclick = async function () {
+      var id = b.getAttribute('data-move'), jobNo = b.getAttribute('data-jobno');
+      var r = await call('/v1/floor/jobs/' + id + '/station');
+      if (r.status >= 400) { toast(err(r, 'The stations did not load. Nothing was changed.'), 'bad'); return; }
+      var o = data(r) || {}, free = (o.stations || []).filter(function (x) { return !x.cannot && (!o.station || x.floorStationId !== o.station.floorStationId); });
+      var now = (o.station ? jobNo + ' is at ' + o.station.code + '.' : (o.held || jobNo + ' is not at a station.')) + (o.suggested ? ' The system\'s choice: ' + o.suggested.code + '. ' + o.suggested.why : '');
+      if (!free.length) { askForm({ title: 'Move ' + jobNo, submit: 'Close', intro: now + ' No other station can take it: ' + (o.stations || []).map(function (x) { return x.cannot; }).filter(Boolean).join(' '), fields: [], onSubmit: function (v, fail, close) { close(); } }); return; }
+      askForm({ title: 'Move ' + jobNo, submit: 'Move', intro: now,
+        fields: [{ n: 'stationId', l: 'To station', t: 'select', req: true, opts: free.map(function (x) { return [x.floorStationId, x.code + ' (' + x.queued + ' waiting)']; }) }, { n: 'reason', l: 'Why not the system\'s choice?', t: 'textarea', req: true }],
+        onSubmit: async function (v, fail, close) {
+          var res2 = await call('/v1/floor/jobs/' + id + '/station', { method: 'POST', body: { stationId: v.stationId, reason: v.reason } });
+          if (res2.status >= 400) { fail(err(res2, 'The job was not moved.')); return; }
+          close(); toast(jobNo + ' moved to ' + data(res2).station + '.', 'good'); again();
+        } });
+    }; });
+  }
+
   /* ── Scan a lot ─────────────────────────────────────────────────────────────────────── */
   /* LEFTOVER-AFTER-FINISH: the verify screen's form goes when the job moves on, so the lot's own scan
    * offers the return for every job that picked it. The server keeps every rule; this shows the cap. */
@@ -895,7 +979,7 @@
   }
 
   window.RA.registerViews({
-    __floorqueue__: viewQueue, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix,
+    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix,
     __floorscan__: viewScan, __rules__: viewRules, __floorcolours__: viewColours, __floortemps__: viewTemps
   });
 })();

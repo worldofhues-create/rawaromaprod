@@ -45,6 +45,26 @@ import { clearAlert, raiseAlert } from '../floor-ops/floor-alerts.js';
 import { SCALE_READING_FRESH_MS } from '../floor-ops/scale.service.js';
 import { gramsText } from './lot-split.service.js';
 import { scanCode } from './scan-code.js';
+import { capability, isStage, placeJob, type Placement } from './station-queue.js';
+
+/** E090: what a station-queue placement says to the person who moved the job (no material, no weight). */
+const placed = (p: Placement) => ({ result: p.result, station: p.station?.code ?? null, why: p.why });
+
+/** E090: { STAGE: [capability, …] } from a request, or a refusal that says what to send. */
+function stationNeedsOf(v: unknown): Record<string, string[]> {
+  if (v == null) return {};
+  if (typeof v !== 'object' || Array.isArray(v)) throw new BadRequestException('Station needs are per stage, e.g. { "MIX": ["heated"] }.');
+  const out: Record<string, string[]> = {};
+  for (const [k, list] of Object.entries(v as Record<string, unknown>)) {
+    const stage = k.toUpperCase();
+    if (!isStage(stage)) throw new BadRequestException(`${k} is not a floor stage: PICK, VERIFY or MIX.`);
+    if (!Array.isArray(list)) throw new BadRequestException(`The needs at ${stage} are a list of capabilities.`);
+    const caps = list.map(capability);
+    if (caps.some((c) => !c)) throw new BadRequestException(`A capability at ${stage} is not valid: letters, digits, _ . -, at most 40.`);
+    if (caps.length) out[stage] = [...new Set(caps as string[])].sort();
+  }
+  return out;
+}
 
 export type LabelKind = 'PICKED' | 'VERIFIED' | 'MIXED';
 
@@ -174,9 +194,10 @@ export class FloorStationService {
    *  code and a mass unit, or the job is refused (nothing reaches the floor uncoded or unweighable). */
   async createJob(
     productionOrderId: string,
-    opts: { promiseDt?: string | null; expedite?: boolean; steps?: string[]; channel?: string | null; customerTier?: string | null; coverSuggestionId?: string | null },
+    opts: { promiseDt?: string | null; expedite?: boolean; steps?: string[]; channel?: string | null; customerTier?: string | null; coverSuggestionId?: string | null; stationNeeds?: unknown },
     principal: AuthPrincipal,
   ) {
+    const needs = stationNeedsOf(opts.stationNeeds); // E090: refused before anything is reserved
     const [order] = await this.sql<{ status: string | null; order_number: string | null }[]>`
       select status, order_number from production.production_order where production_order_id = ${productionOrderId}`;
     if (!order) throw new NotFoundException('No such production order.');
@@ -239,9 +260,9 @@ export class FloorStationService {
       const n = seqRow!.n;
       const jobNo = `J-${n.padStart(4, '0')}`;
       const jobId = uuidv7();
-      await tx`insert into production.floor_job (floor_job_id, job_no, production_order_id, material_pick_list_id, promise_dt, expedite, order_ref, channel, customer_tier, created_by, source, cover_suggestion_id)
+      await tx`insert into production.floor_job (floor_job_id, job_no, production_order_id, material_pick_list_id, promise_dt, expedite, order_ref, channel, customer_tier, created_by, source, cover_suggestion_id, station_needs)
         values (${jobId}, ${jobNo}, ${productionOrderId}, ${pl.material_pick_list_id}, ${promise}, ${!!opts.expedite}, ${req?.order_ref ?? order.order_number ?? null},
-                ${opts.channel ?? null}, ${opts.customerTier ?? null}, ${principal.userId}, ${source}, ${opts.coverSuggestionId ?? null})`;
+                ${opts.channel ?? null}, ${opts.customerTier ?? null}, ${principal.userId}, ${source}, ${opts.coverSuggestionId ?? null}, ${JSON.stringify(needs)}::text::jsonb)`;
       if (opts.coverSuggestionId) await tx`update production.cover_suggestion set floor_job_id = ${jobId} where cover_suggestion_id = ${opts.coverSuggestionId}`;
       for (const [i, l] of lines.entries()) {
         await tx`insert into production.floor_line (floor_line_id, floor_job_id, material_pick_list_item_id, material_id, seq, target_mg, tolerance_ppm)
@@ -250,7 +271,9 @@ export class FloorStationService {
       for (const [i, s] of steps.entries()) {
         await tx`insert into production.floor_mix_step (floor_job_id, seq, instruction) values (${jobId}, ${i + 1}, ${s})`;
       }
-      return { floorJobId: jobId, jobNo, lines: lines.length, steps: steps.length, promiseDt: promise, source };
+      // E090: the system queues the job at a pick station (or holds it, saying why).
+      const station = placed(await placeJob(tx, jobId, principal.userId));
+      return { floorJobId: jobId, jobNo, lines: lines.length, steps: steps.length, promiseDt: promise, source, station };
     });
   }
 
@@ -487,6 +510,7 @@ export class FloorStationService {
       const [busy] = await tx`select job_no from production.floor_job where upper(tote) = ${tote} and stage in ('VERIFY', 'MIX') and floor_job_id <> ${jobId}`;
       if (busy) throw new ConflictException(`Tote ${tote} is already carrying ${(busy as { job_no: string }).job_no}.`);
       await tx`update production.floor_job set stage = 'VERIFY', tote = ${tote}, picked_by = ${principal.userId}, picked_dt = now() where floor_job_id = ${jobId}`;
+      const station = placed(await placeJob(tx, jobId, principal.userId)); // E090: queued at a verify station
       const label = await this.printTx(tx, jobId, 'PICKED', principal, null);
       // The ordinary material issue, from exactly the lots scanned: the consumption poller debits them.
       await this.picking.issueMaterials({
@@ -494,7 +518,7 @@ export class FloorStationService {
         materialPickListId: j.material_pick_list_id,
         items: ls.map((l) => ({ materialPickListItemId: l.material_pick_list_item_id, inventoryBatchId: l.picked_batch_id! })),
       } as never, principal);
-      return { stage: 'VERIFY', label };
+      return { stage: 'VERIFY', label, station };
     });
   }
 
@@ -694,8 +718,9 @@ export class FloorStationService {
       const open = ls.filter((l) => l.actual_mg === null);
       if (open.length) throw new ConflictException(`${open.length} line(s) not weighed yet: ${open.map((l) => l.seq).join(', ')}.`);
       await tx`update production.floor_job set stage = 'MIX', verified_by = ${principal.userId}, verified_dt = now() where floor_job_id = ${jobId}`;
+      const station = placed(await placeJob(tx, jobId, principal.userId)); // E090: queued at a mixing station
       const label = await this.printTx(tx, jobId, 'VERIFIED', principal, null);
-      return { stage: 'MIX', label };
+      return { stage: 'MIX', label, station };
     });
   }
 

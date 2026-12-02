@@ -3716,3 +3716,52 @@ alter table quality.batch_qc_round add column if not exists decided_dt         t
 alter table quality.batch_qc_round add column if not exists decision_reason    text;
 alter table quality.batch_qc_round add column if not exists overrides_proposal boolean;
 
+
+-- E090, E283: schema part of scripts/migrations/2026-12-02-floor-station-queue.sql (stations within a stage).
+
+create table if not exists production.floor_station (
+  floor_station_id uuid primary key,
+  station_code     varchar(40)  not null unique,
+  name             varchar(120) not null,
+  stage            varchar(12)  not null check (stage in ('PICK', 'VERIFY', 'MIX')),
+  capabilities     text[]       not null default '{}'::text[],
+  status           varchar(12)  not null default 'AVAILABLE' check (status in ('AVAILABLE', 'UNAVAILABLE')),
+  status_reason    text,
+  status_by        varchar(255),
+  status_dt        timestamptz,
+  created_by       varchar(255),
+  created_dt       timestamptz  not null default now(),
+  constraint floor_station_unavailable_reason_chk check (status = 'AVAILABLE' or (status_reason is not null and btrim(status_reason) <> ''))
+);
+create index if not exists floor_station_stage_idx on production.floor_station (stage, status);
+
+alter table production.floor_job add column if not exists floor_station_id uuid references production.floor_station(floor_station_id);
+alter table production.floor_job add column if not exists station_needs jsonb not null default '{}'::jsonb;
+alter table production.floor_job add column if not exists station_held_reason text;
+create index if not exists floor_job_station_open_idx on production.floor_job (floor_station_id) where stage <> 'DONE';
+
+create table if not exists production.floor_station_event (
+  floor_station_event_id uuid primary key,
+  kind                   varchar(24) not null check (kind in ('STATION_ADDED', 'STATION_UNAVAILABLE', 'STATION_AVAILABLE',
+                                                              'JOB_QUEUED', 'JOB_MOVED', 'JOB_HELD', 'JOB_OVERRIDE', 'JOB_NEEDS')),
+  floor_station_id       uuid,
+  floor_job_id           uuid,
+  stage                  varchar(12),
+  from_station_id        uuid,
+  to_station_id          uuid,
+  suggested_station_id   uuid,
+  reason                 text not null check (btrim(reason) <> ''),
+  by_system              boolean not null default false,
+  actor                  varchar(255),
+  at                     timestamptz not null default clock_timestamp()
+);
+create index if not exists floor_station_event_job_idx on production.floor_station_event (floor_job_id, at);
+create index if not exists floor_station_event_station_idx on production.floor_station_event (floor_station_id, at);
+
+create or replace function production.stk_append_only() returns trigger language plpgsql as $$
+begin
+  raise exception '% is append-only: a stock movement is corrected by a new row, never rewritten', tg_table_name;
+end $$;
+drop trigger if exists floor_station_event_append_only on production.floor_station_event;
+create trigger floor_station_event_append_only before update or delete on production.floor_station_event
+  for each row execute function production.stk_append_only();
