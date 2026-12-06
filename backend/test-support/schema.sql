@@ -3770,3 +3770,6 @@ create table if not exists platform.outbox (
   attempts integer not null default 0,
   seq bigint generated always as identity
 );
+
+-- DEVICE-REVOKE (scripts/migrations/2026-12-07-device-revoke-reason.sql): why a device was revoked.
+alter table platform.device_master add column if not exists revoked_reason text;

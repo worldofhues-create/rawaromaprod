@@ -1,0 +1,12 @@
+-- Migration: 2026-12-07-device-revoke-reason (DEVICE-REVOKE). Why a device was revoked.
+--
+-- A revoke stops a station's kiosk, printer or scale at once, and RAC OS can now ask for it over the
+-- signed bridge (Platform -> Devices -> Revoke). Until now only WHEN and WHO were kept on the row, so
+-- nobody reading the registry later could tell a lost tablet from a replaced one. The reason is asked
+-- for at the revoke itself (3-500 characters, checked by DevicesService.revoke) and kept here, next
+-- to revoked_at and revoked_by, so the Factory registry and RAC OS read the same words back.
+--
+-- Additive and nullable: devices revoked before this have no reason on file, and stay that way rather
+-- than be given one nobody gave.
+-- @target: main
+alter table platform.device_master add column if not exists revoked_reason text;

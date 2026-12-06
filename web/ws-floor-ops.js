@@ -207,8 +207,10 @@
     });
     V.querySelectorAll('[data-revoke]').forEach(function (b) {
       b.addEventListener('click', async function () {
-        if (!(await sure('Revoke this device now? It stops working at once and must be paired again.', 'Revoke'))) return;
-        if (await call('/v1/devices/' + b.getAttribute('data-revoke') + '/revoke', 'POST')) { toast('Revoked.', 'good'); viewDevices(item, V); }
+        // DEVICE-REVOKE: the server asks for a reason (kept on the device row and in the audit trail).
+        var a = await ask('Revoke this device', 'It stops working at once and must be paired again. The reason is logged with your name.', [{ n: 'reason', l: 'Reason', req: true }], 'Revoke');
+        if (!a) return;
+        if (await call('/v1/devices/' + b.getAttribute('data-revoke') + '/revoke', 'POST', { reason: String(a.reason || '').trim() })) { toast('Revoked.', 'good'); viewDevices(item, V); }
       });
     });
   }

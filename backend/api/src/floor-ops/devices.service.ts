@@ -219,17 +219,29 @@ export class DevicesService {
     return { offline: gone.map((g) => String(g.device_id)) };
   }
 
-  async revoke(deviceId: string, principal: AuthPrincipal) {
+  /**
+   * Revoke needs a reason (3-500 characters), kept on the device row so the registry, the audit
+   * trail and RAC OS (which asks over the signed bridge) all read the same words. A second revoke
+   * of an already revoked device changes nothing and answers with the device as it stands: the
+   * first revoke's time, person and reason are the record, and a retried request must not
+   * overwrite them.
+   */
+  async revoke(deviceId: string, principal: AuthPrincipal, body: Record<string, unknown> = {}) {
+    const reason = text(body, 'reason', 500)!;
+    if (reason.length < 3) throw new BadRequestException('reason must be at least 3 characters.');
     const now = this.clock().toISOString();
     return this.sql.begin(async (tx) => {
+      const [was] = await tx`select * from platform.device_master where device_id = ${deviceId}::uuid for update`;
+      if (!was) throw new NotFoundException('That device was not found.');
+      if (was.status === 'revoked') return this.shape(was);
       const [dev] = await tx`
-        update platform.device_master set status = 'revoked', revoked_at = ${now}::timestamptz, revoked_by = ${principal.userId}::uuid, updated_at = ${now}::timestamptz
+        update platform.device_master set status = 'revoked', revoked_at = ${now}::timestamptz, revoked_by = ${principal.userId}::uuid,
+               revoked_reason = ${reason}, updated_at = ${now}::timestamptz
          where device_id = ${deviceId}::uuid returning *`;
-      if (!dev) throw new NotFoundException('That device was not found.');
       await tx`update platform.device_token set revoked_at = ${now}::timestamptz where device_id = ${deviceId}::uuid and revoked_at is null`;
       await tx`update platform.device_pairing set used_at = ${now}::timestamptz where device_id = ${deviceId}::uuid and used_at is null`;
       await tx`update platform.floor_alert set cleared_at = ${now}::timestamptz where dedupe_key = ${'device_offline:' + deviceId} and cleared_at is null`;
-      return this.shape(dev);
+      return this.shape(dev!);
     });
   }
 
@@ -281,6 +293,8 @@ export class DevicesService {
       lastSeenAt: lastSeen,
       pairedAt: iso(r.paired_at),
       revokedAt: iso(r.revoked_at),
+      revokedBy: (r.revoked_by as string | null) ?? null,
+      revokedReason: (r.revoked_reason as string | null) ?? null,
       createdAt: iso(r.created_at),
     };
   }
