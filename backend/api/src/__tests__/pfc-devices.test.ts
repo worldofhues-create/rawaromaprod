@@ -145,6 +145,29 @@ test('revoke route: platform:device:write, step-up (@FreshAuth), and the body re
   assert.deepEqual(seen, { reason: 'Replaced' });
 });
 
+test('DEVICE-REVOKE contract: W-F22 in the relay contract says what the route does, and names the RAC OS rule that sends it', async () => {
+  const { readFileSync } = await import('node:fs');
+  const doc = readFileSync(new URL('../../../../docs/relay-contract-vault-factory.md', import.meta.url), 'utf8');
+  const row = doc.split('\n').find((l) => l.startsWith('| W-F22 |'));
+  assert.ok(row, 'W-F22 is in the Factory writes table');
+  const cells = row!.split('|').map((c) => c.trim());
+  // | # | Console call | Method + RawProd path | Permission | Step-up | Idem. | Request | Response | Status |
+  assert.equal(cells[2], 'revokeDevice');
+  assert.equal(cells[3], 'POST `/v1/devices/:id/revoke`');
+  assert.equal(cells[4], 'platform:device:write');
+  assert.equal(cells[5], 'yes', 'step-up: the controller is @FreshAuth');
+  assert.equal(cells[6], 'yes', 'an Idempotency-Key, read by the global interceptor');
+  assert.match(cells[7]!, /^`\{reason\}` \(3-500 chars\)$/);
+  assert.match(cells[9]!, /platform\.device-revoke/, 'the RAC OS allow-list rule (apps/api/src/rawprod-relay/allow-list.ts)');
+  assert.match(doc, /## Factory writes \(22\)/);
+  // and the controller is what the row says
+  const { DevicesController } = await import('../floor-ops/devices.controller.js');
+  const fn = (DevicesController.prototype as unknown as Record<string, object>).revoke!;
+  const meta = Reflect.getMetadataKeys(fn).map((k) => Reflect.getMetadata(k, fn));
+  assert.ok(JSON.stringify(meta).includes('platform:device:write'));
+  assert.ok(Reflect.getMetadataKeys(fn).some((k) => String(k).toLowerCase().includes('fresh')));
+});
+
 test('DEVICE-REVOKE migration: applies, re-applies, rolls back and applies again on the real schema', async () => {
   const { readFileSync } = await import('node:fs');
   const up = readFileSync(new URL('../../../../scripts/migrations/2026-12-07-device-revoke-reason.sql', import.meta.url), 'utf8');
