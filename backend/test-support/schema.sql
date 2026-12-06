@@ -3819,3 +3819,6 @@ end $$;
 drop trigger if exists floor_station_event_append_only on production.floor_station_event;
 create trigger floor_station_event_append_only before update or delete on production.floor_station_event
   for each row execute function production.stk_append_only();
+
+-- DEVICE-REVOKE (scripts/migrations/2026-12-07-device-revoke-reason.sql): why a device was revoked.
+alter table platform.device_master add column if not exists revoked_reason text;

@@ -69,7 +69,7 @@ without it gets the 403 naming the permission, which the console shows in these 
 `{values:[{productClass, minDays, maxDays}], reason}`; there are no fixed product classes here (the console
 draws the prototype's two, `FRAGRANCE_OIL` and `ATTAR`, plus any class already held).
 
-## Factory writes (21)
+## Factory writes (22)
 
 | # | Console call | Method + RawProd path | Permission | Step-up | Idem. | Request | Response (`data`) | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -94,6 +94,7 @@ draws the prototype's two, `FRAGRANCE_OIL` and `ATTAR`, plus any class already h
 | W-F19 | raiseProblem | POST `/v1/floor/problems` | production:floor_queue:read | no | yes | `{station, kind: WRONG_IDENTITY, SHORT_QUANTITY, CONTAINER_DAMAGED, SCALE_NOT_READING, LABEL_WILL_NOT_SCAN, OTHER, job? (job no or uuid), note? (required for OTHER)}` | `{floorProblemId, station, floorJobId, kind, note, floorAlertId, raisedBy, raisedDt, alertRaised}`; "the supervisor is on the way" only when `alertRaised` | BUILT |
 | W-F20 | ackAlert | POST `/v1/floor/alerts/:id/ack` | any signed-in person | no | yes | none | the alert | REUSED |
 | W-F21 | planRequirement | POST `/v1/produce/requirements/:id/plan` | production:production_plan_items:write + production_order:write | no | yes | as RawProd's | the plan | REUSED (Part 4.3 listed it as missing; it exists) |
+| W-F22 | revokeDevice | POST `/v1/devices/:id/revoke` | platform:device:write | yes | yes | `{reason}` (3-500 chars) | the device, with `status:'revoked', revokedAt, revokedBy, revokedReason`; a second revoke answers the device unchanged (the first time, person and reason stand); unknown id 404. Its tokens and open pairing codes stop at once, so a revoked kiosk, printer or scale is refused on its next call | BUILT (DEVICE-REVOKE, 2026-12-07; RAC OS rule `platform.device-revoke`) |
 
 Not relayed (device credentials, never a person): `pairDevice`, `stationSignOn`, `selfTest`, `readKioskDevice`.
 The device's test report (`POST /v1/device-agent/self-test`) is NOT BUILT here: a device-token route, outside the relay.

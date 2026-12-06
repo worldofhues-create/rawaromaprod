@@ -28,6 +28,8 @@ export const deviceMaster = platform.table(
     pairedAt: timestamp("paired_at", { withTimezone: true }),
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
     revokedBy: uuid("revoked_by"),
+    // DEVICE-REVOKE: why it was revoked (3-500 characters), asked for at the revoke itself.
+    revokedReason: text("revoked_reason"),
     createdBy: uuid("created_by"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

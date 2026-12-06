@@ -79,10 +79,86 @@ test('revoke: instant — the token stops working and the device cannot be paire
   const r = await svc.create({ kind: 'kiosk', station: station(), name: 'Tablet 2' }, admin);
   const p = await svc.pair(r.pairing.code);
   const code2 = await svc.newPairingCode(r.device.deviceId, admin);
-  await svc.revoke(r.device.deviceId, admin);
+  await svc.revoke(r.device.deviceId, admin, { reason: 'Lost or stolen' });
   await assert.rejects(() => svc.authenticate(p.token), /not recognised|revoked/i);
   await assert.rejects(() => svc.pair(code2.code), /not valid/i);
   await assert.rejects(() => svc.newPairingCode(r.device.deviceId, admin), /revoked/i);
+});
+
+test('revoke: a reason (3-500 characters) is required and kept on the device with who and when', async () => {
+  const r = await svc.create({ kind: 'kiosk', station: station(), name: 'Tablet R' }, admin);
+  await assert.rejects(() => svc.revoke(r.device.deviceId, admin), /reason is required/);
+  await assert.rejects(() => svc.revoke(r.device.deviceId, admin, { reason: 'no' }), /at least 3/);
+  await assert.rejects(() => svc.revoke(r.device.deviceId, admin, { reason: 'x'.repeat(501) }), /at most 500/);
+  // Nothing was revoked by a refused ask.
+  assert.notEqual((await svc.list()).find((d) => d.deviceId === r.device.deviceId)!.status, 'revoked');
+  const out = await svc.revoke(r.device.deviceId, admin, { reason: '  Replaced  ' });
+  assert.equal(out.status, 'revoked');
+  assert.equal(out.revokedReason, 'Replaced');
+  assert.equal(out.revokedBy, admin.userId);
+  assert.ok(out.revokedAt);
+  const listed = (await svc.list()).find((d) => d.deviceId === r.device.deviceId)!;
+  assert.equal(listed.revokedReason, 'Replaced');
+});
+
+test('revoke: a second revoke changes nothing; the first time, person and reason stand', async () => {
+  const r = await svc.create({ kind: 'kiosk', station: station(), name: 'Tablet S' }, admin);
+  const first = await svc.revoke(r.device.deviceId, admin, { reason: 'Lost or stolen' });
+  const other = principal({ userId: randomUUID(), roles: ['admin'], permissions: ['platform:device:write'] });
+  now = new Date(now.getTime() + 60_000);
+  const again = await svc.revoke(r.device.deviceId, other, { reason: 'Moved to another station' });
+  assert.equal(again.revokedAt, first.revokedAt);
+  assert.equal(again.revokedBy, admin.userId);
+  assert.equal(again.revokedReason, 'Lost or stolen');
+});
+
+test('revoke: an unknown device is 404, not a silent success', async () => {
+  await assert.rejects(() => svc.revoke(randomUUID(), admin, { reason: 'Lost or stolen' }), /not found/i);
+});
+
+test('revoke: a revoked kiosk stops working -- its token is refused, and heartbeat cannot bring it back', async () => {
+  const r = await svc.create({ kind: 'kiosk', station: station(), name: 'Tablet T' }, admin);
+  const p = await svc.pair(r.pairing.code);
+  const dev = await svc.authenticate(p.token);
+  await svc.heartbeat(dev);
+  await svc.revoke(r.device.deviceId, admin, { reason: 'Lost or stolen' });
+  await assert.rejects(() => svc.authenticate(p.token), /not recognised|revoked/i);
+  const toks = await testClient()`select revoked_at from platform.device_token where device_id = ${r.device.deviceId}`;
+  assert.ok(toks.length > 0 && toks.every((t) => t.revoked_at != null), 'every token of the device is revoked');
+  const listed = (await svc.list()).find((d) => d.deviceId === r.device.deviceId)!;
+  assert.equal(listed.status, 'revoked');
+  assert.equal(listed.online, false);
+});
+
+test('revoke route: platform:device:write, step-up (@FreshAuth), and the body reaches the service', async () => {
+  const { DevicesController } = await import('../floor-ops/devices.controller.js');
+  const proto = DevicesController.prototype as unknown as Record<string, object>;
+  const keys = Reflect.getMetadataKeys(proto.revoke!).map(String);
+  const fresh = keys.find((k) => k.toLowerCase().includes('fresh'));
+  assert.ok(fresh, `revoke carries a fresh-auth key (found ${keys.join(', ')})`);
+  assert.ok(Reflect.getMetadata(fresh, proto.revoke!) != null);
+  const perm = keys.map((k) => Reflect.getMetadata(k, proto.revoke!)).flat().filter((v) => typeof v === 'string');
+  assert.ok(perm.includes('platform:device:write'), `revoke needs platform:device:write (found ${perm.join(', ')})`);
+  let seen: unknown = null;
+  const ctl = new DevicesController({ revoke: (_id: string, _p: unknown, b: unknown) => { seen = b; return {}; } } as never, null as never, null as never);
+  await ctl.revoke(randomUUID(), { reason: 'Replaced' }, admin);
+  assert.deepEqual(seen, { reason: 'Replaced' });
+});
+
+test('DEVICE-REVOKE migration: applies, re-applies, rolls back and applies again on the real schema', async () => {
+  const { readFileSync } = await import('node:fs');
+  const up = readFileSync(new URL('../../../../scripts/migrations/2026-12-07-device-revoke-reason.sql', import.meta.url), 'utf8');
+  const down = readFileSync(new URL('../../../../scripts/migrations/rollback/2026-12-07-device-revoke-reason.down.sql', import.meta.url), 'utf8');
+  assert.match(up, /^-- @target: main$/m);
+  assert.match(down, /^-- @target: main$/m);
+  const col = async () => (await testClient()`select 1 from information_schema.columns where table_schema = 'platform' and table_name = 'device_master' and column_name = 'revoked_reason'`).length;
+  await testClient().unsafe(up);
+  await testClient().unsafe(up); // idempotent
+  assert.equal(await col(), 1);
+  await testClient().unsafe(down);
+  assert.equal(await col(), 0);
+  await testClient().unsafe(up);
+  assert.equal(await col(), 1);
 });
 
 test('heartbeat + offline sweep: silent for over the window -> offline and an alert at its station; a heartbeat clears it', async () => {
