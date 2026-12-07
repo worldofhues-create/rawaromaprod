@@ -1,18 +1,19 @@
 /* RAC-CODES-3: the product line, the same five lines on every surface.
  *
- *   RAC Noir Epices
- *   Reference fragrance: Frederic Malle Noir Epices     (cleared only)
+ *   RAC Vanilla Amber                                   (name.ts displayName)
+ *   Reference fragrance: Maison X Noir Epices           (approved and cleared only)
  *   Amber                                               (accords, up to 3)
  *   RAC 27 / 1150
  *   ALIKE 95%
  *
- * THE REFERENCE LINE IS A THIRD-PARTY TRADEMARK. "Reference fragrance: <x>"
- * (owner wording, 2026-11-10; replaces "Inspired by") shows ONLY where a
- * clearance is in force for this product and market (rac_reference_clearance,
- * 0500). `referenceCleared` absent means not cleared -- fail closed. Where not
- * cleared, a product whose export reference IS "RAW Original" says so; every
- * other product omits the line. On a pack or label (`surface: "label"`) the
- * line never appears, cleared or not: 0500 has one scope, 'digital'.
+ * NAMING-1 (LD-103): the name and the reference line both come from
+ * `displayName` in name.ts and nowhere else. Line two needs the owner's
+ * approved keyword on file AND a clearance in force for the market
+ * (rac_reference_clearance, 0500). `referenceCleared` absent means not
+ * cleared -- fail closed. Where line two does not print, a product whose
+ * export reference IS "RAW Original" says so; every other product omits the
+ * line. On a pack or label (`surface: "label"`) it never appears: 0500 has one
+ * scope, 'digital'.
  *
  * LEGACY KEYS. Old RAC code, Shopify SKU and old grade words are returned
  * only for `surface: "console"`. The storefront and labels never get them,
@@ -20,13 +21,24 @@
  */
 import { gradeLabel, gradeInfo, type RacGrade } from "./code.ts";
 import type { RacSearchProduct } from "./search.ts";
+import { displayName, lineThreeAccords, type RacScentComparison } from "./name.ts";
 
 export type RacSurface = "storefront" | "console" | "label";
 
 export interface RacProductLine {
   readonly name: string;
-  /* "Reference fragrance: Creed Aventus", "RAW Original", or null (omitted). */
+  /* "Reference fragrance: Creed Aventus" (approved and cleared),
+     "RAW Original", or null (omitted). */
   readonly reference: string | null;
+  /* Present exactly when `reference` is an approved line two. */
+  readonly nonAffiliation: string | null;
+  /* accords (at most 3) · product code · grade, from displayName; null on a label. */
+  readonly line3: string | null;
+  /* I3, from displayName: "Fragrance oil"; one sentence from the two elements of the name (null on a label, or
+     where the register name stands); the scent comparison with its statement (digital, approved and cleared only). */
+  readonly typeLine: string | null;
+  readonly description: string | null;
+  readonly comparison: RacScentComparison | null;
   readonly accords: readonly string[];
   readonly code: string;
   readonly variantCode: string | null;
@@ -48,6 +60,8 @@ const REFERENCE_CATEGORIES = new Set(["Oil", "RAW Original", "Attar", "Applicati
 export interface RacLineOptions {
   readonly surface: RacSurface;
   readonly referenceCleared?: boolean;
+  /* Line-one keys two live products share (name.ts `nameClashes`). */
+  readonly clashes?: ReadonlySet<string>;
   /* A variant code; defaults to the product's default (largest pack). */
   readonly variant?: string;
   /* A grade to show when no variant is named (e.g. the grade a search asked for). */
@@ -67,18 +81,23 @@ export function racProductLine(p: LineProduct, opts: RacLineOptions): RacProduct
     ?? variants.find((x) => x.default)
     ?? variants[0];
 
-  let reference: string | null = null;
+  const shown = displayName({ ...p, cleared: opts.referenceCleared === true }, {
+    surface: opts.surface, ...(opts.clashes ? { clashes: opts.clashes } : {}), grade: v?.grade ?? opts.grade ?? null,
+  });
+  let reference: string | null = shown.line2;
   const ref = (p.reference_fragrance ?? "").trim();
-  if (opts.surface !== "label" && REFERENCE_CATEGORIES.has(p.category) && ref) {
-    if (ref === RAW_ORIGINAL) reference = RAW_ORIGINAL;
-    else if (opts.referenceCleared === true && !ref.endsWith(" -")) reference = `Reference fragrance: ${ref}`;
-  }
+  if (!reference && opts.surface !== "label" && REFERENCE_CATEGORIES.has(p.category) && ref === RAW_ORIGINAL) reference = RAW_ORIGINAL;
 
-  const accords = [...(p.accords ?? []), ...(p.accords_unverified ?? [])].filter((a, i, a2) => a && a2.indexOf(a) === i).slice(0, 3);
+  const accords = lineThreeAccords(p); /* NAMING-3: the one list, name.ts */
   const grade = v ? gradeLabel(v.grade) || null : opts.grade ? gradeLabel(opts.grade) : null;
   const line: RacProductLine = {
-    name: p.name,
+    name: shown.line1,
     reference,
+    nonAffiliation: shown.nonAffiliation,
+    line3: shown.line3,
+    typeLine: shown.typeLine,
+    description: shown.description,
+    comparison: shown.comparison,
     accords,
     code: p.code,
     variantCode: v?.code ?? null,
@@ -101,9 +120,11 @@ export function racProductLine(p: LineProduct, opts: RacLineOptions): RacProduct
 /* schema.org Product. brand = RAC, always; the benchmark house is never a
    brand. `sku` = variant code, `mpn` = product code. No offers here: prices
    come from the server's quote, never from this file. */
-export function racStructuredData(p: LineProduct, opts: { referenceCleared?: boolean; variant?: string } = {}): Record<string, unknown> {
+export function racStructuredData(p: LineProduct, opts: { referenceCleared?: boolean; variant?: string; clashes?: ReadonlySet<string> } = {}): Record<string, unknown> {
   const line = racProductLine(p, { surface: "storefront", ...opts });
-  const description = [line.reference, line.accords.join(" "), line.grade].filter(Boolean).join(" · ");
+  /* The old name reaches structured data only as line two, so only where it is
+     approved and cleared, and then always with the non-affiliation line. */
+  const description = [line.description, line.reference, line.accords.join(" "), line.grade, line.nonAffiliation].filter(Boolean).join(" · ");
   return {
     "@context": "https://schema.org",
     "@type": "Product",

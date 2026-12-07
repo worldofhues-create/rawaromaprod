@@ -23,12 +23,13 @@ import {
 const ROOT = new URL('../../../../', import.meta.url);
 const PINNED: Record<string, string> = {
   'code.ts': '67c056238683af35f2a918b28eeb95c602c4eb2202ffafb42947f178118ae7d8',
-  'index.ts': '613b587ee0224a231251b8be9342009ea72dbc0b01570b9c27cd0c4a17aee4ab',
-  'line.ts': '1b0f0fce64571733adaaff14bc0de7af8ad8b78a13534836445f26834761f1fc',
-  'search.ts': 'a41d452ba1f267409178ea4cc615eaa79303cbcf3b9813e0f44ff1704ed937a1',
+  'index.ts': '9d695129e8c3913d449fe19dbbef5a219f031048e37f9a9e32309143e2151cbd',
+  'line.ts': 'c44774fe6d901e8a23db36b908a443a1c696970fe0abf42c980d7097fe41bfb6',
+  'name.ts': '6a3257abb9c577542afe697a4a247a4dd0025d9568aef80ff3c5108175a116bb',
+  'search.ts': 'a40a3126ee4037f67fb86c54074ec1e51a897f9ae861490879f509e6cb942eff',
 };
 
-test('RAC: the vendored module is byte-identical to ALEMBIC f76b44a4', () => {
+test('RAC: the vendored module is byte-identical to RAC OS d4ded40f7 (R-0708)', () => {
   for (const [f, h] of Object.entries(PINNED)) {
     const got = createHash('sha256').update(readFileSync(new URL(`packages/contracts/src/rac/${f}`, ROOT))).digest('hex');
     assert.equal(got, h, `${f} drifted from ALEMBIC`);
