@@ -184,8 +184,13 @@ test('DEVICE-REVOKE migration: applies, re-applies, rolls back and applies again
   assert.equal(await col(), 1);
 });
 
+// HB-FIX: since STOCK3-3 (38b9d45) a station's alert feed also carries the general floor alerts
+// (station 'Floor' or null), and other files (stock3, stock2-debit) leave those open in the shared
+// test database, so counting the whole feed read 13 for one device. The claim here is about the
+// alert raised AT THIS station, which is unique to this test, so the count is scoped to it.
 test('heartbeat + offline sweep: silent for over the window -> offline and an alert at its station; a heartbeat clears it', async () => {
   const st = station();
+  const atStation = async () => (await svc.alerts(st)).filter((a) => a.station === st);
   const r = await svc.create({ kind: 'label_printer', station: st, name: 'Honeywell' }, admin);
   const p = await svc.pair(r.pairing.code);
   const dev = await svc.authenticate(p.token);
@@ -194,18 +199,19 @@ test('heartbeat + offline sweep: silent for over the window -> offline and an al
   try {
     const swept = await svc.sweepOffline();
     assert.ok(swept.offline.includes(r.device.deviceId));
-    const alerts = await svc.alerts(st);
+    const alerts = await atStation();
     assert.equal(alerts.length, 1);
     assert.equal(alerts[0]!.kind, 'device_offline');
+    assert.equal(alerts[0]!.subjectId, r.device.deviceId);
     assert.match(String(alerts[0]!.title), /Honeywell/);
     // A second sweep does not raise a second alert.
     await svc.sweepOffline();
-    assert.equal((await svc.alerts(st)).length, 1);
+    assert.equal((await atStation()).length, 1);
     const listed = (await svc.list()).find((d) => d.deviceId === r.device.deviceId)!;
     assert.equal(listed.status, 'offline');
     assert.equal(listed.online, false);
     await svc.heartbeat(await svc.authenticate(p.token));
-    assert.equal((await svc.alerts(st)).length, 0);
+    assert.equal((await atStation()).length, 0);
     const back = (await svc.list()).find((d) => d.deviceId === r.device.deviceId)!;
     assert.equal(back.status, 'active');
     assert.equal(back.online, true);
