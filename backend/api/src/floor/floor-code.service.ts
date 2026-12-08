@@ -180,14 +180,17 @@ export class FloorCodeService {
     const [r] = await this.sql<{
       inventory_batch_id: string; material_id: string | null; qty: string | null; uom_code: string | null; batch_number: string | null;
       expiry_date: string | null; bin_code: string | null; qc: string | null; rm_batch_id: string | null; material_name: string | null; material_code: string | null;
-      legacy: Record<string, unknown> | null;
+      legacy: Record<string, unknown> | null; supplier_lot_ref: string | null; certificate_ref: string | null; grn_number: string | null;
     }[]>`
       select ib.inventory_batch_id::text, ib.material_id::text, ib.quantity_on_hand::text as qty, u.uom_code, rb.batch_number,
              rb.expiry_date::text, b.bin_code, qc.overall_result as qc, ib.rm_batch_id::text, m.material_name, m.material_code,
-             inventory.rm_lot_legacy_release(ib.rm_batch_id) as legacy
+             inventory.rm_lot_legacy_release(ib.rm_batch_id) as legacy,
+             rb.supplier_lot_ref, rb.certificate_ref, gm.grn_number
         from inventory.lot_barcode lb
         join inventory.inventory_batch ib on ib.inventory_batch_id = lb.inventory_batch_id
         left join inventory.rm_batch_master rb on rb.rm_batch_id = ib.rm_batch_id
+        left join inventory.grn_items gi on gi.grn_item_id = rb.grn_item_id
+        left join inventory.grn_master gm on gm.grn_id = gi.grn_id
         left join platform.uom_master u on u.uom_id = ib.uom_id
         left join location.bin_master b on b.bin_id = ib.storage_location_id
         left join masterdata.material m on m.material_id = ib.material_id
@@ -224,6 +227,12 @@ export class FloorCodeService {
       // inspection is QC's word.
       legacyRelease: released && String(r.qc).toUpperCase() === 'LEGACY_RELEASE' ? r.legacy : null,
       hazard: HAZARD_PENDING,
+      // C25e: what came with the lot at goods receipt, as captured there: the supplier's own lot reference
+      // and the reference of the supplier's certificate of analysis. Null means none was recorded at the
+      // GRN, said as such on the screen; never filled in from anything else.
+      supplierLot: r.supplier_lot_ref ?? null,
+      supplierCoa: r.certificate_ref ?? null,
+      grn: r.grn_number ?? null,
     };
     // FLOOR-1 (R8): a child lot names the lot it was split from (or came back from the verifier as).
     const [split] = await this.sql<{ parent: string | null; kind: string }[]>`

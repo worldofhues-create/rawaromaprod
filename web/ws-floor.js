@@ -982,7 +982,9 @@
       $('fl-sco').innerHTML = '<div class="card">' + row('Floor code', code(x.floorCode || 'No code yet')) + row('Colour', swatch(x) || '—') +
         (x.materialName ? row('Material', esc(x.materialName) + ' (' + esc(self.RacCode ? self.RacCode.line(x.materialCode, null) : x.materialCode) + ')') : '') +
         row('Bin', esc(x.bin || '—')) + row('Lot', esc(x.lot || '—')) + row('Left', esc(x.quantityLeftMg != null ? W.formatWeight(x.quantityLeftMg) : x.quantityLeft || '—')) +
-        row('Expiry', esc(x.expiry || 'Not on file')) + row('Status', chip(x.pickable ? 'g' : 'r', (function (v) { v = String(v || '').replace(/_/g, ' ').toLowerCase(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : (x.pickable ? 'Pickable' : 'Not pickable'); })(x.status))) +
+        row('Expiry', esc(x.expiry || 'Not on file')) +
+        // C25e: the supplier's certificate of analysis, as captured at goods receipt (a reference, not a verdict).
+        row('Supplier lot', esc(x.supplierLot || 'Not recorded at receipt')) + row('Supplier CoA', esc(x.supplierCoa || 'None recorded at receipt')) + row('GRN', esc(x.grn || '—')) + row('Status', chip(x.pickable ? 'g' : 'r', (function (v) { v = String(v || '').replace(/_/g, ' ').toLowerCase(); return v ? v.charAt(0).toUpperCase() + v.slice(1) : (x.pickable ? 'Pickable' : 'Not pickable'); })(x.status))) +
         (x.holdReason ? row('Hold', esc(x.holdReason)) : '') +
         // FLOOR-QC-IN-1-LEGACY: released by QC before the sample rule. The date and releaser are from the release record; none on file says so.
         (x.legacyRelease ? row('QC', chip('a', x.legacyRelease.label) + ' ' + esc((x.legacyRelease.releasedAt ? 'on ' + String(x.legacyRelease.releasedAt).slice(0, 10) : 'release date not on file') + ' · ' + (x.legacyRelease.releasedByName || x.legacyRelease.releasedBy ? 'by ' + (x.legacyRelease.releasedByName || x.legacyRelease.releasedBy) : 'releaser not on file'))) : '') +
