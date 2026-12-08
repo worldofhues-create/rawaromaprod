@@ -3889,3 +3889,16 @@ drop trigger if exists batch_rack_put_append_only on production.batch_rack_put;
 create trigger batch_rack_put_append_only before update or delete on production.batch_rack_put
   for each row execute function production.stk_append_only();
 
+
+-- 2026-12-08-c31-labels-owed (C31 (a))
+create table if not exists platform.label_confirm (
+  label_confirm_id uuid primary key,
+  label_kind       varchar(30)  not null,
+  subject_ref      varchar(120) not null,
+  confirmed_by     varchar(255) not null,
+  confirmed_at     timestamptz  not null default clock_timestamp()
+);
+create index if not exists label_confirm_subject_idx on platform.label_confirm (label_kind, subject_ref, confirmed_at);
+drop trigger if exists label_confirm_append_only on platform.label_confirm;
+create trigger label_confirm_append_only before update or delete on platform.label_confirm
+  for each row execute function production.stk_append_only();

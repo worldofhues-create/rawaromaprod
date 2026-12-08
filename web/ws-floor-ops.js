@@ -88,7 +88,13 @@
   }
   async function browserPrint(job) {
     if (!printTemplate(job.labelKind + ' ' + (job.subjectRef || ''), job.template)) return;
-    await call('/v1/print-jobs/' + job.printJobId + '/browser-printed', 'POST');
+    // C31 (a): the print dialog opening is not the label coming out. Until the person says it did, the
+    // label stays on Labels owed with its code to write by hand. The confirm route is open to the
+    // floor roles that print labels and hold no Print queue rights.
+    var codeOnLabel = (job.template && job.template.src && job.template.src.code) || job.subjectRef;
+    var v = await ask('Did the label ' + codeOnLabel + ' print?', 'If it did not, write ' + codeOnLabel + ' on the container by hand. The label stays on Labels owed until a reprint comes out.', [], 'Yes, it printed');
+    if (!v) { toast('Label ' + codeOnLabel + ' is on Labels owed.', 'warn'); return; }
+    await call('/v1/floor/labels-owed/confirm', 'POST', { labelKind: job.labelKind, code: codeOnLabel });
   }
   /** After an action queued labels: print the browser ones now, say where the rest went. */
   async function handleJobs(jobs) {

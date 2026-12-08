@@ -79,17 +79,18 @@
     floorverify: ['floorverify', 'Verify', 'scale', '__floorverify__'],
     floormix: ['floormix', 'Mix', 'flask', '__floormix__'],
     floorblend: ['floorblend', 'Blend', 'beaker', '__floorblend__'],
+    floorowed: ['floorowed', 'Labels owed', 'tag', '__floorowed__'],
     floorscan: ['floorscan', 'Scan a lot', 'scan', '__floorscan__'],
     rules: ['rules', 'Rules', 'sliders', '__rules__'],
     floorcolours: ['floorcolours', 'Floor colours', 'tag', '__floorcolours__'],
     floortemps: ['floortemps', 'Temperatures', 'thermo', '__floortemps__']
   };
   var NEW_ROLES = {
-    picker: ['Picker', 'Picking', ['floorpick', 'floorqueue', 'floorscan']],
-    verifier: ['Verifier', 'Verifying', ['floorverify', 'floorqueue', 'floorscan']],
-    mixer: ['Mixer', 'Mixing', ['floormix', 'floorblend', 'floorqueue', 'floorscan']],
-    packing: ['Packing', 'Packing', ['floorscan']],
-    logistics: ['Logistics', 'Logistics', ['floorscan']],
+    picker: ['Picker', 'Picking', ['floorpick', 'floorqueue', 'floorscan', 'floorowed']],
+    verifier: ['Verifier', 'Verifying', ['floorverify', 'floorqueue', 'floorscan', 'floorowed']],
+    mixer: ['Mixer', 'Mixing', ['floormix', 'floorblend', 'floorqueue', 'floorscan', 'floorowed']],
+    packing: ['Packing', 'Packing', ['floorscan', 'floorowed']],
+    logistics: ['Logistics', 'Logistics', ['floorscan', 'floorowed']],
     finance: ['Finance', 'Finance', ['rules']]
   };
   Object.keys(NEW_ROLES).forEach(function (k) {
@@ -99,7 +100,7 @@
     ROLES[k].nav.push(['tutorial', 'Tutorials', 'bookOpen', '__tutorial__']);
   });
   // FLOOR-TEMP-1: Temperatures for the roles that log or own them (the server decides each action).
-  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorblend', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorblend', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps'], qc: ['floortemps'] };
+  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorblend', 'floorowed', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorblend', 'floorowed', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps', 'floorowed'], qc: ['floortemps', 'floorowed'], packaging: ['floorowed'] };
   Object.keys(ADD).forEach(function (role) {
     var R = ROLES[role]; if (!R) return;
     ADD[role].forEach(function (k) { if (!R.nav.some(function (n) { return n[0] === k; })) R.nav.push(NAV[k].slice()); });
@@ -107,7 +108,7 @@
   if (window.RaRoutes) {
     var WS = window.RaRoutes.WORKSPACE, SL = window.RaRoutes.SLUG;
     Object.keys(NEW_ROLES).forEach(function (k) { if (!WS[k]) WS[k] = k; });
-    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend';
+    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend'; SL.__floorowed__ = 'labels-owed';
     SL.__floorscan__ = 'scan-a-lot'; SL.__rules__ = 'rules'; SL.__floorcolours__ = 'floor-colours'; SL.__floortemps__ = 'temperatures';
   }
 
@@ -150,6 +151,7 @@
       (payload ? '<div class="cd">' + scanCodes(payload, 66, { barHeightMm: 7, textMm: 2.2 }) + '</div>' : '') + '</div>' +
       '<script>window.onload=function(){window.print()}<\/script>');
     w.document.close();
+    confirmPrinted('floor_' + String(l.kind).toLowerCase(), payload); // C31 (a)
   }
   // SCAN-10/11: Print / Reprint for a step's label (ws-floor-ops.js RA.stepButtons), or nothing if it failed to load.
   function SB(id, o) { return window.RA && window.RA.stepButtons ? window.RA.stepButtons(id, o) : ''; }
@@ -169,6 +171,19 @@
     w.document.close();
     return true;
   }
+  /* C31 (a): a browser print is not known to have come out until the person says so. Until then the
+   * label is on Labels owed with its code, to write on the container by hand; a reprint clears it. */
+  function confirmPrinted(labelKind, codeOnLabel) {
+    if (!codeOnLabel) return;
+    askForm({ title: 'Did the label ' + codeOnLabel + ' print?', submit: 'Yes, it printed',
+      intro: 'If it did not, write ' + codeOnLabel + ' on the container by hand now. The label stays on Labels owed until a reprint comes out.',
+      fields: [],
+      onSubmit: async function (v, fail, close) {
+        var r = await call('/v1/floor/labels-owed/confirm', { method: 'POST', body: { labelKind: labelKind, code: codeOnLabel } });
+        if (r.status >= 400 && r.status !== 409) { fail(err(r, 'Not recorded. The label stays on Labels owed.')); return; }
+        close(); toast('Label ' + codeOnLabel + ' printed.', 'good');
+      } });
+  }
   function printPortion(p) {
     if (!p) return;
     var rows = [['Code', p.floorCode + (p.initial ? ' (' + p.initial + ')' : '')], ['Qty', p.qtyText], ['Job', p.jobNo + ' · line ' + p.seq], ['Lot', p.lot || 'Not on file'], ['By', p.person], ['Time', localTime(p.printedDt)]];
@@ -178,7 +193,7 @@
         function () { printPortion(Object.assign({}, p, { _browser: true })); });
       return;
     }
-    browserLabel('PORTION', rows, p.portionCode, p.reprint);
+    if (browserLabel('PORTION', rows, p.portionCode, p.reprint)) confirmPrinted('floor_portion', p.portionCode);
   }
   function reprintPortion(jobId, lineId, seq) {
     askForm({ title: 'Reprint the label for line ' + seq, submit: 'Reprint', intro: 'Two labels on one portion is a mix-up risk, so the reprint says REPRINT and is logged with your name.',
@@ -724,6 +739,41 @@
     }; });
   }
 
+  /* ── C31 (a): Labels owed ───────────────────────────────────────────────────────────────
+   * Every label that did not print (no printer, the printer failed, or a browser print nobody
+   * confirmed), with the code to write on the container by hand. "Print again" prints it in the
+   * browser as a REPRINT; once the person says it came out, it leaves the list. */
+  var OWED_WHY = { NO_PRINTER: 'No printer at the station: printed in the browser, not confirmed', PRINT_FAILED: 'The printer failed', NOT_CONFIRMED: 'Printed in the browser, not confirmed' };
+  function owedTitle(kind) { return String(kind || '').replace(/^floor_/, '').replace(/_/g, ' ').toUpperCase(); }
+  async function viewOwed(item, V) {
+    V.innerHTML = '<div class="loading">Loading…</div>';
+    var k = null; try { k = JSON.parse(localStorage.getItem('ra.kiosk') || 'null'); } catch (x) { /* private mode */ }
+    var res = await call('/v1/floor/labels-owed');
+    if (res.status >= 400) { V.innerHTML = errBox(err(res, 'Labels owed is not available.')); return; }
+    var items = (data(res) || {}).items || [];
+    var mine = k && k.station ? items.filter(function (o) { return o.station === k.station || o.station === 'Floor'; }) : items;
+    V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:880px">' +
+      '<div class="card">' + (mine.length ? '<b>' + mine.length + (mine.length === 1 ? ' label is' : ' labels are') + ' owed.</b> Write the code on the container by hand until the label prints. ' : 'No labels are owed. ') +
+      (k && k.station ? 'Station ' + esc(k.station) + ' and the floor.' : 'Every station.') + '</div>' +
+      mine.map(function (o, i) {
+        return '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:240px">' +
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + chip('a', owedTitle(o.labelKind)) + code(o.handCode) + '</div>' +
+          '<div style="color:var(--ink-3);margin-top:4px">' + esc(OWED_WHY[o.cause] || o.cause) + (o.detail ? ' (' + esc(o.detail) + ')' : '') + ' · ' + esc(o.station) + ' · since ' + esc(localTime(o.since)) + (o.jobNo ? ' · job ' + esc(o.jobNo) : '') + '</div></div>' +
+          btn('fl-ow-print-' + i, 'Print again', 'p', big(' data-owed="' + i + '"')) + '</div>';
+      }).join('') + '</div>';
+    V.querySelectorAll('[data-owed]').forEach(function (b) { b.onclick = function () {
+      var o = mine[Number(b.getAttribute('data-owed'))];
+      if (browserLabel(owedTitle(o.labelKind), [['Code', o.handCode]].concat(o.jobNo ? [['Job', o.jobNo]] : []), o.handCode, true)) {
+        askForm({ title: 'Did the label ' + o.handCode + ' print?', submit: 'Yes, it printed', intro: 'If it did not, it stays on this list. Keep the code written on the container.', fields: [],
+          onSubmit: async function (v, fail, close) {
+            var r = await call('/v1/floor/labels-owed/confirm', { method: 'POST', body: { labelKind: o.labelKind, code: o.handCode } });
+            if (r.status >= 400 && r.status !== 409) { fail(err(r, 'Not recorded.')); return; }
+            close(); toast('Label ' + o.handCode + ' printed.', 'good'); viewOwed(item, V);
+          } });
+      }
+    }; });
+  }
+
   /* ── STAGE-2-RP (STK-38): assign a batch to one mixer ─────────────────────────────────
    * The route existed (STK-15: POST /v1/floor/jobs/:id/mix/assign) and nothing called it, so no batch
    * had a mixer and the mixer's reveal refused everyone. The sheet says who holds the batch now and
@@ -1080,7 +1130,7 @@
   }
 
   window.RA.registerViews({
-    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend,
+    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend, __floorowed__: viewOwed,
     __floorscan__: viewScan, __rules__: viewRules, __floorcolours__: viewColours, __floortemps__: viewTemps
   });
 })();
