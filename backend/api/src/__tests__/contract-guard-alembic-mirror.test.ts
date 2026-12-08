@@ -17,17 +17,18 @@ import { convertQty } from '../bridge/quantity.js';
 
 const ALEMBIC_OUTBOUND_EVENT_TYPES = [
   'ProductionRequirementCreated', 'ProductionRequirementChanged', 'ProductionRequirementCancelled', 'ProductionRequirementFulfilled',
+  // C25f, COMPLIANCE-DOCS-IN: alembic lane c20b-docs @ 38b57545c packages/domain/src/bridge/envelope.ts OUTBOUND_EVENT_TYPES
+  // (returnAuthorisedPayload, documentsAvailablePayload; its contract-guard-rawprod.test.ts ports our validators).
+  // Not yet on ALEMBIC's release branch: until it is, nothing arrives and nothing changes here.
+  'customer.return.authorised', 'compliance.documents.available',
 ];
 /* Receive-first, the inbound mirror of the "ALEMBIC accepts first, then RawProd sends" rule below: a type
  * RawProd ACCEPTS before ALEMBIC sends it changes nothing (nothing arrives), and lets ALEMBIC ship its sender
  * without waiting for a RawProd release. Each is pinned here with its reason; the test fails if one is
  * missing from INBOUND_FROM_ALEMBIC, and fails again the day ALEMBIC's list gains it, so the note is moved
  * up into ALEMBIC_OUTBOUND_EVENT_TYPES with the commit that sends it, never left to go stale. */
-const RAWPROD_ACCEPTS_AHEAD_OF_ALEMBIC = [
-  // C25f: alembic c20b-docs @ da2e5bd6f packages/domain/src/bridge/envelope.ts OUTBOUND_EVENT_TYPES does not send it yet.
-  'customer.return.authorised',
-  // COMPLIANCE-DOCS-IN: same commit, not sent yet; the RAC OS sender is specified in the lane report.
-  'compliance.documents.available',
+const RAWPROD_ACCEPTS_AHEAD_OF_ALEMBIC: string[] = [
+  // Empty: C25f and COMPLIANCE-DOCS-IN were accepted here first and are now sent (see ALEMBIC_OUTBOUND_EVENT_TYPES).
 ];
 const ALEMBIC_INBOUND_EVENT_TYPES = [
   'ProductionRequirementAccepted', 'ProductionRequirementRejectedMapping', 'ProductionScheduled', 'ProductionStarted',
