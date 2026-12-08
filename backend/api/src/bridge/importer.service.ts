@@ -163,6 +163,22 @@ export class ImporterService {
         return { status: 200, body: { outcome: 'applied' } };
       }
 
+      // COMPLIANCE-DOCS-IN: RAC OS issued or withdrew a compliance document. The fact is recorded once (the
+      // inbound_event dedupe above); versions are ordered by `version` when read, so a late-arriving older
+      // version can never hide a newer one.
+      if (env.type === 'compliance.documents.available') {
+        const p = env.payload as Record<string, unknown>;
+        const opt = (k: string) => (typeof p[k] === 'string' && (p[k] as string).trim() !== '' ? (p[k] as string).trim() : null);
+        await tx.execute(sql`
+          insert into sales.compliance_document_fact (compliance_document_fact_id, document_id, document_number, kind, version, status,
+                                                      issued_at, batch_number, sku, order_ref, sha256, url, inbound_event_id)
+          values (${uuidv7()}::uuid, ${env.aggregate.id}::uuid, ${String(p.document_number)}, ${String(p.kind)}, ${Number(p.version)},
+                  ${p.status === 'withdrawn' ? 'WITHDRAWN' : 'ISSUED'}, ${String(p.issued_at)}::timestamptz, ${opt('batch_number')},
+                  ${opt('sku')}, ${opt('order_ref')}, ${String(p.sha256)}, ${opt('url')}, ${env.eventId}::uuid)`);
+        await tx.update(inboundEvent).set({ processedAt: new Date() }).where(eq(inboundEvent.eventId, env.eventId));
+        return { status: 200, body: { outcome: 'applied' } };
+      }
+
       const existing = (await tx.select().from(productionRequirement)
         .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1).for('update'))[0];
 

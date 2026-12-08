@@ -27,12 +27,13 @@ import { PackingService, BRAND } from './packing.service.js';
 import { PrintService } from './print.service.js';
 import { scanCode } from '../floor/scan-code.js';
 import { assertOnShelf } from './despatch-shelf.js';
+import { complianceForShipment, complianceLines } from './compliance-docs.js';
 
 /** E-way bill rule (plan 9.2: "the threshold and rules are settings"). Unset: not determined. */
 export const EWAY_THRESHOLD = Symbol('EWAY_THRESHOLD');
 
 export interface GeneratedDoc {
-  type: 'INVOICE' | 'PACKING_LIST' | 'DELIVERY_CHALLAN' | 'EWAY_BILL' | 'DG_DECLARATION';
+  type: 'INVOICE' | 'PACKING_LIST' | 'DELIVERY_CHALLAN' | 'EWAY_BILL' | 'DG_DECLARATION' | 'COMPLIANCE_DOCUMENTS';
   documentNumber: string | null;
   fields: Record<string, string | number | null>;
   /** Fields this document needs that we do not hold: printed blank, never invented. */
@@ -62,6 +63,13 @@ export class LogisticsService {
        where s.status in ('PACKED', 'DOCS_READY', 'AWB_ASSIGNED', 'HOLD')
        order by so.order_date nulls last, s.packed_at, s.created_at limit 200`;
     return rows.map((r) => ({ ...this.packing.shapeShipment(r), cartonsChecked: Number(r.checked), shelf: (r.shelf_location as string | null) ?? null })); // C28
+  }
+
+  /** COMPLIANCE-DOCS-IN: what RAC OS holds for this shipment. */
+  async compliance(shipmentId: string) {
+    const [s] = await this.sql`select 1 from sales.shipment where shipment_id = ${shipmentId}::uuid`;
+    if (!s) throw new NotFoundException('That shipment was not found.');
+    return complianceForShipment(this.sql, shipmentId);
   }
 
   private async locked(tx: Sql, id: string, allowed: string[]) {
@@ -133,6 +141,17 @@ export class LogisticsService {
           note: 'From the product\'s sourced DG record.',
         });
       }
+      // COMPLIANCE-DOCS-IN: the RAC OS documents that travel with it, by number and version, as held right now.
+      // RAC OS issues and numbers them; a lot with no COA on file is said so, never filled in.
+      const comp = await complianceForShipment(tx as unknown as Sql, shipmentId);
+      docs.push({
+        type: 'COMPLIANCE_DOCUMENTS', documentNumber: null, blanks: [],
+        fields: { ...base, held: comp.documents.map((d) => `${d.documentNumber} v${d.version}`).join(', ') || null,
+          lotsWithoutCoa: comp.lotsWithoutCoa.join(', ') || null, withdrawn: comp.withdrawn.join(', ') || null },
+        note: comp.documents.length || comp.lotsWithoutCoa.length
+          ? complianceLines(comp).map(([k, v]) => `${k}: ${v}`).join('; ')
+          : 'No RAC OS compliance document is on file for this shipment.',
+      });
       await tx`update sales.shipment set docs = ${JSON.stringify(docs)}::text::jsonb, status = 'DOCS_READY', updated_at = now() where shipment_id = ${shipmentId}::uuid`;
       return { s, docs };
     });
@@ -220,7 +239,8 @@ export class LogisticsService {
       const [already] = await tx`select 1 from sales.dispatch_document where dispatch_id = ${dispatchId}::uuid limit 1`;
       if (!already) {
         for (const d of docs) {
-          if (d.type === 'DG_DECLARATION') continue; // not a dispatch_document type; it is printed and kept on the shipment
+          // Not dispatch_document types: printed and kept on the shipment (the compliance documents are RAC OS's own record).
+          if (d.type === 'DG_DECLARATION' || d.type === 'COMPLIANCE_DOCUMENTS') continue;
           await tx`
             insert into sales.dispatch_document (dispatch_document_id, dispatch_id, sales_order_id, document_type, document_number, document_date,
                                                  amount, reference, notes, status, created_by, updated_by)

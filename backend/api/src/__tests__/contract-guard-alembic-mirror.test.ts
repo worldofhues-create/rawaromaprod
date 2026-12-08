@@ -18,6 +18,17 @@ import { convertQty } from '../bridge/quantity.js';
 const ALEMBIC_OUTBOUND_EVENT_TYPES = [
   'ProductionRequirementCreated', 'ProductionRequirementChanged', 'ProductionRequirementCancelled', 'ProductionRequirementFulfilled',
 ];
+/* Receive-first, the inbound mirror of the "ALEMBIC accepts first, then RawProd sends" rule below: a type
+ * RawProd ACCEPTS before ALEMBIC sends it changes nothing (nothing arrives), and lets ALEMBIC ship its sender
+ * without waiting for a RawProd release. Each is pinned here with its reason; the test fails if one is
+ * missing from INBOUND_FROM_ALEMBIC, and fails again the day ALEMBIC's list gains it, so the note is moved
+ * up into ALEMBIC_OUTBOUND_EVENT_TYPES with the commit that sends it, never left to go stale. */
+const RAWPROD_ACCEPTS_AHEAD_OF_ALEMBIC = [
+  // C25f: alembic c20b-docs @ da2e5bd6f packages/domain/src/bridge/envelope.ts OUTBOUND_EVENT_TYPES does not send it yet.
+  'customer.return.authorised',
+  // COMPLIANCE-DOCS-IN: same commit, not sent yet; the RAC OS sender is specified in the lane report.
+  'compliance.documents.available',
+];
 const ALEMBIC_INBOUND_EVENT_TYPES = [
   'ProductionRequirementAccepted', 'ProductionRequirementRejectedMapping', 'ProductionScheduled', 'ProductionStarted',
   'QcStatusChanged', 'PackagingStarted', 'FgBatchAvailable', 'AtpAllocationGranted', 'DispatchReady', 'Dispatched',
@@ -62,8 +73,10 @@ const ALEMBIC_BELIEVED_RP_UOMS = ['mg', 'g', 'kg', 't', 'ml', 'l', 'pcs', 'nos',
 
 const sorted = (a: readonly string[]) => [...a].sort();
 
-test('what ALEMBIC sends is exactly what RawProd accepts', () => {
-  assert.deepEqual(sorted(INBOUND_FROM_ALEMBIC), sorted(ALEMBIC_OUTBOUND_EVENT_TYPES));
+test('what ALEMBIC sends is exactly what RawProd accepts, plus the pinned receive-first types', () => {
+  assert.deepEqual(sorted(INBOUND_FROM_ALEMBIC), sorted([...ALEMBIC_OUTBOUND_EVENT_TYPES, ...RAWPROD_ACCEPTS_AHEAD_OF_ALEMBIC]));
+  assert.deepEqual(RAWPROD_ACCEPTS_AHEAD_OF_ALEMBIC.filter((t) => ALEMBIC_OUTBOUND_EVENT_TYPES.includes(t)), [],
+    'ALEMBIC now sends it: move it into ALEMBIC_OUTBOUND_EVENT_TYPES with that commit');
 });
 
 test('every event RawProd sends is one ALEMBIC accepts (an unknown type is parked there forever)', () => {

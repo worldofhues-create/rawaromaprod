@@ -154,6 +154,25 @@ test('documents: only fields we hold; no invented invoice or e-way number; DG on
   assert.ok(!(await logistics.documents(plain.shipmentId, ST, user)).docs.some((d) => d.type === 'DG_DECLARATION'));
 });
 
+test('COMPLIANCE-DOCS-IN: the dispatch pack lists the RAC OS documents held for the lots, by number and version, and names a lot without a COA', async () => {
+  const a = await packed();
+  for (const c of a.cartons) await logistics.checkCarton(a.shipmentId, c.cartonCode, user);
+  const lot = String((await testClient()`select batch_number from sales.shipment_unit where shipment_id = ${a.shipmentId}::uuid limit 1`)[0]!.batch_number);
+  let pack = (await logistics.documents(a.shipmentId, ST, user)).docs.find((d) => d.type === 'COMPLIANCE_DOCUMENTS')!;
+  assert.equal(pack.fields.held, null, 'nothing on file: nothing printed as held');
+  assert.equal(pack.fields.lotsWithoutCoa, lot);
+  // a fact as the importer records it (the bridge side is proven in compliance-docs-inbound.test.ts)
+  const n = `COA-2026-${String(Math.floor(Math.random() * 900_000) + 100_000)}`;
+  await testClient()`insert into sales.compliance_document_fact (compliance_document_fact_id, document_id, document_number, kind, version, status, issued_at, batch_number, sha256, inbound_event_id)
+                     values (${randomUUID()}, ${randomUUID()}, ${n}, 'coa', 3, 'ISSUED', now(), ${lot}, ${'b'.repeat(64)}, ${randomUUID()})`;
+  assert.deepEqual((await logistics.compliance(a.shipmentId)).documents.map((d) => `${d.documentNumber} v${d.version}`), [`${n} v3`]);
+  pack = (await logistics.documents(a.shipmentId, ST, user)).docs.find((d) => d.type === 'COMPLIANCE_DOCUMENTS')!;
+  assert.equal(pack.fields.held, `${n} v3`);
+  assert.equal(pack.fields.lotsWithoutCoa, null);
+  assert.match(pack.note!, new RegExp(`Certificate of Analysis: ${n} v3 · lot ${lot}`));
+  await assert.rejects(logistics.compliance(randomUUID()), /not found/);
+});
+
 async function docsReady() {
   const a = await packed();
   for (const c of a.cartons) await logistics.checkCarton(a.shipmentId, c.cartonCode, user);

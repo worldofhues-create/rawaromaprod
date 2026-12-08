@@ -24,9 +24,17 @@ export const INBOUND_FROM_ALEMBIC = [
   // { return_number, order_ref?, awb?, carrier?, authorised_at?, lines: [{ line_ref, sku?, lot_ref?, qty, uom }] }.
   // RAC OS sends it once the return is approved; until RAC OS does, nothing arrives and nothing changes.
   'customer.return.authorised',
+  // COMPLIANCE-DOCS-IN: RAC OS issued (or withdrew) a customer compliance document: a COA, IFRA conformity
+  // certificate, allergen statement, SDS or GC-MS report (aggregate `compliance_document`, its RAC OS id).
+  // RawProd stores the fact that it exists and shows it in the dispatch pack; it never fetches or edits it.
+  // Payload: { document_number, kind, version, status, issued_at, batch_number?, sku?, order_ref?, sha256, url? }.
+  'compliance.documents.available',
 ] as const;
 /** C25f: inbound events that are not about a production requirement; the importer applies them on their own. */
-export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised'] as const;
+export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised', 'compliance.documents.available'] as const;
+/** COMPLIANCE-DOCS-IN: the kinds RAC OS issues (its DOCUMENT_KINDS), and the ones that belong to one batch. */
+export const COMPLIANCE_DOCUMENT_KINDS = ['coa', 'ifra', 'allergen', 'msds', 'gcms'] as const;
+export const COMPLIANCE_BATCH_KINDS = ['coa', 'gcms'] as const;
 export type InboundFromAlembic = (typeof INBOUND_FROM_ALEMBIC)[number];
 
 export const OUTBOUND_TO_ALEMBIC = [
@@ -398,6 +406,24 @@ export function validateInboundPayload(type: string, payload: Record<string, unk
           if (o.lot_ref !== undefined && o.lot_ref !== null && !isNonEmptyString(o.lot_ref, 100)) problems.push('lines:invalid');
         }
       }
+      break;
+    }
+    case 'compliance.documents.available': { // COMPLIANCE-DOCS-IN
+      need('document_number', (v) => typeof v === 'string' && /^[A-Z]{2,6}-[0-9]{4}-[0-9]{6}$/.test(v));
+      need('kind', (v) => typeof v === 'string' && (COMPLIANCE_DOCUMENT_KINDS as readonly string[]).includes(v));
+      need('version', (v) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 100000);
+      need('status', (v) => v === 'issued' || v === 'withdrawn');
+      need('issued_at', isIsoInstant);
+      need('sha256', (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v));
+      optional('batch_number', (v) => isNonEmptyString(v, 100));
+      optional('sku', (v) => isNonEmptyString(v, 100));
+      optional('order_ref', (v) => isNonEmptyString(v, 100));
+      // A link, never a file: https only, so a stored url can never be a script or a local path.
+      optional('url', (v) => typeof v === 'string' && v.length <= 1000 && /^https:\/\/[^\s]+$/.test(v));
+      const has = (k: string) => typeof payload[k] === 'string' && (payload[k] as string).trim() !== '';
+      if (!has('batch_number') && !has('sku') && !has('order_ref')) problems.push('subject:missing');
+      // A COA or a GC-MS report is about one batch; without the batch it cannot be matched to a consignment.
+      if ((COMPLIANCE_BATCH_KINDS as readonly string[]).includes(String(payload.kind)) && !has('batch_number')) problems.push('batch_number:missing');
       break;
     }
     case 'ProductionRequirementFulfilled':

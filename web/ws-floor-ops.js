@@ -414,7 +414,7 @@
 
   // WALK2-RP-9: shipment and carton chips read the wire words (PACKING, DOCS READY, OPEN), and documents
   // read INVOICE (blank: invoiceNumber, ...): field names, not words.
-  var SHIPW = { PACKING: 'Packing', PACKED: 'Packed', DOCS_READY: 'Documents ready', AWB_ASSIGNED: 'AWB assigned', HOLD: 'Held', HANDED_OVER: 'Handed over', OPEN: 'Open', CLOSED: 'Closed', EWAY_BILL: 'E-way bill', DG_DECLARATION: 'Dangerous goods declaration' };
+  var SHIPW = { PACKING: 'Packing', PACKED: 'Packed', DOCS_READY: 'Documents ready', AWB_ASSIGNED: 'AWB assigned', HOLD: 'Held', HANDED_OVER: 'Handed over', OPEN: 'Open', CLOSED: 'Closed', EWAY_BILL: 'E-way bill', DG_DECLARATION: 'Dangerous goods declaration', COMPLIANCE_DOCUMENTS: 'Compliance documents (RAC OS)' };
   function shipWord(v) { v = String(v || ''); return SHIPW[v] || (v.charAt(0) + v.slice(1).toLowerCase()).replace(/_/g, ' '); }
   function fieldWords(k) { if (/^(gstin|hsn|awb)$/i.test(k)) return String(k).toUpperCase(); return String(k || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); }
   /* ── Packing station ─────────────────────────────────────────────────────────────────────── */
@@ -509,11 +509,19 @@
     var TONE = { PACKED: 'warn', DOCS_READY: 'warn', AWB_ASSIGNED: 'ok', HOLD: 'bad' };
     var rows = list.map(function (s) { return '<tr' + (cur && cur.shipmentId === s.shipmentId ? ' style="background:var(--panel-2)"' : '') + '><td class="mono">' + escHtml(s.shipmentNo) + '</td><td>' + escHtml(s.soNumber || '') + '</td><td>' + chip(TONE[s.status] || 'neutral', shipWord(s.status)) + (s.holdReason ? '<div class="t-cap">' + escHtml(s.holdReason) + '</div>' : '') + '</td><td class="mono">' + (s.shelf ? escHtml(s.shelf) : chip('bad', 'Not on the shelf')) + '</td><td>' + s.cartonsChecked + ' / ' + (s.cartonCount || 0) + '</td><td>' + escHtml(s.awb || '') + '</td><td>' + btn('', 'Work on it', 'sm', ' data-lg="' + s.shipmentId + '"') + '</td></tr>'; });
     var work = '';
+    // COMPLIANCE-DOCS-IN: the documents RAC OS issued for this shipment's lots, products and order. Facts only:
+    // a lot with no COA on file says so; nothing here says a document is not needed.
+    var comp = cur ? await call('/v1/logistics/shipments/' + cur.shipmentId + '/compliance') : null;
+    var compHtml = !comp ? '' : '<div class="t-cap" id="fo-lg-comp" style="margin-top:8px"><b>Compliance documents from RAC OS</b><br>' +
+      (comp.documents.length ? comp.documents.map(function (d) { return escHtml(d.label) + ': <span class="mono">' + escHtml(d.documentNumber) + '</span> v' + d.version + (d.batchNumber ? ' · lot ' + escHtml(d.batchNumber) : d.sku ? ' · ' + escHtml(d.sku) : '') + (d.url ? ' · <a href="' + escHtml(d.url) + '" target="_blank" rel="noopener noreferrer">open</a>' : ''); }).join('<br>') : 'None on file for this shipment.') +
+      comp.lotsWithoutCoa.map(function (l) { return '<br>' + chip('warn', 'No COA on file for lot ' + l); }).join('') +
+      comp.withdrawn.map(function (n) { return '<br>' + chip('bad', n + ' was withdrawn: do not pack it'); }).join('') + '</div>';
     if (cur) {
       var cOpts = couriers.items.map(function (c) { return [c.provider, c.displayName]; });
       work = card('Shipment ' + cur.shipmentNo, (cur.shelf ? 'on shelf ' + cur.shelf : 'not on the despatch shelf yet: packing puts it there first') + ' · order ' + (cur.soNumber || '') + ' · ' + cur.cartonsChecked + ' of ' + (cur.cartonCount || 0) + ' cartons scanned',
         '<form id="fo-lg-c">' + grid([fld('fo-lg-cc', 'Scan carton label', 'data-scan autocomplete="off" autofocus'), btn('', 'Check carton', 'p', ' type="submit" data-net')]) + '</form>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn('fo-lg-docs', 'Generate + print documents', 'sm', ' data-net') + '</div>' +
+        compHtml +
         (cur.docs ? '<div class="t-cap" style="margin-top:8px">' + cur.docs.map(function (d) { return escHtml(shipWord(d.type)) + (d.blanks && d.blanks.length ? ' (blank: ' + escHtml(d.blanks.map(fieldWords).join(', ')) + ')' : '') + (d.note ? ' — ' + escHtml(d.note) : ''); }).join('<br>') + '</div>' : '') +
         '<form id="fo-lg-awb" style="margin-top:10px">' + grid([cOpts.length ? sel('fo-lg-cr', 'Courier', cOpts, cur.courierCode || cOpts[0][0]) : fld('fo-lg-cr', 'Courier code', 'placeholder="from the transporter list"'), fld('fo-lg-awbv', 'AWB (scan or type)', 'data-scan autocomplete="off" value="' + escHtml(cur.awb || '') + '"'), btn('', 'Save AWB + print courier label', 'sm', ' type="submit" data-net')]) + '</form>' +
         '<form id="fo-lg-ho" style="margin-top:10px">' + grid([fld('fo-lg-to', 'Handed to (courier person)', ''), btn('', 'Handed over', 'p', ' type="submit" data-net')]) + '</form>' +

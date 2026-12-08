@@ -1,6 +1,7 @@
 /**
  * LogisticsController + CourierController (lane pf-c, plan section 6 station 6, 9, 12.6).
  *   GET  /v1/logistics/queue                                  packed, waiting to ship          sales:shipment:read
+ *   GET  /v1/logistics/shipments/:id/compliance               RAC OS documents held for it     sales:shipment:read
  *   POST /v1/logistics/shipments/:id/cartons/scan {cartonCode}                                 sales:logistics:write
  *   POST /v1/logistics/shipments/:id/documents {station}      generated, printed               sales:logistics:write
  *   POST /v1/logistics/shipments/:id/awb {courierCode, awb, source: scan|typed, station}       sales:logistics:write
@@ -29,6 +30,12 @@ export class LogisticsController {
   @Permissions('sales:shipment:read')
   @Get('queue')
   queue() { return this.logistics.queue().then((items) => ({ items })); }
+
+  // COMPLIANCE-DOCS-IN: the COA, IFRA conformity certificate, allergen statement, SDS and GC-MS report RAC OS
+  // holds for this shipment's lots, SKUs and order (facts only; the files stay with RAC OS).
+  @Permissions('sales:shipment:read')
+  @Get('shipments/:id/compliance')
+  compliance(@Param('id', new ParseUUIDPipe()) id: string) { return this.logistics.compliance(id); }
 
   @Permissions('sales:logistics:write')
   @Post('shipments/:id/cartons/scan')

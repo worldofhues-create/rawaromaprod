@@ -3968,3 +3968,30 @@ drop trigger if exists factory_return_event_append_only on sales.factory_return_
 create trigger factory_return_event_append_only before update or delete on sales.factory_return_event
   for each row execute function production.stk_append_only();
 
+
+-- 2026-12-08-compliance-documents-inbound (COMPLIANCE-DOCS-IN)
+create table if not exists sales.compliance_document_fact (
+  compliance_document_fact_id uuid primary key,
+  document_id      uuid not null,               -- RAC OS compliance document id (the bridge aggregate id)
+  document_number  varchar(20) not null check (document_number ~ '^[A-Z]{2,6}-[0-9]{4}-[0-9]{6}$'),
+  kind             varchar(10) not null check (kind in ('coa', 'ifra', 'allergen', 'msds', 'gcms')),
+  version          integer not null check (version >= 1),
+  status           varchar(10) not null check (status in ('ISSUED', 'WITHDRAWN')),
+  issued_at        timestamptz not null,
+  batch_number     varchar(100),
+  sku              varchar(100),
+  order_ref        varchar(100),
+  sha256           char(64) not null check (sha256 ~ '^[0-9a-f]{64}$'),
+  url              varchar(1000),
+  inbound_event_id uuid not null unique,
+  received_at      timestamptz not null default clock_timestamp(),
+  constraint compliance_document_fact_subject_chk check (batch_number is not null or sku is not null or order_ref is not null),
+  constraint compliance_document_fact_batch_kind_chk check (kind not in ('coa', 'gcms') or batch_number is not null)
+);
+create index if not exists compliance_document_fact_batch_idx on sales.compliance_document_fact (batch_number) where batch_number is not null;
+create index if not exists compliance_document_fact_sku_idx on sales.compliance_document_fact (sku) where sku is not null;
+create index if not exists compliance_document_fact_order_idx on sales.compliance_document_fact (order_ref) where order_ref is not null;
+
+drop trigger if exists compliance_document_fact_append_only on sales.compliance_document_fact;
+create trigger compliance_document_fact_append_only before update or delete on sales.compliance_document_fact
+  for each row execute function production.stk_append_only();
