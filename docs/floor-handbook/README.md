@@ -17,3 +17,5 @@ Two rules hold in every case:
   and say so. The screens refuse a guess rather than store one.
 - **A container never moves without its code on it.** Printed label, or the code written by hand
   from **Labels owed**, before it leaves your station.
+
+On the day these gates were deployed, work already in flight is covered by [deploy-in-flight.md](deploy-in-flight.md).
