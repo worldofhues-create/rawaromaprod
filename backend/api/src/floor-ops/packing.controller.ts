@@ -10,6 +10,7 @@
  *   POST /v1/packing/cartons/:id/scan {unitCode}   a unit into the carton (wrong order/lot refused)
  *   POST /v1/packing/cartons/:id/close {mg, weightSource, scaleReadingId?, allowanceMg?, station}
  *   POST /v1/packing/shipments/:id/finish {station}  PACKED; carton labels + packing list print
+ *   POST /v1/packing/shipments/:id/shelf {location, source, reason?}  C28: onto the despatch shelf
  */
 import { BadRequestException, Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
 import { CurrentUser, Permissions, type AuthPrincipal } from '@core/backend-kernel';
@@ -67,5 +68,12 @@ export class PackingController {
   @Post('packing/shipments/:id/finish')
   finish(@Param('id', new ParseUUIDPipe()) id: string, @Body() body: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
     return this.packing.finish(id, station(body), p);
+  }
+
+  /** C28: put the packed shipment on the ready-for-despatch shelf (scan the shelf location; typed needs a reason). */
+  @Permissions('packaging:packing_station:write')
+  @Post('packing/shipments/:id/shelf')
+  shelve(@Param('id', new ParseUUIDPipe()) id: string, @Body() body: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
+    return this.packing.shelve(id, { location: body?.location, source: body?.source, reason: body?.reason }, p);
   }
 }

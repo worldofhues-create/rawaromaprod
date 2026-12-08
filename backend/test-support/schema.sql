@@ -3902,3 +3902,19 @@ create index if not exists label_confirm_subject_idx on platform.label_confirm (
 drop trigger if exists label_confirm_append_only on platform.label_confirm;
 create trigger label_confirm_append_only before update or delete on platform.label_confirm
   for each row execute function production.stk_append_only();
+
+-- 2026-12-08-c28-despatch-shelf (C28)
+create table if not exists sales.despatch_shelf_put (
+  despatch_shelf_put_id uuid primary key,
+  shipment_id           uuid not null,
+  location_code         varchar(80) not null,
+  method                varchar(5)  not null check (method in ('SCAN', 'TYPED')),
+  reason                text,
+  put_by                varchar(255) not null,
+  put_at                timestamptz not null default clock_timestamp(),
+  constraint despatch_shelf_put_typed_chk check (method = 'SCAN' or (reason is not null and btrim(reason) <> ''))
+);
+create index if not exists despatch_shelf_put_shipment_idx on sales.despatch_shelf_put (shipment_id, put_at desc);
+drop trigger if exists despatch_shelf_put_append_only on sales.despatch_shelf_put;
+create trigger despatch_shelf_put_append_only before update or delete on sales.despatch_shelf_put
+  for each row execute function production.stk_append_only();

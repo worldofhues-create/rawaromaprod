@@ -56,7 +56,7 @@ const printAll = async (prefix: string) => {
 };
 
 /** An order packed into two cartons, labels printed: ready for logistics. */
-async function packed(opts: { dg?: boolean; amount?: number } = {}) {
+async function packed(opts: { dg?: boolean; amount?: number; shelf?: boolean } = {}) {
   const sql = testClient();
   const so = randomUUID(), product = randomUUID(), sku = randomUUID(), fg = randomUUID(), cust = randomUUID();
   await sql`insert into sales.customer_master (customer_id, customer_code, customer_name, status) values (${cust}, ${'C-' + cust.slice(0, 6)}, 'Atelier Rose', 'ACTIVE')`;
@@ -76,8 +76,52 @@ async function packed(opts: { dg?: boolean; amount?: number } = {}) {
   await printAll(`U-${s.shipmentNo}`);
   await packing.finish(s.shipmentId, ST, user);
   await printAll(`CTN-${s.shipmentNo}`);
+  if (opts.shelf !== false) await packing.shelve(s.shipmentId, { location: await shelfBin(), source: 'wedge' }, user); // C28
   return { ...(await packing.shipment(s.shipmentId)), fg, so };
 }
+
+/** C28: a shelf location on file (a bin). */
+async function shelfBin() {
+  const code = `DS-${randomUUID().slice(0, 6).toUpperCase()}`;
+  await testClient()`insert into location.bin_master (bin_id, bin_code, status) values (${randomUUID()}, ${code}, 'ACTIVE')`;
+  return code;
+}
+
+test('C28: a packed shipment is not checked by Logistics until it is on the despatch shelf; Logistics shows where it stands', async () => {
+  const s = await packed({ shelf: false });
+  assert.equal(s.shelf, null);
+  const inPacking = (await packing.queue()).find((x) => x.shipmentId === s.shipmentId);
+  assert.equal(inPacking?.awaitingShelf, true, 'the packer still sees it: its last step (the shelf) is open');
+  await assert.rejects(logistics.checkCarton(s.shipmentId, s.cartons[0]!.cartonCode, user), /not on the despatch shelf/);
+  assert.equal((await logistics.queue()).find((x) => x.shipmentId === s.shipmentId)?.shelf, null);
+
+  // a location that is not on file, and a typed one with no reason, are refused
+  await assert.rejects(packing.shelve(s.shipmentId, { location: 'NOWHERE-1', source: 'wedge' }, user), /No rack or bin NOWHERE-1/);
+  const loc = await shelfBin();
+  await assert.rejects(packing.shelve(s.shipmentId, { location: loc, source: 'typed' }, user), /typed location needs a reason/);
+
+  const put = await packing.shelve(s.shipmentId, { location: loc.toLowerCase(), source: 'typed', reason: 'shelf label torn off' }, user);
+  assert.equal(put.location, loc, 'stored as the location on file');
+  assert.equal(put.method, 'TYPED');
+  assert.equal((await logistics.queue()).find((x) => x.shipmentId === s.shipmentId)?.shelf, loc, 'Logistics shows the shelf');
+  assert.equal((await packing.queue()).find((x) => x.shipmentId === s.shipmentId), undefined, 'off the packer\'s list');
+  const c = await logistics.checkCarton(s.shipmentId, s.cartons[0]!.cartonCode, user);
+  assert.equal(c.checked, 1);
+
+  // moved on the shelf: a new row, the latest wins
+  const loc2 = await shelfBin();
+  const moved = await packing.shelve(s.shipmentId, { location: loc2, source: 'camera' }, user);
+  assert.equal(moved.movedFrom, loc);
+  assert.equal((await packing.shipment(s.shipmentId)).shelf?.location, loc2);
+  await assert.rejects(testClient()`update sales.despatch_shelf_put set location_code = 'X' where shipment_id = ${s.shipmentId}::uuid`, /append-only/);
+});
+
+test('C28: a shipment still being packed cannot go on the shelf; a carton sent back to packing must be shelved again', async () => {
+  const s = await packed();
+  assert.ok(s.shelf, 'the helper shelved it');
+  await logistics.exception(s.shipmentId, { kind: 'CARTON_DAMAGED', cartonCode: s.cartons[0]!.cartonCode, note: 'crushed corner' }, ST, user);
+  await assert.rejects(packing.shelve(s.shipmentId, { location: await shelfBin(), source: 'wedge' }, user), /is PACKING. Only a packed shipment/);
+});
 const awb13 = () => String(Date.now()).padStart(13, '7').slice(-13);
 
 test('the full carton set must be scanned; a carton of another shipment is refused', async () => {

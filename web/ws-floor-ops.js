@@ -86,24 +86,29 @@
     setTimeout(function () { try { w.focus(); w.print(); } catch (e) { /* the person can print from the window */ } }, 250);
     return true;
   }
-  async function browserPrint(job) {
-    if (!printTemplate(job.labelKind + ' ' + (job.subjectRef || ''), job.template)) return;
-    // C31 (a): the print dialog opening is not the label coming out. Until the person says it did, the
-    // label stays on Labels owed with its code to write by hand. The confirm route is open to the
-    // floor roles that print labels and hold no Print queue rights.
-    var codeOnLabel = (job.template && job.template.src && job.template.src.code) || job.subjectRef;
-    var v = await ask('Did the label ' + codeOnLabel + ' print?', 'If it did not, write ' + codeOnLabel + ' on the container by hand. The label stays on Labels owed until a reprint comes out.', [], 'Yes, it printed');
-    if (!v) { toast('Label ' + codeOnLabel + ' is on Labels owed.', 'warn'); return; }
-    await call('/v1/floor/labels-owed/confirm', 'POST', { labelKind: job.labelKind, code: codeOnLabel });
+  /** Opens the browser print of one job; false when the window could not open (pop-ups blocked). */
+  function browserPrint(job) {
+    return printTemplate(job.labelKind + ' ' + (job.subjectRef || ''), job.template);
   }
-  /** After an action queued labels: print the browser ones now, say where the rest went. */
+  function codeOnLabel(job) { return (job.template && job.template.src && job.template.src.code) || job.subjectRef; }
+  /** After an action queued labels: print the browser ones now, say where the rest went.
+   *  C31 (a): the print dialog opening is not the label coming out. One question for the whole action
+   *  ("Did these labels print?"); until the person says yes, each stays on Labels owed with its code to
+   *  write by hand. The confirm route is open to the floor roles that print and hold no Print queue rights. */
   async function handleJobs(jobs) {
+    var opened = [];
     for (var i = 0; i < jobs.length; i++) {
       var j = jobs[i]; if (!j) continue;
-      if (j.status === 'browser') await browserPrint(j);
+      if (j.status === 'browser' && browserPrint(j)) opened.push(j);
     }
     var sent = jobs.filter(function (j) { return j && j.status === 'queued'; }).length;
     if (sent) toast(sent + (sent === 1 ? ' label' : ' labels') + ' sent to the station printer.', 'good');
+    if (!opened.length) return;
+    var codes = opened.map(codeOnLabel).join(', ');
+    var v = await ask(opened.length === 1 ? 'Did the label ' + codes + ' print?' : 'Did these ' + opened.length + ' labels print?',
+      (opened.length === 1 ? '' : codes + '. ') + 'If not, write the code on the container by hand now. It stays on Labels owed until a reprint comes out.', [], 'Yes, it printed');
+    if (!v) { toast(opened.length + (opened.length === 1 ? ' label is' : ' labels are') + ' on Labels owed.', 'warn'); return; }
+    for (var k = 0; k < opened.length; k++) await call('/v1/floor/labels-owed/confirm', 'POST', { labelKind: opened[k].labelKind, code: codeOnLabel(opened[k]) });
   }
 
   /* ── navigation ──────────────────────────────────────────────────────────────────────────── */
@@ -241,7 +246,14 @@
         ((j.status === 'parked' || j.status === 'failed') && j.deviceId ? btn('', 'Send again', 'sm', ' data-retry="' + i + '"') + ' ' : '') +
         (j.status === 'printed' ? btn('', 'Reprint', 'sm', ' data-rp="' + i + '"') : '') + '</td></tr>';
     })));
-    L.querySelectorAll('[data-bp]').forEach(function (b) { b.addEventListener('click', async function () { await browserPrint(jobs[Number(b.getAttribute('data-bp'))]); viewPrintQueue(item, V); }); });
+    L.querySelectorAll('[data-bp]').forEach(function (b) { b.addEventListener('click', async function () {
+      var jb = jobs[Number(b.getAttribute('data-bp'))];
+      if (browserPrint(jb)) { // C31 (a): printed only when the person says it came out
+        var ok = await ask('Did the label ' + codeOnLabel(jb) + ' print?', 'If not, it stays here and on Labels owed.', [], 'Yes, it printed');
+        if (ok) await call('/v1/print-jobs/' + jb.printJobId + '/browser-printed', 'POST');
+      }
+      viewPrintQueue(item, V);
+    }); });
     L.querySelectorAll('[data-retry]').forEach(function (b) { b.addEventListener('click', async function () { if (await call('/v1/print-jobs/' + jobs[Number(b.getAttribute('data-retry'))].printJobId + '/retry', 'POST')) viewPrintQueue(item, V); }); });
     L.querySelectorAll('[data-rp]').forEach(function (b) {
       b.addEventListener('click', async function () {
@@ -419,7 +431,7 @@
       btn('', 'Start packing', 'p', ' type="submit" data-net')]) + '</form>';
     V.innerHTML = card('Packing station', 'QC-approved lots only', grid([fld('fo-pk-st', 'Station', 'value="' + escHtml(station('packing', 'Packing 1')) + '"' + (kiosk() ? ' disabled' : ''))]) + startForm) +
       card('Being packed', ((q && q.items) || []).length + '', table(['Shipment', 'Order', 'Started', ''], ((q && q.items) || []).map(function (s) {
-        return '<tr><td class="mono">' + escHtml(s.shipmentNo) + '</td><td>' + escHtml(s.soNumber || 'Order without a number') + '</td><td>' + escHtml(when(s.createdAt)) + '</td><td>' + btn('', 'Open', 'sm', ' data-open="' + s.shipmentId + '"') + '</td></tr>';
+        return '<tr><td class="mono">' + escHtml(s.shipmentNo) + (s.awaitingShelf ? ' ' + chip('warn', 'Packed: put it on the despatch shelf') : '') + '</td><td>' + escHtml(s.soNumber || 'Order without a number') + '</td><td>' + escHtml(when(s.createdAt)) + '</td><td>' + btn('', 'Open', 'sm', ' data-open="' + s.shipmentId + '"') + '</td></tr>';
       })));
     on('fo-pk-st', 'change', function () { setStation('packing', val('fo-pk-st')); });
     on('fo-pk-new', 'submit', async function (e) {
@@ -445,6 +457,10 @@
         '<label style="display:flex;gap:6px;align-items:center"><input id="fo-u-seal" type="checkbox"> Sealed / capped / tamper seal</label>', btn('', 'Record unit + print label', 'p', ' type="submit" data-net')]) + '</form>') +
         card('Carton', open ? 'scan units into ' + open.cartonCode : 'open the next carton', open ? '<form id="fo-scan">' + grid([fld('fo-scan-u', 'Scan unit label', 'data-scan autofocus autocomplete="off"'), btn('', 'Add to carton', 'p', ' type="submit" data-net')]) + '</form><form id="fo-close" style="margin-top:10px">' + grid([weightField('fo-c-w', 'Carton gross weight'), btn('', 'Weigh + close carton', 'sm', ' type="submit" data-net')]) + '</form>' : btn('fo-open', 'Open next carton', 'p', ' data-net')) +
         card('Finish', 'every unit in a closed carton, labels printed', btn('fo-finish', 'Finish packing: print carton labels + packing list', 'p', ' data-net')) : '') +
+      // C28: packed -> the ready-for-despatch shelf. Logistics picks it up from there and checks no carton until it is.
+      (!packing && ['PACKED', 'DOCS_READY', 'AWB_ASSIGNED', 'HOLD'].indexOf(s.status) >= 0 ? card('Despatch shelf', s.shelf ? 'on shelf ' + s.shelf.location : 'not on the shelf yet: Logistics cannot take it',
+        '<form id="fo-shelf">' + grid([fld('fo-shelf-loc', s.shelf ? 'Moved it? Scan the new shelf location' : 'Scan the shelf location label', 'data-scan autocomplete="off"' + (s.shelf ? '' : ' autofocus')),
+          '<label id="fo-shelf-why-l" hidden>The label could not be scanned: why?<input id="fo-shelf-why" class="fld"></label>', btn('', s.shelf ? 'Move on the shelf' : 'Put on the despatch shelf', 'p', ' type="submit" data-net')]) + '</form>') : '') +
       card('Units', units.length + '', table(['Unit', 'Lot', 'Net', 'Carton'], unitRows)) + card('Cartons', (s.cartons || []).length + '', table(['Carton', 'Status', 'Gross'], cartonRows));
     on('fo-back', 'click', function () { FV.shipmentId = null; viewPacking(item, V); });
     var unitW = packing ? bindWeight('fo-u-w', stn) : null;
@@ -470,7 +486,14 @@
     });
     on('fo-finish', 'click', async function () {
       var r = await call('/v1/packing/shipments/' + s.shipmentId + '/finish', 'POST', { station: stn() });
-      if (r) { await handleJobs(r.cartonLabels.concat([r.packingList])); toast('Packed. It is on the logistics queue.', 'good'); viewShipment(item, V, stn); }
+      if (r) { await handleJobs(r.cartonLabels.concat([r.packingList])); toast('Packed. Put it on the despatch shelf: scan the shelf location.', 'good'); viewShipment(item, V, stn); }
+    });
+    on('fo-shelf', 'submit', async function (e) {
+      e.preventDefault();
+      var inp = document.getElementById('fo-shelf-loc'), source = inp.getAttribute('data-scan-source') || 'typed', whyL = document.getElementById('fo-shelf-why-l');
+      if (source === 'typed' && whyL.hidden) { whyL.hidden = false; document.getElementById('fo-shelf-why').focus(); toast('A typed location needs a reason.', 'bad'); return; }
+      var r = await call('/v1/packing/shipments/' + s.shipmentId + '/shelf', 'POST', { location: inp.value.trim(), source: source, reason: val('fo-shelf-why') });
+      if (r) { toast(r.shipmentNo + ' is on shelf ' + r.location + (r.movedFrom ? ' (moved from ' + r.movedFrom + ')' : '') + '. It is on the logistics queue.', 'good'); viewShipment(item, V, stn); }
     });
   }
 
@@ -482,11 +505,11 @@
     var list = q.items || [];
     var cur = list.filter(function (s) { return s.shipmentId === FV.lgId; })[0];
     var TONE = { PACKED: 'warn', DOCS_READY: 'warn', AWB_ASSIGNED: 'ok', HOLD: 'bad' };
-    var rows = list.map(function (s) { return '<tr' + (cur && cur.shipmentId === s.shipmentId ? ' style="background:var(--panel-2)"' : '') + '><td class="mono">' + escHtml(s.shipmentNo) + '</td><td>' + escHtml(s.soNumber || '') + '</td><td>' + chip(TONE[s.status] || 'neutral', shipWord(s.status)) + (s.holdReason ? '<div class="t-cap">' + escHtml(s.holdReason) + '</div>' : '') + '</td><td>' + s.cartonsChecked + ' / ' + (s.cartonCount || 0) + '</td><td>' + escHtml(s.awb || '') + '</td><td>' + btn('', 'Work on it', 'sm', ' data-lg="' + s.shipmentId + '"') + '</td></tr>'; });
+    var rows = list.map(function (s) { return '<tr' + (cur && cur.shipmentId === s.shipmentId ? ' style="background:var(--panel-2)"' : '') + '><td class="mono">' + escHtml(s.shipmentNo) + '</td><td>' + escHtml(s.soNumber || '') + '</td><td>' + chip(TONE[s.status] || 'neutral', shipWord(s.status)) + (s.holdReason ? '<div class="t-cap">' + escHtml(s.holdReason) + '</div>' : '') + '</td><td class="mono">' + (s.shelf ? escHtml(s.shelf) : chip('bad', 'Not on the shelf')) + '</td><td>' + s.cartonsChecked + ' / ' + (s.cartonCount || 0) + '</td><td>' + escHtml(s.awb || '') + '</td><td>' + btn('', 'Work on it', 'sm', ' data-lg="' + s.shipmentId + '"') + '</td></tr>'; });
     var work = '';
     if (cur) {
       var cOpts = couriers.items.map(function (c) { return [c.provider, c.displayName]; });
-      work = card('Shipment ' + cur.shipmentNo, 'order ' + (cur.soNumber || '') + ' · ' + cur.cartonsChecked + ' of ' + (cur.cartonCount || 0) + ' cartons scanned',
+      work = card('Shipment ' + cur.shipmentNo, (cur.shelf ? 'on shelf ' + cur.shelf : 'not on the despatch shelf yet: packing puts it there first') + ' · order ' + (cur.soNumber || '') + ' · ' + cur.cartonsChecked + ' of ' + (cur.cartonCount || 0) + ' cartons scanned',
         '<form id="fo-lg-c">' + grid([fld('fo-lg-cc', 'Scan carton label', 'data-scan autocomplete="off" autofocus'), btn('', 'Check carton', 'p', ' type="submit" data-net')]) + '</form>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn('fo-lg-docs', 'Generate + print documents', 'sm', ' data-net') + '</div>' +
         (cur.docs ? '<div class="t-cap" style="margin-top:8px">' + cur.docs.map(function (d) { return escHtml(shipWord(d.type)) + (d.blanks && d.blanks.length ? ' (blank: ' + escHtml(d.blanks.map(fieldWords).join(', ')) + ')' : '') + (d.note ? ' — ' + escHtml(d.note) : ''); }).join('<br>') + '</div>' : '') +
@@ -494,7 +517,7 @@
         '<form id="fo-lg-ho" style="margin-top:10px">' + grid([fld('fo-lg-to', 'Handed to (courier person)', ''), btn('', 'Handed over', 'p', ' type="submit" data-net')]) + '</form>' +
         '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn('', 'Courier did not come', 'sm', ' data-ex="COURIER_NO_SHOW" data-net') + btn('', 'Carton damaged', 'sm', ' data-ex="CARTON_DAMAGED" data-net') + btn('', 'Address does not match', 'sm', ' data-ex="ADDRESS_MISMATCH" data-net') + (cur.status === 'HOLD' ? btn('', 'Release hold', 'sm', ' data-ex="RELEASE_HOLD" data-net') : '') + '</div>');
     }
-    V.innerHTML = (FV.shipped ? card('Shipped', FV.shipped.code, stepButtons('fo-lg-shp', FV.shipped)) : '') + card('Logistics station', 'oldest order first', grid([fld('fo-lg-st', 'Station', 'value="' + escHtml(station('logistics', 'Logistics 1')) + '"' + (kiosk() ? ' disabled' : ''))])) + work + card('Waiting to ship', list.length + '', table(['Shipment', 'Order', 'Status', 'Cartons', 'AWB', ''], rows));
+    V.innerHTML = (FV.shipped ? card('Shipped', FV.shipped.code, stepButtons('fo-lg-shp', FV.shipped)) : '') + card('Logistics station', 'oldest order first', grid([fld('fo-lg-st', 'Station', 'value="' + escHtml(station('logistics', 'Logistics 1')) + '"' + (kiosk() ? ' disabled' : ''))])) + work + card('Waiting to ship', list.length + '', table(['Shipment', 'Order', 'Status', 'Shelf', 'Cartons', 'AWB', ''], rows));
     on('fo-lg-st', 'change', function () { setStation('logistics', val('fo-lg-st')); });
     V.querySelectorAll('[data-lg]').forEach(function (b) { b.addEventListener('click', function () { FV.lgId = b.getAttribute('data-lg'); viewLogistics(item, V); }); });
     if (!cur) return;

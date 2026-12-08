@@ -99,9 +99,19 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await page.getByRole('button', { name: /Finish packing/ }).click();
   await expect(page.locator('.chip', { hasText: 'Packed' })).toBeVisible();
   expect(sql(`select status || ' ' || carton_count from sales.shipment where sales_order_id='${so}'`)).toBe('PACKED 1');
+  // C28: packed -> the despatch shelf; Logistics refuses to check a carton until it is there
+  const shelf = `DS-${soNo}`.slice(0, 40);
+  sql(`insert into location.bin_master (bin_id, bin_code, status) values ('${randomUUID()}', '${shelf}', 'ACTIVE') on conflict do nothing`);
+  await page.locator('#fo-shelf-loc').fill(shelf);
+  await page.getByRole('button', { name: 'Put on the despatch shelf' }).click();
+  await expect(page.locator('#fo-shelf-why')).toBeVisible(); // typed, not scanned: a reason
+  await page.locator('#fo-shelf-why').fill('walk types the shelf code');
+  await page.getByRole('button', { name: 'Put on the despatch shelf' }).click();
+  await expect(page.getByText(`on shelf ${shelf}`).first()).toBeVisible();
 
   await openNav(page, 'Logistics station');
   await page.locator('tr', { hasText: soNo }).getByRole('button', { name: 'Work on it' }).click();
+  await expect(page.getByText(`on shelf ${shelf}`).first()).toBeVisible(); // C28: Logistics shows where it stands
   await noSideScroll(page);
   const carton = sql(`select carton_code from sales.shipment_carton c join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await page.locator('#fo-lg-cc').fill(carton);

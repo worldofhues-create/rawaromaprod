@@ -46,6 +46,9 @@ export async function signIn(page: Page, consoleName: ConsoleName, role: string)
   await page.addInitScript(() => { try { localStorage.setItem('rac.console.install.dismissed.v1', String(Date.now())); } catch { /* */ } });
   // The first-visit tour offer can appear at any moment after load; a person says not now.
   await page.addLocatorHandler(page.getByRole('button', { name: 'Maybe later', exact: true }), async (b) => { await b.click(); }).catch(() => {});
+  // C31 (a): after a browser print the station asks whether the label came out; the walk's print windows
+  // are real, so a person answers yes. A walk that asserts a label is OWED declines it explicitly first.
+  await page.addLocatorHandler(page.getByRole('button', { name: 'Yes, it printed', exact: true }), async (b) => { await b.click(); }).catch(() => {});
   await page.goto('about:blank'); // a second sign-in in one walk: a hash-only change would not load the page
   // Returns once the console's assertion exchange has answered, not when the page has loaded: the shell
   // scrubs the hash and exchanges asynchronously, so a walk's first call could go out before the session

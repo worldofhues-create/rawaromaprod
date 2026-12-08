@@ -23,6 +23,7 @@ import { drizzleExec, iso, UUID_RE } from './floor-util.js';
 import { PrintService } from './print.service.js';
 import { ScaleService } from './scale.service.js';
 import { scanCode } from '../floor/scan-code.js';
+import { putOnShelf, shelfOf } from './despatch-shelf.js';
 
 export const BRAND = 'RAW AROMA CHEM';
 /** Carton weight above its contents allowed by default (box, filler, ice packs): 1 kg. */
@@ -87,13 +88,18 @@ export class PackingService {
     return this.shapeShipment(r!);
   }
 
+  /** C28: the packed shipment goes on the ready-for-despatch shelf, by scanning the shelf location. */
+  async shelve(id: string, body: { location?: unknown; source?: unknown; reason?: unknown }, principal: AuthPrincipal) {
+    return this.sql.begin((tx) => putOnShelf(tx, id, body, principal.userId));
+  }
+
   async shipment(id: string) {
     const [r] = await this.sql`select s.*, so.so_number from sales.shipment s left join sales.sales_order so on so.sales_order_id = s.sales_order_id where s.shipment_id = ${id}::uuid`;
     if (!r) throw new NotFoundException('That shipment was not found.');
     const cartons = await this.sql`select * from sales.shipment_carton where shipment_id = ${id}::uuid order by seq`;
     const units = await this.sql`select * from sales.shipment_unit where shipment_id = ${id}::uuid order by created_at`;
     const shaped = this.shapeShipment(r);
-    return { ...shaped, lotNames: await this.lotNames(((r.lots as string[]) ?? []).map(String)), cartons: cartons.map((c) => this.shapeCarton(c)), units: units.map((u) => this.shapeUnit(u)) };
+    return { ...shaped, shelf: await shelfOf(this.sql, id), lotNames: await this.lotNames(((r.lots as string[]) ?? []).map(String)), cartons: cartons.map((c) => this.shapeCarton(c)), units: units.map((u) => this.shapeUnit(u)) };
   }
 
   /** WALK2-RP-9: what a packer chooses from, by name: the station asked for a typed sales-order uuid
@@ -129,8 +135,12 @@ export class PackingService {
   async queue() {
     const rows = await this.sql`
       select s.*, so.so_number from sales.shipment s left join sales.sales_order so on so.sales_order_id = s.sales_order_id
-       where s.status = 'PACKING' order by s.created_at limit 200`;
-    return rows.map((r) => this.shapeShipment(r));
+       where s.status = 'PACKING'
+          -- C28: packed but not yet on the despatch shelf: the packer's last step is still open
+          or (s.status in ('PACKED', 'DOCS_READY', 'AWB_ASSIGNED', 'HOLD')
+              and not exists (select 1 from sales.despatch_shelf_put p where p.shipment_id = s.shipment_id and (s.packed_at is null or p.put_at >= s.packed_at)))
+       order by s.created_at limit 200`;
+    return rows.map((r) => ({ ...this.shapeShipment(r), awaitingShelf: r.status !== 'PACKING' }));
   }
 
   private async packingShipment(tx: Sql, id: string) {
