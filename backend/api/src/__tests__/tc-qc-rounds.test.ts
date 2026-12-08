@@ -19,6 +19,7 @@ import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FactoryDeskService } from '../factory-desk/factory-desk.service.js';
 import { BatchService as PackagingBatchService } from '../../../cluster-packaging/src/batch/batch.service.js';
 import { recurringFailures } from '../prodfloor/qc-intelligence.js';
+import { blendedAndRead } from '../../../test-support/handoff-fixtures.js';
 
 const sql = () => testClient();
 let qc: QcFloorService, lots: LotTraceService, desk: FactoryDeskService;
@@ -45,12 +46,13 @@ async function product() {
   await sql()`insert into packaging.product_master (product_id, product_code, product_name, status) values (${productId}, ${'TCQ-' + productId.slice(0, 6)}, 'TC QC product', 'ACTIVE')`;
   return productId;
 }
-/** An oil batch that has come off the mixer: a floor job at DONE, not resting. */
+/** An oil batch that has come off the mixer and the blender: a floor job at DONE, not resting. */
 async function mixedBatch() {
   const oil = randomUUID(), batchNumber = 'OB-TCQ-' + oil.slice(0, 6);
   await sql()`insert into production.oil_batch_master (oil_batch_id, batch_number, produced_qty, uom_id, status) values (${oil}, ${batchNumber}, 100, ${kg}, 'ACTIVE')`;
   await sql()`insert into production.floor_job (floor_job_id, job_no, production_order_id, material_pick_list_id, stage, oil_batch_id, mixed_dt)
               values (${randomUUID()}, ${'TCQ' + oil.slice(0, 8)}, ${randomUUID()}, ${randomUUID()}, 'DONE', ${oil}, now())`;
+  await blendedAndRead(oil); // C25d: QC 1 takes a floor batch after the blending machine, on its READY FOR QC label
   return { oil, batchNumber };
 }
 const CPS: Array<Record<string, unknown>> = [

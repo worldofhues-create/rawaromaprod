@@ -20,6 +20,7 @@ import { FloorCodeService, LOT_BARCODE_RE, qtyToMg } from '../floor/floor-code.s
 import { FloorStationService } from '../floor/floor-station.service.js';
 import { LotSplitService, mgToQty } from '../floor/lot-split.service.js';
 import { label } from '../floor-ops/label-render.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 let codes: FloorCodeService;
@@ -37,7 +38,7 @@ before(async () => {
   await ensureSchema();
   codes = new FloorCodeService(sql());
   const db = productionDb();
-  stations = new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db));
+  stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db))); // C31 (b): the next station reads the previous label
   splits = new LotSplitService(sql(), codes);
   await sql()`insert into iam.user_master (user_id, user_name, email, status) values (${store.userId}, 'Stores Sunita', 'sunita@rawaroma.local', 'ACTIVE') on conflict do nothing`;
 });

@@ -89,7 +89,11 @@ export class MacerationService {
 
   async runs(opts: { open?: boolean } = {}) {
     const rows = await this.sql`
-      select mr.*, ob.batch_number, ob.status as batch_status from production.maceration_run mr
+      select mr.*, ob.batch_number, ob.status as batch_status,
+             /* C25d: where the batch stands on the QC 1 rack (its latest put) */
+             (select p.location_code from production.batch_rack_put p where p.oil_batch_id = mr.oil_batch_id
+               order by p.put_at desc, p.batch_rack_put_id desc limit 1) as rack_location
+        from production.maceration_run mr
         left join production.oil_batch_master ob on ob.oil_batch_id = mr.oil_batch_id
        ${opts.open === false ? this.sql`` : this.sql`where mr.status = 'MACERATING'`}
        order by mr.started_at
@@ -99,7 +103,10 @@ export class MacerationService {
 
   async run(id: string) {
     const [r] = await this.sql`
-      select mr.*, ob.batch_number, ob.status as batch_status from production.maceration_run mr
+      select mr.*, ob.batch_number, ob.status as batch_status,
+             (select p.location_code from production.batch_rack_put p where p.oil_batch_id = mr.oil_batch_id
+               order by p.put_at desc, p.batch_rack_put_id desc limit 1) as rack_location
+        from production.maceration_run mr
         left join production.oil_batch_master ob on ob.oil_batch_id = mr.oil_batch_id where mr.maceration_run_id = ${id}::uuid`;
     if (!r) throw new NotFoundException('That maceration run was not found.');
     const events = await this.sql`select event, note, performed_by, created_at from production.maceration_event where maceration_run_id = ${id}::uuid order by created_at`;
@@ -282,6 +289,9 @@ export class MacerationService {
       extendDays: Number(r.extend_days),
       maxLabel: p.maxDays === null ? 'No maximum set' : `${p.maxDays} days`,
       label: `Day ${p.maxDays === null ? p.day : Math.min(p.day, p.maxDays + 1)} of ${p.needDays}`,
+      /** C25d: the QC 1 rack location, when the batch was put on one; null says "not on file", never a guess. */
+      rack: (r.rack_location as string | null) ?? null,
+      boardLabel: `Day ${p.maxDays === null ? p.day : Math.min(p.day, p.maxDays + 1)} of ${p.needDays}${r.rack_location ? ` · rack ${r.rack_location}` : ''}`,
       endsAt: new Date(new Date(iso(r.started_at)!).getTime() + p.needDays * 86_400_000).toISOString(),
       minReached: p.minReached,
       overMax: p.overMax,

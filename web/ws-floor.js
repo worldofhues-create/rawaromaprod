@@ -78,6 +78,7 @@
     floorpick: ['floorpick', 'Pick', 'boxOut', '__floorpick__'],
     floorverify: ['floorverify', 'Verify', 'scale', '__floorverify__'],
     floormix: ['floormix', 'Mix', 'flask', '__floormix__'],
+    floorblend: ['floorblend', 'Blend', 'beaker', '__floorblend__'],
     floorscan: ['floorscan', 'Scan a lot', 'scan', '__floorscan__'],
     rules: ['rules', 'Rules', 'sliders', '__rules__'],
     floorcolours: ['floorcolours', 'Floor colours', 'tag', '__floorcolours__'],
@@ -86,7 +87,7 @@
   var NEW_ROLES = {
     picker: ['Picker', 'Picking', ['floorpick', 'floorqueue', 'floorscan']],
     verifier: ['Verifier', 'Verifying', ['floorverify', 'floorqueue', 'floorscan']],
-    mixer: ['Mixer', 'Mixing', ['floormix', 'floorqueue', 'floorscan']],
+    mixer: ['Mixer', 'Mixing', ['floormix', 'floorblend', 'floorqueue', 'floorscan']],
     packing: ['Packing', 'Packing', ['floorscan']],
     logistics: ['Logistics', 'Logistics', ['floorscan']],
     finance: ['Finance', 'Finance', ['rules']]
@@ -98,7 +99,7 @@
     ROLES[k].nav.push(['tutorial', 'Tutorials', 'bookOpen', '__tutorial__']);
   });
   // FLOOR-TEMP-1: Temperatures for the roles that log or own them (the server decides each action).
-  var ADD = { superadmin: ['floorqueue', 'floorstations', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps'], qc: ['floortemps'] };
+  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorblend', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorblend', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps'], qc: ['floortemps'] };
   Object.keys(ADD).forEach(function (role) {
     var R = ROLES[role]; if (!R) return;
     ADD[role].forEach(function (k) { if (!R.nav.some(function (n) { return n[0] === k; })) R.nav.push(NAV[k].slice()); });
@@ -106,7 +107,7 @@
   if (window.RaRoutes) {
     var WS = window.RaRoutes.WORKSPACE, SL = window.RaRoutes.SLUG;
     Object.keys(NEW_ROLES).forEach(function (k) { if (!WS[k]) WS[k] = k; });
-    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix';
+    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend';
     SL.__floorscan__ = 'scan-a-lot'; SL.__rules__ = 'rules'; SL.__floorcolours__ = 'floor-colours'; SL.__floortemps__ = 'temperatures';
   }
 
@@ -152,6 +153,62 @@
   }
   // SCAN-10/11: Print / Reprint for a step's label (ws-floor-ops.js RA.stepButtons), or nothing if it failed to load.
   function SB(id, o) { return window.RA && window.RA.stepButtons ? window.RA.stepButtons(id, o) : ''; }
+
+  /* C25d (c): one label per weighed portion: the floor CODE (never a material name), the weight and its
+   * unit, the job and the lot. Through the station printer when one is paired, else the browser. */
+  function browserLabel(title, rows, payload, reprinted) {
+    var w = window.open('', '_blank', 'width=420,height=320');
+    if (!w) { toast('The label window was blocked. Allow pop-ups for this site, then reprint.', 'bad'); return false; }
+    w.document.write('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + esc(title) + '</title>' +
+      '<style>@page{size:75mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{width:71mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.cd{margin-top:auto}' +
+      'h1{margin:0 0 .5mm;font-size:16px;letter-spacing:.06em}.r{font-weight:700;border:2px solid #000;padding:0 3px;margin-left:6px;font-size:12px}td{padding:0 4px 0 0;vertical-align:top}</style>' +
+      '<div class="l"><h1>' + esc(title) + (reprinted ? '<span class="r">REPRINT</span>' : '') + '</h1><table>' +
+      rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td><b>' + esc(r[1] == null ? '—' : r[1]) + '</b></td></tr>'; }).join('') + '</table>' +
+      (payload ? '<div class="cd">' + scanCodes(payload, 66, { barHeightMm: 7, textMm: 2.2 }) + '</div>' : '') + '</div>' +
+      '<script>window.onload=function(){window.print()}<\/script>');
+    w.document.close();
+    return true;
+  }
+  function printPortion(p) {
+    if (!p) return;
+    var rows = [['Code', p.floorCode + (p.initial ? ' (' + p.initial + ')' : '')], ['Qty', p.qtyText], ['Job', p.jobNo + ' · line ' + p.seq], ['Lot', p.lot || 'Not on file'], ['By', p.person], ['Time', localTime(p.printedDt)]];
+    if (window.RA && window.RA.stepPrint && !p._browser) {
+      var spec = { labelKind: 'floor_portion', subjectRef: p.portionCode, code: p.portionCode, defaultStation: 'Floor', title: 'PORTION' + (p.reprint ? ' REPRINT' : ''), lines: rows };
+      Promise.resolve(window.RA.stepPrint(spec)).then(function (job) { if (!job) printPortion(Object.assign({}, p, { _browser: true })); },
+        function () { printPortion(Object.assign({}, p, { _browser: true })); });
+      return;
+    }
+    browserLabel('PORTION', rows, p.portionCode, p.reprint);
+  }
+  function reprintPortion(jobId, lineId, seq) {
+    askForm({ title: 'Reprint the label for line ' + seq, submit: 'Reprint', intro: 'Two labels on one portion is a mix-up risk, so the reprint says REPRINT and is logged with your name.',
+      fields: [{ n: 'reason', l: 'Why reprint?', req: true }],
+      onSubmit: async function (v, fail, close) {
+        var res = await call('/v1/floor/jobs/' + jobId + '/lines/' + lineId + '/portion-label', { method: 'POST', body: { reason: v.reason } });
+        if (res.status >= 400) { fail(err(res, 'The label was not reprinted.')); return; }
+        close(); printPortion(data(res));
+      } });
+  }
+
+  /* C31 (b): before the station starts, it reads the label the station before printed. A scanned code goes
+   * straight through; a typed one asks why the label could not be scanned. The server keeps the read. */
+  function handoffGate(V, id, d, path, after) {
+    var h = d.handoff;
+    V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:880px"><div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + '<span>tote ' + esc(d.tote || '—') + '</span></div>' +
+      '<form id="fl-ho" class="card" style="display:flex;flex-direction:column;gap:12px"><div style="font-size:18px">Before you start, scan ' + esc(h.read) + '.</div>' +
+      '<label>Scan the label<input id="fl-ho-code" data-scan class="fld" autocomplete="off" placeholder="' + esc((h.expect || [])[0] || '') + '" style="min-height:52px;font-size:18px"></label>' +
+      '<label id="fl-ho-why-l" hidden>The label could not be scanned: why?<input id="fl-ho-why" class="fld" style="min-height:52px;font-size:18px"></label>' +
+      '<div id="fl-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-ho-go', 'Label checked', 'p', big(' type="submit"')) + '</form></div>';
+    $('fl-ho-code').focus();
+    $('fl-ho').onsubmit = async function (e) {
+      e.preventDefault();
+      var inp = $('fl-ho-code'), source = inp.getAttribute('data-scan-source') || 'typed';
+      if (source === 'typed' && $('fl-ho-why-l').hidden) { $('fl-ho-why-l').hidden = false; $('fl-ho-why').focus(); $('fl-err').textContent = 'A typed code needs a reason.'; return; }
+      var r = await call('/v1/floor/jobs/' + id + '/' + path + '/handoff', { method: 'POST', body: { code: inp.value.trim(), source: source, reason: $('fl-ho-why').value.trim() } });
+      if (r.status >= 400) { $('fl-err').textContent = err(r, 'That label was not accepted.'); if (window.RaSound) window.RaSound.play('scan-bad'); return; }
+      after();
+    };
+  }
   function reprint(jobId, kind) {
     askForm({ title: 'Reprint ' + kind, submit: 'Reprint', intro: 'A duplicate label is a recall risk, so the reprint says REPRINT and is logged with your name.',
       fields: [{ n: 'reason', l: 'Why reprint?', req: true }],
@@ -450,11 +507,12 @@
     var res = await call('/v1/floor/jobs/' + id + '/verify');
     if (res.status >= 400) { V.innerHTML = errBox(err(res, 'This job cannot be opened.')); return; }
     var d = data(res), open = d.lines.filter(function (l) { return !l.verified; }), next = open[0];
+    if (d.handoff && !d.handoff.done) { handoffGate(V, id, d, 'verify', function () { verifyJobView(V, id); }); return; }
     var rows = d.lines.map(function (l) {
       var u = W.lineUnit(l.targetMg, 'g');
       return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><b>' + l.seq + '</b>' + code(l.floorCode) + swatch(l) +
         '<span>' + esc(W.formatTolerance(l.targetMg, l.toleranceMg, u)) + '</span><span style="margin-left:auto">' +
-        (l.verified ? chip('g', W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' typed' : '')) : l.heldOverMg ? chip('r', W.formatIn(l.heldOverMg, u) + ' held for a supervisor') : chip('n', 'Open')) + '</span></div>';
+        (l.verified ? chip('g', W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' typed' : '')) + ' ' + btn('fl-pl-' + l.seq, 'Reprint label', 'sm', ' data-portion="' + esc(l.floorLineId) + '" data-seq="' + l.seq + '"') : l.heldOverMg ? chip('r', W.formatIn(l.heldOverMg, u) + ' held for a supervisor') : chip('n', 'Open')) + '</span></div>';
     }).join('');
     var body;
     if (next) {
@@ -481,6 +539,7 @@
       '<div id="fl-lo-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-lo-go', 'Return and print the lot label', '', big(' type="submit"')) +
       '<div id="fl-lo-list"></div></form></div>';
     $('fl-rp').onclick = function () { reprint(id, 'PICKED'); };
+    V.querySelectorAll('[data-portion]').forEach(function (b) { b.onclick = function () { reprintPortion(id, b.getAttribute('data-portion'), b.getAttribute('data-seq')); }; });
     var listReturns = async function () {
       var lr = await call('/v1/floor/jobs/' + id + '/leftover'), box = $('fl-lo-list');
       if (!box || lr.status >= 400) return;
@@ -545,6 +604,7 @@
       var x = data(r);
       if (x.overPick) { verifyJobView(V, id); return; } // STOCK2-1: the row and the alert carry it from here
       if (!x.verified) { $('fl-err').textContent = x.withinTolerance ? x.message : W.formatIn(x.actualMg, u2) + ' is outside ' + W.formatTolerance(x.targetMg, x.toleranceMg, u2) + '. ' + x.message; $('fl-wt').select(); return; }
+      printPortion(x.portionLabel); // C25d (c): label this portion now
       verifyJobView(V, id);
     }; }
     var dn = $('fl-vdone');
@@ -578,6 +638,7 @@
     var res = await call('/v1/floor/jobs/' + id + '/mix');
     if (res.status >= 400) { V.innerHTML = errBox(err(res, 'This job cannot be opened.')); return; }
     var d = data(res), next = d.steps.filter(function (s) { return !s.done; })[0];
+    if (d.handoff && !d.handoff.done) { handoffGate(V, id, d, 'mix', function () { mixJobView(V, id); }); return; }
     /* STAGE-2-RP (STK-38; owner decision D-1): the mixer assigned to this batch may see the NAME of the
      * material on the step they are doing: one name, beside its floor code, asked for by a press. The
      * server decides (assigned mixer, current step, a running line) and logs every view. This screen
@@ -621,6 +682,46 @@
       if (r.status >= 400) { m.disabled = false; $('fl-err').textContent = err(r, 'The mix was not finished.'); return; }
       toast('Mixed: batch ' + data(r).batchNo, 'good'); printLabel(data(r).label); loadView();
     };
+  }
+
+  /* ── C25d (a): the blending station ───────────────────────────────────────────────────
+   * After Mix the batch goes on the blending machine. Scan the MIXED label to start (a typed code needs
+   * a reason); End blend prints READY FOR QC (the station's printer, else the browser). QC 1 waits for it. */
+  async function viewBlend(item, V) {
+    V.innerHTML = '<div class="loading">Loading…</div>';
+    var res = await call('/v1/floor/blend/queue');
+    if (res.status === 403) { V.innerHTML = errBox('Your role does not work the blending station.'); return; }
+    if (res.status >= 400) { V.innerHTML = errBox(err(res, 'The blending queue is not available.')); return; }
+    var items = (data(res) || {}).items || [];
+    var k = null; try { k = JSON.parse(localStorage.getItem('ra.kiosk') || 'null'); } catch (x) { /* private mode */ }
+    var station = (k && k.station) || 'Blending';
+    V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:880px">' +
+      '<form id="fl-bl" class="card" style="display:flex;flex-direction:column;gap:12px"><div style="font-size:18px">Scan the MIXED label on the batch to start blending at <b>' + esc(station) + '</b>.</div>' +
+      '<label>MIXED label<input id="fl-bl-code" data-scan class="fld" autocomplete="off" placeholder="B-2612-0001" style="min-height:52px;font-size:18px"></label>' +
+      '<label id="fl-bl-why-l" hidden>The label could not be scanned: why?<input id="fl-bl-why" class="fld" style="min-height:52px;font-size:18px"></label>' +
+      '<div id="fl-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-bl-go', 'Start blending', 'p', big(' type="submit"')) + '</form>' +
+      (items.length ? items.map(function (b) {
+        return '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + code(b.batchNo) +
+          (b.blending ? chip('b', 'On ' + b.blending.station + ' since ' + localTime(b.blending.startedAt)) : chip('n', 'Waiting')) + '</div><div style="color:var(--ink-3);margin-top:4px">Job ' + esc(b.jobNo) + (b.mixedAt ? ' · mixed ' + esc(localTime(b.mixedAt)) : '') + '</div></div>' +
+          (b.blending ? btn('fl-bl-end-' + esc(b.oilBatchId), 'End blend and print READY FOR QC', 'p', big(' data-end="' + esc(b.oilBatchId) + '"')) : '') + '</div>';
+      }).join('') : '<div class="card">Nothing waiting at the blending machine.</div>') + '</div>';
+    $('fl-bl-code').focus();
+    $('fl-bl').onsubmit = async function (e) {
+      e.preventDefault();
+      var inp = $('fl-bl-code'), source = inp.getAttribute('data-scan-source') || 'typed';
+      if (source === 'typed' && $('fl-bl-why-l').hidden) { $('fl-bl-why-l').hidden = false; $('fl-bl-why').focus(); $('fl-err').textContent = 'A typed code needs a reason.'; return; }
+      var r = await call('/v1/floor/blend/start', { method: 'POST', body: { code: inp.value.trim(), source: source, reason: $('fl-bl-why').value.trim(), station: station } });
+      if (r.status >= 400) { $('fl-err').textContent = err(r, 'Blending was not started.'); if (window.RaSound) window.RaSound.play('scan-bad'); return; }
+      toast('Blending ' + data(r).batchNo + '.', 'good'); viewBlend(item, V);
+    };
+    V.querySelectorAll('[data-end]').forEach(function (b) { b.onclick = async function () {
+      b.disabled = true;
+      var r = await call('/v1/floor/blend/' + b.getAttribute('data-end') + '/end', { method: 'POST', body: {} });
+      if (r.status >= 400) { b.disabled = false; $('fl-err').textContent = err(r, 'The blend was not ended.'); return; }
+      var x = data(r);
+      if (window.RA && window.RA.printJobs) await window.RA.printJobs([x.label]);
+      toast(x.batchNo + ' blended. READY FOR QC: it goes to QC 1.', 'good'); viewBlend(item, V);
+    }; });
   }
 
   /* ── STAGE-2-RP (STK-38): assign a batch to one mixer ─────────────────────────────────
@@ -979,7 +1080,7 @@
   }
 
   window.RA.registerViews({
-    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix,
+    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend,
     __floorscan__: viewScan, __rules__: viewRules, __floorcolours__: viewColours, __floortemps__: viewTemps
   });
 })();

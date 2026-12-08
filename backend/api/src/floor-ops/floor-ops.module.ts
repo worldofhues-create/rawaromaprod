@@ -23,12 +23,14 @@ import { DisplayService } from './display.service.js';
 import { TemperatureAgentController, TemperatureController } from './temperature.controller.js';
 import { TemperatureService } from './temperature.service.js';
 import { FloorModule } from '../floor/floor.module.js';
+import { BlendController } from './blend.controller.js';
+import { BlendService, QcRackService } from './blend.service.js';
 
-const SERVICES = [DevicesService, PrintService, ScaleService, MacerationService, PackingService, CourierService, LogisticsService, DisplayService, TemperatureService];
+const SERVICES = [DevicesService, PrintService, ScaleService, MacerationService, PackingService, CourierService, LogisticsService, DisplayService, TemperatureService, BlendService, QcRackService];
 
 @Module({
   imports: [FloorModule], // FLOOR-FIX-1: the TV board ranks with FloorQueueService
-  controllers: [DevicesController, DeviceAgentController, PrintController, PrintAgentController, ScaleController, MacerationController, PackingController, LogisticsController, CourierController, TemperatureController, TemperatureAgentController],
+  controllers: [DevicesController, DeviceAgentController, PrintController, PrintAgentController, ScaleController, MacerationController, PackingController, LogisticsController, CourierController, TemperatureController, TemperatureAgentController, BlendController],
   providers: [...SERVICES],
   exports: [...SERVICES],
 })

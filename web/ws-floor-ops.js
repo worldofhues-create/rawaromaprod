@@ -268,7 +268,7 @@
     var rows = list.map(function (r, i) {
       var pct = Math.min(100, Math.round(((r.day - 1) / Math.max(1, r.needDays)) * 100));
       var state = r.overMax ? chip('bad', 'Past maximum') : r.readyForQc2 ? chip('ok', 'Ready for QC 2') : r.minReached ? chip('warn', 'Freeze step due') : chip('neutral', 'Macerating');
-      return '<tr><td class="mono">' + escHtml(r.batchNumber || 'No batch number yet') + '</td><td><b>' + escHtml(r.label) + '</b><div style="height:6px;background:var(--panel-2);border-radius:3px;margin-top:4px"><div style="height:6px;width:' + pct + '%;background:var(--accent,#c60);border-radius:3px"></div></div><div class="t-cap">ends ' + escHtml(when(r.endsAt)) + ' · ' + escHtml(r.maxLabel === 'No maximum set' ? 'no maximum set' : 'max ' + r.maxLabel) + (r.restartCount ? ' · restarted ' + r.restartCount + '×' : '') + '</div></td>' +
+      return '<tr><td class="mono">' + escHtml(r.batchNumber || 'No batch number yet') + '</td><td><b>' + escHtml(r.boardLabel || r.label) + '</b><div style="height:6px;background:var(--panel-2);border-radius:3px;margin-top:4px"><div style="height:6px;width:' + pct + '%;background:var(--accent,#c60);border-radius:3px"></div></div><div class="t-cap">ends ' + escHtml(when(r.endsAt)) + ' · ' + escHtml(r.maxLabel === 'No maximum set' ? 'no maximum set' : 'max ' + r.maxLabel) + (r.restartCount ? ' · restarted ' + r.restartCount + '×' : '') + '</div></td>' +
         '<td>' + state + (r.releasedEarlyAt ? '<div class="t-cap">Released early by a second person (' + escHtml(reasonLabel(r.earlyReleaseReasonCode)) + '): ' + escHtml(r.earlyReleaseReason || '') + ' · QC 2 still required</div>'
           : r.earlyReleaseRequestedAt ? '<div class="t-cap">' + chip('warn', 'Early release asked') + ' ' + escHtml(reasonLabel(r.earlyReleaseReasonCode)) + ': ' + escHtml(r.earlyReleaseReason || '') + ' · a second person approves or declines</div>' : '') + '</td>' +
         '<td>' + (r.freezeRequired ? (r.freezeDoneAt ? chip('ok', 'Freeze done') : canWrite ? btn('', 'Freeze done', 'sm', ' data-fz="' + i + '"') : chip('warn', 'Freeze due')) : '<span class="t-cap">none</span>') + '</td>' +
@@ -560,7 +560,7 @@
     var h = function (t) { return '<h2 style="font:600 ' + (20 * f) + 'px/1.2 var(--font-ui);margin:0 0 8px">' + escHtml(t) + '</h2>'; };
     var STAGE = { PICK: 'Pick', VERIFY: 'Verify', MIX: 'Mix' };
     var q = (b.queue || []).map(function (j) { return '<div style="display:flex;justify-content:space-between;gap:10px;padding:8px 10px;background:var(--panel-2);border-radius:8px;font-size:' + (16 * f) + 'px"><b class="mono">' + escHtml(j.jobNo) + '</b><span>' + escHtml(STAGE[j.stage] || j.stage) + '</span><span class="t-cap">' + escHtml(j.orderRef || '') + (j.expedite ? ' · URGENT' : '') + '</span></div>'; }).join('') || '<div class="t-cap" style="font-size:' + (14 * f) + 'px">Queue empty.</div>';
-    var m = (b.maceration || []).map(function (r) { return '<div style="padding:8px 10px;background:var(--panel-2);border-radius:8px;font-size:' + (16 * f) + 'px"><b class="mono">' + escHtml(r.batchNumber || '') + '</b> <span style="float:right">' + escHtml(r.label) + '</span><div class="t-cap">' + (r.overMax ? 'PAST MAXIMUM' : r.readyForQc2 ? 'Ready for QC 2' : r.freezeDue && r.day >= r.needDays ? 'Freeze step due' : 'ends ' + escHtml(when(r.endsAt))) + '</div></div>'; }).join('') || '<div class="t-cap" style="font-size:' + (14 * f) + 'px">Nothing macerating.</div>';
+    var m = (b.maceration || []).map(function (r) { return '<div style="padding:8px 10px;background:var(--panel-2);border-radius:8px;font-size:' + (16 * f) + 'px"><b class="mono">' + escHtml(r.batchNumber || '') + '</b> <span style="float:right">' + escHtml(r.boardLabel || r.label) + '</span><div class="t-cap">' + (r.overMax ? 'PAST MAXIMUM' : r.readyForQc2 ? 'Ready for QC 2' : r.freezeDue && r.day >= r.needDays ? 'Freeze step due' : 'ends ' + escHtml(when(r.endsAt))) + '</div></div>'; }).join('') || '<div class="t-cap" style="font-size:' + (14 * f) + 'px">Nothing macerating.</div>';
     var qb = b.qcBacklog || {}, q2 = qb.qc2Ready || [], pq = qb.packagingQc || [];
     var qc = '<div style="font-size:' + (16 * f) + 'px">QC 2 ready: <b>' + q2.length + '</b> ' + escHtml(q2.join(', ')) + '<br>Packaging QC waiting: <b>' + pq.length + '</b> ' + escHtml(pq.slice(0, 8).join(', ')) + '</div>';
     var sh = b.shipments || {};
@@ -654,6 +654,8 @@
     (t.hasAttribute('data-step-print') ? stepPrint : stepReprint)(o);
   });
   window.RA.stepPrint = stepPrint; window.RA.stepReprint = stepReprint; window.RA.stepButtons = stepButtons;
+  // C25d: a label the server already queued (READY FOR QC, the QC 1 rack): print it here if no printer took it.
+  window.RA.printJobs = handleJobs;
 
   window.RA.registerViews({
     __devices__: viewDevices, __printq__: viewPrintQueue, __maceration__: viewMaceration, __packing__: viewPacking,

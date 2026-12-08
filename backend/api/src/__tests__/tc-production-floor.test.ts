@@ -35,6 +35,7 @@ import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FloorStationService, defaultTolerancePpm, toleranceMg } from '../floor/floor-station.service.js';
 import { FloorQueueService } from '../floor/floor-queue.service.js';
 import { PolicyService } from '../policy/policy.service.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 const NAMES = ['Floor Test Secret Absolute', 'Floor Test Hidden Isolate'];
@@ -64,7 +65,7 @@ before(async () => {
   await ensureSchema();
   codes = new FloorCodeService(sql());
   const db = productionDb();
-  stations = new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db));
+  stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db))); // C31 (b): the next station reads the previous label
   queue = new FloorQueueService(sql(), new PolicyService(sql()), codes);
   picker = await person('picker');
   verifier = await person('verifier');

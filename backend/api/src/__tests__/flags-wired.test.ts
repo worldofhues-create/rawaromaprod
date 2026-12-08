@@ -29,6 +29,7 @@ import { DomainError } from '../../../backend-kernel/src/edge/domain-error.js';
 import { DocumentsController } from '../documents/documents.controller.js';
 import { FactoryDeskController } from '../factory-desk/factory-desk.controller.js';
 import { FloorController } from '../floor/floor.controller.js';
+import { BlendController } from '../floor-ops/blend.controller.js';
 import { PackagingQcController } from '../packaging-qc/packaging-qc.controller.js';
 import { ProdfloorController } from '../prodfloor/prodfloor.controller.js';
 import { SearchController } from '../search/search.controller.js';
@@ -55,6 +56,10 @@ const WIRED: ReadonlyArray<readonly [Ctl, string, string, string]> = [
   [FloorController, 'assignMixer', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/assign'],
   [FloorController, 'autoAssignMixer', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/auto-assign'], // FIX-RP P28/E090/E095
   [FloorController, 'completeMix', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/complete'],
+  [FloorController, 'verifyHandoff', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/verify/handoff'], // C31 (b)
+  [FloorController, 'mixHandoff', 'floor.kiosk.writes', 'POST v1/floor/jobs/:id/mix/handoff'], // C31 (b)
+  [BlendController, 'start', 'floor.kiosk.writes', 'POST blend/start'], // C25d
+  [BlendController, 'end', 'floor.kiosk.writes', 'POST blend/:oilBatchId/end'], // C25d
   [InspectionsController, 'dispose', 'qc.release', 'POST v1/qc-inspections/:id/disposition'],
   [FactoryDeskController, 'decideQc', 'qc.release', 'POST v1/prodfloor/qc/batches/:id/rounds/:round/decision'],
   [PackagingQcController, 'create', 'qc.release', 'POST v1/packaging-qc'],
@@ -144,6 +149,7 @@ test('the guard is global on the main API, and every listed controller is mounte
     PackagingQcController: 'PackagingQcModule', CoaController: 'ProductionModule', BatchController: 'ClusterInventoryModule',
     GateController: 'ClusterInventoryModule', PoController: 'ClusterProcurementModule', ProdfloorController: 'ProdfloorModule',
     DocumentsController: 'DocumentsModule', DocumentController: 'ReferenceModule', SearchController: 'SearchModule',
+    BlendController: 'FloorOpsModule', // C25d
   };
   for (const [cls] of WIRED) assert.match(app, new RegExp(`\\b${MODULE_OF[cls.name]}\\b`), `${cls.name}'s module (${MODULE_OF[cls.name]}) is not imported by AppModule`);
 });

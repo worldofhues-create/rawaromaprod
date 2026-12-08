@@ -29,6 +29,7 @@ import { LotTraceService } from '../prodfloor/lot-trace.service.js';
 import { QuarantineIntakeService } from '../automation/quarantine-intake.service.js';
 import { TemperatureService, parseCentiC } from '../floor-ops/temperature.service.js';
 import { DevicesService } from '../floor-ops/devices.service.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 let codes: FloorCodeService;
@@ -49,7 +50,7 @@ before(async () => {
   codes = new FloorCodeService(sql());
   const db = productionDb();
   picking = new PickingService(db, vault);
-  stations = new FloorStationService(sql(), codes, picking, new MixingService(db), new BatchService(db));
+  stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, picking, new MixingService(db), new BatchService(db))); // C31 (b): the next station reads the previous label
   temps = new TemperatureService(sql());
 });
 // The suite shares one database: the floor-wide alerts and the paired sensors this file makes would

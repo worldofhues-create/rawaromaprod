@@ -23,6 +23,7 @@ import { openAlerts, raiseAlert } from '../floor-ops/floor-alerts.js';
 import { detectMaterials } from '../ruh/ruh-detectors.js';
 import { RuhFactsService } from '../ruh/ruh-facts.service.js';
 import { RUH_DEFAULTS } from '../ruh/ruh-settings.service.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 const sql = () => testClient();
@@ -39,7 +40,7 @@ before(async () => {
   codes = new FloorCodeService(sql());
   picking = new PickingService(db, vault);
   mixing = new MixingService(db);
-  stations = new FloorStationService(sql(), codes, picking, mixing, new BatchService(db));
+  stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, picking, mixing, new BatchService(db))); // C31 (b): the next station reads the previous label
   consumption = new ConsumptionService(sql() as never);
 });
 after(closeTestClient);

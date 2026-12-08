@@ -17,6 +17,7 @@ import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FloorStationService } from '../floor/floor-station.service.js';
 import { ensureSchema, testClient, productionDb, principal, closeTestClient } from '../../../test-support/db.js';
 import { finishedGood, rack } from '../../../test-support/produce-fixtures.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const sql = () => testClient();
 before(async () => { await ensureSchema(); });
@@ -56,7 +57,7 @@ const vault: VaultPort = { async resolveManufacturingInstruction() { return null
 async function jobAtVerify() {
   const codes = new FloorCodeService(sql());
   const db = productionDb();
-  const stations = new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db));
+  const stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db))); // C31 (b): the next station reads the previous label
   const admin = principal({ roles: ['admin'], userId: randomUUID() });
   const t = randomUUID().slice(0, 6).toUpperCase();
   const fam = `fam_${t.toLowerCase()}`;

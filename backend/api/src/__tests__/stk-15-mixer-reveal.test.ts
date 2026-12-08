@@ -16,6 +16,7 @@ import { PickingService, MixingService, BatchService } from '@ra/cluster-product
 import type { VaultPort } from '../../../cluster-formula/src/vault-port.js';
 import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FloorStationService } from '../floor/floor-station.service.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 let codes: FloorCodeService;
@@ -45,7 +46,7 @@ before(async () => {
   await ensureSchema();
   codes = new FloorCodeService(sql());
   const db = productionDb();
-  stations = new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db));
+  stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, new PickingService(db, vault), new MixingService(db), new BatchService(db))); // C31 (b): the next station reads the previous label
   mixerA = await user('mixer');
   mixerB = await user('mixer');
 });

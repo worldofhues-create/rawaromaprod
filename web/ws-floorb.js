@@ -401,7 +401,35 @@
         : lastOk && !d.retainedSample ? '<p class="t-cap">Retain a sample of this batch first: the reference is that bottle.</p>' : '');
       refCard = card('Retained reference', refBody, 'One per product. QC 1 and QC 2 compare every batch with it.');
     }
-    host.innerHTML = card('Batch ' + esc(d.batch.batchNumber || '') + (d.hold ? ' · ON HOLD' : ''), hist + qa, d.hold ? esc(d.hold.reason) : '') + refCard + card(needRework ? 'Rework' : 'QC round', form, 'Every round tests every checkpoint, after a rework too.');
+    /* C25d: a batch made on the floor reaches QC 1 after the blending machine, on its READY FOR QC label,
+     * which QC reads here (a typed code needs a reason). After QC 1 approves, it goes on the QC 1 rack by scan. */
+    var fl = d.floor || {}, floorCard = '';
+    if (fl.floorMade && !fl.blendEnded) floorCard = card('Blending', '<p>' + chip('a', fl.blend ? 'On the blending machine (' + fl.blend.station + ')' : 'Not blended yet') + ' QC 1 starts when the blend has ended and the READY FOR QC label is printed.</p>');
+    else if (fl.floorMade && !fl.readyForQcLabelRead && !(last && last.stage === 'QC1' && last.decision === 'APPROVE')) floorCard = card('READY FOR QC', '<form id="fb-rfq" style="display:flex;flex-direction:column;gap:var(--s-snug)">' +
+      row(field('Scan the READY FOR QC label', '<input id="fb-rfq-code" data-scan class="fld" autocomplete="off" placeholder="' + esc(d.batch.batchNumber || '') + '">') + field('Reason, if typed', '<input id="fb-rfq-why" class="fld">') + '<button type="submit" class="btn p">Read label</button>') +
+      '<div id="fb-rfq-err" role="alert" style="color:var(--red);min-height:16px"></div></form>', 'QC 1 is refused until this label is read.');
+    if (last && last.stage === 'QC1' && last.decision === 'APPROVE') floorCard += card('QC 1 rack', '<p>' + (fl.rack ? 'On rack <b>' + esc(fl.rack.location) + '</b> since ' + esc(String(fl.rack.putAt || '').slice(0, 16).replace('T', ' ')) + '.' : 'Not on a rack yet.') + '</p>' +
+      '<form id="fb-rk" style="display:flex;flex-direction:column;gap:var(--s-snug)">' + row(field('Scan the rack location', '<input id="fb-rk-loc" data-scan class="fld" autocomplete="off" placeholder="R3">') + field('Reason, if typed', '<input id="fb-rk-why" class="fld">') + '<button type="submit" class="btn p">' + (fl.rack ? 'Move and print rack label' : 'Put on rack and print label') + '</button>') +
+      '<div id="fb-rk-err" role="alert" style="color:var(--red);min-height:16px"></div></form>');
+    host.innerHTML = card('Batch ' + esc(d.batch.batchNumber || '') + (d.hold ? ' · ON HOLD' : ''), hist + qa, d.hold ? esc(d.hold.reason) : '') + floorCard + refCard + card(needRework ? 'Rework' : 'QC round', form, 'Every round tests every checkpoint, after a rework too.');
+    var rfq = $('fb-rfq');
+    if (rfq) rfq.onsubmit = async function (e) {
+      e.preventDefault();
+      var inp = $('fb-rfq-code');
+      var r = await tunnel('/v1/floor/qc1/label-check', { method: 'POST', body: { code: inp.value.trim(), source: inp.getAttribute('data-scan-source') || 'typed', reason: $('fb-rfq-why').value.trim() } });
+      if (r.status >= 400) { $('fb-rfq-err').textContent = err(r, 'The label was not read.'); return; }
+      toast('READY FOR QC read. QC 1 can start.', 'good'); loadQc(id);
+    };
+    var rk = $('fb-rk');
+    if (rk) rk.onsubmit = async function (e) {
+      e.preventDefault();
+      var inp = $('fb-rk-loc');
+      var r = await tunnel('/v1/floor/qc1/rack', { method: 'POST', body: { batch: d.batch.batchNumber, location: inp.value.trim(), source: inp.getAttribute('data-scan-source') || 'typed', reason: $('fb-rk-why').value.trim() } });
+      if (r.status >= 400) { $('fb-rk-err').textContent = err(r, 'The batch was not put on the rack.'); return; }
+      var x = data(r);
+      if (window.RA && window.RA.printJobs) await window.RA.printJobs([x.label]);
+      toast(x.batchNumber + ' on rack ' + x.location + '.', 'good'); loadQc(id);
+    };
     var rNew = $('fb-ref-new');
     if (rNew) rNew.onclick = function () { askReason('Propose the retained reference', 'Why this batch is the reference', 'Propose', function (why) {
       return tunnel('/v1/prodfloor/qc/references', { method: 'POST', body: { oilBatchId: id, reason: why } }).then(function (r) { if (r.status < 400) { toast('Proposed. A second person approves it.', 'good'); loadQc(id); } return r; }); }); };

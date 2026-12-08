@@ -17,6 +17,7 @@ import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FloorStationService } from '../floor/floor-station.service.js';
 import { LotSplitService } from '../floor/lot-split.service.js';
 import { openAlerts } from '../floor-ops/floor-alerts.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 const sql = () => testClient();
@@ -35,7 +36,7 @@ before(async () => {
   codes = new FloorCodeService(sql());
   picking = new PickingService(db, vault);
   mixing = new MixingService(db);
-  stations = new FloorStationService(sql(), codes, picking, mixing, new BatchService(db));
+  stations = readLabelsOnHandOff(new FloorStationService(sql(), codes, picking, mixing, new BatchService(db))); // C31 (b): the next station reads the previous label
   splits = new LotSplitService(sql(), codes);
   consumption = new ConsumptionService(sql() as never);
 });

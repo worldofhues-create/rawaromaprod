@@ -33,6 +33,7 @@ import { decideQc, type Checkpoint, type QcResult } from './qc-decision.js';
 import { toBaseUnits } from './receiving-rule.js';
 import { holdSubject, resolveRmLot } from './lot-trace.service.js';
 import { recurringFailures, releaseRecommendation, type RoundFact } from './qc-intelligence.js';
+import { assertReadyForQc1, floorReadiness } from '../floor/blend-gate.js';
 
 type Row = Record<string, unknown>;
 const TYPES = ['PASS_FAIL', 'RANGE', 'REFERENCE'];
@@ -183,6 +184,7 @@ export class QcFloorService {
     const pinnedProduct = pin ? String((await this.sql`select product_id::text as p from quality.qc_checkpoint_set where qc_checkpoint_set_id = ${String(pin.id)}`)[0]!.p) : null;
     return { batch: b, rounds, reworks, hold, checkpoints: pin ? await this.setCheckpoints(this.sql, String(pin.id)) : null, productId: pinnedProduct,
       releaseRecommendation: await this.recommendationFor(this.sql, oilBatchId),
+      floor: await floorReadiness(this.sql, oilBatchId), // C25d: blended? READY FOR QC read? on which rack?
       ...(await this.qcContext(oilBatchId, pinnedProduct)) };
   }
 
@@ -256,6 +258,8 @@ export class QcFloorService {
       if (at.stage === null) throw new ConflictException(at.note);
       if (last?.decision === 'APPROVE' && String(last.stage ?? 'QC1') === at.stage) throw decided();
       const stage = at.stage;
+      // C25d: a batch made on the floor reaches QC 1 only after the blending machine, on its READY FOR QC label.
+      if (stage === 'QC1') await assertReadyForQc1(tx, oilBatchId);
       const reworks = Number((await tx`select count(*)::int as n from quality.batch_rework where oil_batch_id = ${oilBatchId}`)[0]!.n);
       if (last?.decision === 'REWORK' && reworks < Number(last.rework_no) + 1) throw new ConflictException('Record the rework (what the mixer adjusted) before the re-QC.');
 

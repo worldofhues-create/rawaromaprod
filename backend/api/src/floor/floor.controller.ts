@@ -282,6 +282,28 @@ export class FloorController {
     return this.stations.completeMix(id, p);
   }
 
+  // C31 (b): the receiving station reads the previous label before its first write (a typed code needs a reason).
+  @Permissions('production:floor_verify:write')
+  @RequiredFlag('floor.kiosk.writes') // FEATURE-SWITCHES: refused, in words, while the switch is off
+  @Post('v1/floor/jobs/:id/verify/handoff')
+  verifyHandoff(@Param('id', ParseUUIDPipe) id: string, @Body() b: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
+    return this.stations.handoff(id, 'VERIFY', { code: b?.code, source: b?.source, reason: b?.reason }, p);
+  }
+
+  @Permissions('production:floor_mix:write')
+  @RequiredFlag('floor.kiosk.writes') // FEATURE-SWITCHES: refused, in words, while the switch is off
+  @Post('v1/floor/jobs/:id/mix/handoff')
+  mixHandoff(@Param('id', ParseUUIDPipe) id: string, @Body() b: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
+    return this.stations.handoff(id, 'MIX', { code: b?.code, source: b?.source, reason: b?.reason }, p);
+  }
+
+  // C25d (c): a weighed portion's label again (REPRINT with a reason). The first prints with the reading.
+  @Permissions('production:floor_verify:write')
+  @Post('v1/floor/jobs/:id/lines/:line/portion-label')
+  portionLabel(@Param('id', ParseUUIDPipe) id: string, @Param('line', ParseUUIDPipe) line: string, @Body() b: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
+    return this.stations.portionLabel(id, line, b?.reason ? s(b.reason) : null, p);
+  }
+
   @Permissions('production:floor_label:write')
   @Post('v1/floor/jobs/:id/labels')
   print(@Param('id', ParseUUIDPipe) id: string, @Body() b: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {

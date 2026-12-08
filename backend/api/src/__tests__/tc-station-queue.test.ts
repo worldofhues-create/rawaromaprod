@@ -29,6 +29,7 @@ import { FloorQueueService } from '../floor/floor-queue.service.js';
 import { StationQueueService } from '../floor/station-queue.service.js';
 import { chooseStation, type StationLoad } from '../floor/station-queue.js';
 import { PolicyService } from '../policy/policy.service.js';
+import { readLabelsOnHandOff } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 const NAMES = ['Station Test Secret Absolute', 'Station Test Hidden Isolate', 'Station Test Third Accord'];
@@ -50,7 +51,7 @@ before(async () => {
   await ensureSchema();
   codes = new FloorCodeService(big as never);
   const db = drizzle(big, { schema: productionSchema });
-  stations = new FloorStationService(big as never, codes, new PickingService(db as never, vault), new MixingService(db as never), new BatchService(db as never));
+  stations = readLabelsOnHandOff(new FloorStationService(big as never, codes, new PickingService(db as never, vault), new MixingService(db as never), new BatchService(db as never))); // C31 (b): the next station reads the previous label
   queue = new FloorQueueService(big as never, new PolicyService(big as never), codes);
   board = new StationQueueService(big as never, queue);
   consumption = new ConsumptionService(big as never);

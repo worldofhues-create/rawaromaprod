@@ -46,6 +46,7 @@ import { SCALE_READING_FRESH_MS } from '../floor-ops/scale.service.js';
 import { gramsText } from './lot-split.service.js';
 import { scanCode } from './scan-code.js';
 import { capability, isStage, placeJob, type Placement } from './station-queue.js';
+import { assertHandoff, lastHandoff, recordHandoff, LABEL_READ } from './handoff.js';
 
 /** E090: what a station-queue placement says to the person who moved the job (no material, no weight). */
 const placed = (p: Placement) => ({ result: p.result, station: p.station?.code ?? null, why: p.why });
@@ -67,6 +68,11 @@ function stationNeedsOf(v: unknown): Record<string, string[]> {
 }
 
 export type LabelKind = 'PICKED' | 'VERIFIED' | 'MIXED';
+
+/** C25d (c): a weighed portion's opaque code, the job number and its line: J-2412-0007-L3. */
+export function portionCode(jobNo: string, seq: number): string {
+  return `${jobNo}-L${seq}`;
+}
 
 /** Plant weighing tolerance, the same setting WeighingService reads (default 1 %), in ppm. */
 export function defaultTolerancePpm(): number {
@@ -544,9 +550,11 @@ export class FloorStationService {
         targetMg: target, toleranceMg: toleranceMg(target, l.tolerance_ppm),
         actualMg: l.actual_mg === null ? null : Number(l.actual_mg), source: l.weigh_source, verified: l.actual_mg !== null,
         heldOverMg: l.actual_mg === null && l.over_mg !== null ? Number(l.over_mg) : null,
+        portionCode: portionCode(j.job_no, l.seq),
       });
     }
-    return { floorJobId: j.floor_job_id, jobNo: j.job_no, stage: j.stage, orderRef: j.order_ref, tote: j.tote, stop: await this.openStop(this.sql, jobId), lines: out };
+    return { floorJobId: j.floor_job_id, jobNo: j.job_no, stage: j.stage, orderRef: j.order_ref, tote: j.tote, stop: await this.openStop(this.sql, jobId), lines: out,
+      handoff: await this.handoffState(j, 'VERIFY') };
   }
 
   private assertNotPicker(j: JobRow, ls: LineRow[], principal: AuthPrincipal) {
@@ -601,6 +609,7 @@ export class FloorStationService {
       const j = await this.lockJob(tx, jobId);
       this.assertStage(j, 'VERIFY', 'verify');
       await this.assertRunning(tx, j);
+      await assertHandoff(tx, jobId, 'VERIFY', j.job_no); // C31 (b): the PICKED label was read here
       const ls = await this.lines(tx, jobId);
       this.assertNotPicker(j, ls, principal);
       const l = ls.find((x) => x.floor_line_id === lineId);
@@ -647,7 +656,8 @@ export class FloorStationService {
           message: `${gramsText(actual - target)} over the pick. The reading is held. Re-weigh, or call a supervisor to record why.` };
       }
       await this.acceptReading(tx, l, actual, source, principal.userId, null);
-      return { floorLineId: lineId, seq: l.seq, verified: true, withinTolerance: true, targetMg: target, actualMg: actual };
+      const portionLabel = await this.portionLabelTx(tx, j, l, actual, principal, null); // C25d (c)
+      return { floorLineId: lineId, seq: l.seq, verified: true, withinTolerance: true, targetMg: target, actualMg: actual, portionLabel };
     });
   }
 
@@ -713,7 +723,8 @@ export class FloorStationService {
       const fc = await this.codes.codeFor(l.material_id);
       await this.weighingRecord(tx, j, j.mixing_session_id!, l, fc?.code ?? codeText('UNCODED', 0), actual, true, 'supervisor', 'ACCEPTED', by);
       await this.acceptReading(tx, l, actual, l.over_source ?? 'typed', by, { reason, by: principal.userId });
-      return { floorLineId: lineId, seq: l.seq, verified: true, withinTolerance: true, actualMg: actual, jobNo: j.job_no };
+      const portionLabel = await this.portionLabelTx(tx, j, l, actual, principal, null); // C25d (c)
+      return { floorLineId: lineId, seq: l.seq, verified: true, withinTolerance: true, actualMg: actual, jobNo: j.job_no, portionLabel };
     });
   }
 
@@ -722,6 +733,7 @@ export class FloorStationService {
       const j = await this.lockJob(tx, jobId);
       this.assertStage(j, 'VERIFY', 'finish verifying');
       await this.assertRunning(tx, j);
+      await assertHandoff(tx, jobId, 'VERIFY', j.job_no); // C31 (b)
       const ls = await this.lines(tx, jobId);
       this.assertNotPicker(j, ls, principal);
       const open = ls.filter((l) => l.actual_mg === null);
@@ -743,6 +755,7 @@ export class FloorStationService {
     return {
       floorJobId: j.floor_job_id, jobNo: j.job_no, stage: j.stage, orderRef: j.order_ref, tote: j.tote, batchNo: j.batch_no,
       stop: await this.openStop(this.sql, jobId),
+      handoff: await this.handoffState(j, 'MIX'),
       steps: steps.map((s) => ({ seq: s.seq, instruction: s.instruction, done: !!s.done_dt, doneDt: s.done_dt, next: next?.seq === s.seq })),
     };
   }
@@ -919,6 +932,7 @@ export class FloorStationService {
       const j = await this.lockJob(tx, jobId);
       this.assertStage(j, 'MIX', 'mix');
       await this.assertRunning(tx, j);
+      await assertHandoff(tx, jobId, 'MIX', j.job_no); // C31 (b): the VERIFIED label was read here
       this.assertNotVerifier(j, principal);
       await this.assertAssignedMixerIfAny(tx, j, principal); // STK-15
       const steps = await tx<{ seq: number; instruction: string; done_dt: string | null }[]>`
@@ -941,6 +955,7 @@ export class FloorStationService {
       const j = await this.lockJob(tx, jobId);
       this.assertStage(j, 'MIX', 'finish mixing');
       await this.assertRunning(tx, j);
+      await assertHandoff(tx, jobId, 'MIX', j.job_no); // C31 (b)
       this.assertNotVerifier(j, principal);
       await this.assertAssignedMixerIfAny(tx, j, principal); // STK-15
       const open = await tx<{ seq: number }[]>`select seq from production.floor_mix_step where floor_job_id = ${jobId} and done_dt is null order by seq`;
@@ -967,6 +982,63 @@ export class FloorStationService {
         where floor_job_id = ${jobId}`;
       const label = await this.printTx(tx, jobId, 'MIXED', principal, null);
       return { stage: 'DONE', batchNo, oilBatchId, label };
+    });
+  }
+
+  /* ── C31 (b): the previous label, read before the station starts ─────────────────────── */
+
+  private async handoffState(j: JobRow, stage: 'VERIFY' | 'MIX') {
+    const last = await lastHandoff(this.sql, j.floor_job_id, stage);
+    return { stage, read: LABEL_READ[stage], expect: [j.tote, j.job_no].filter(Boolean), done: !!last, last };
+  }
+
+  /** POST /v1/floor/jobs/:id/{verify|mix}/handoff — the receiving station reads the previous label. */
+  async handoff(jobId: string, stage: 'VERIFY' | 'MIX', body: { code?: unknown; source?: unknown; reason?: unknown }, principal: AuthPrincipal) {
+    return this.sql.begin(async (tx) => {
+      const j = await this.lockJob(tx, jobId);
+      this.assertStage(j, stage, stage === 'VERIFY' ? 'verify' : 'mix');
+      const r = await recordHandoff(tx, { subjectType: 'FLOOR_JOB', subjectId: jobId, stage, expected: [j.tote, j.job_no], code: body.code, source: body.source, reason: body.reason, by: principal.userId });
+      return { floorJobId: jobId, jobNo: j.job_no, ...r };
+    });
+  }
+
+  /* ── C25d (c): one label per weighed portion ─────────────────────────────────────────────
+   * The formulator weighs out each portion and labels it. The label carries the material's FLOOR CODE
+   * (never its name: the floor works in code names), the weighed quantity and its unit, the job and the
+   * picked lot, so a portion set down beside the vessel is still identified. The scan code is the
+   * portion's own opaque id (job number + line). A second label for a portion is a REPRINT with a reason. */
+  private async portionLabelTx(tx: TransactionSql, j: JobRow, l: LineRow, actualMg: number, principal: AuthPrincipal, reason: string | null) {
+    const [prior] = await tx`select 1 from production.floor_portion_label where floor_line_id = ${l.floor_line_id} limit 1`;
+    const reprint = !!prior;
+    if (reprint && !String(reason ?? '').trim()) throw new BadRequestException('A reprint needs a reason: two labels on one portion is a mix-up risk.');
+    const [row] = await tx<{ id: string; printed_dt: string }[]>`
+      insert into production.floor_portion_label (floor_portion_label_id, floor_line_id, reprint, reason, printed_by)
+      values (${uuidv7()}, ${l.floor_line_id}, ${reprint}, ${reprint ? String(reason).trim().slice(0, 300) : null}, ${principal.userId})
+      returning floor_portion_label_id::text as id, printed_dt::text`;
+    const fc = await this.codes.codeFor(l.material_id);
+    const [lot] = await tx<{ batch_number: string | null; barcode: string | null }[]>`
+      select rb.batch_number, lb.barcode from inventory.inventory_batch ib
+        left join inventory.rm_batch_master rb on rb.rm_batch_id = ib.rm_batch_id
+        left join inventory.lot_barcode lb on lb.inventory_batch_id = ib.inventory_batch_id
+       where ib.inventory_batch_id = ${l.picked_batch_id}`;
+    const [u] = await tx<{ user_name: string | null; email: string | null }[]>`select user_name, email from iam.user_master where user_id::text = ${principal.userId}`;
+    return {
+      kind: 'PORTION' as const, floorPortionLabelId: row!.id, reprint, portionCode: portionCode(j.job_no, l.seq),
+      // A line with no floor code yet is printed as such, never with the material's name.
+      floorCode: fc?.code ?? 'NO FLOOR CODE', colourName: fc?.colourName ?? null, initial: fc?.initial ?? null,
+      qtyMg: actualMg, qtyText: gramsText(actualMg), unit: 'g', jobNo: j.job_no, seq: l.seq,
+      lot: lot?.batch_number ?? lot?.barcode ?? null, person: u?.user_name ?? u?.email ?? principal.userId, printedDt: row!.printed_dt,
+    };
+  }
+
+  /** POST /v1/floor/jobs/:id/lines/:line/portion-label — a weighed portion's label again (REPRINT, with a reason). */
+  async portionLabel(jobId: string, lineId: string, reason: string | null, principal: AuthPrincipal) {
+    return this.sql.begin(async (tx) => {
+      const j = await this.lockJob(tx, jobId);
+      const l = (await this.lines(tx, jobId)).find((x) => x.floor_line_id === lineId);
+      if (!l) throw new NotFoundException('That line is not on this job.');
+      if (l.actual_mg === null) throw new ConflictException(`Line ${l.seq} is not weighed yet, so it has no portion label.`);
+      return this.portionLabelTx(tx, j, l, Number(l.actual_mg), principal, reason);
     });
   }
 

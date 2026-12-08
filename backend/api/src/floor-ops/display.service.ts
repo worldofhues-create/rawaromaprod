@@ -45,7 +45,7 @@ export class DisplayService {
       at: new Date().toISOString(),
       station,
       queue: queue.map((q) => ({ jobNo: q.jobNo, stage: q.stage, orderRef: q.orderRef ?? null, promiseAt: iso(q.promiseDt), expedite: !!q.expedite, position: q.position, lane: q.lane })),
-      maceration: runs.map((r) => ({ batchNumber: r.batchNumber, label: r.label, day: r.day, needDays: r.needDays, endsAt: r.endsAt, readyForQc2: r.readyForQc2, overMax: r.overMax, freezeDue: r.freezeRequired && !r.freezeDoneAt })),
+      maceration: runs.map((r) => ({ batchNumber: r.batchNumber, label: r.label, boardLabel: r.boardLabel, rack: r.rack, day: r.day, needDays: r.needDays, endsAt: r.endsAt, readyForQc2: r.readyForQc2, overMax: r.overMax, freezeDue: r.freezeRequired && !r.freezeDoneAt })),
       qcBacklog: {
         qc2Ready: runs.filter((r) => r.readyForQc2).map((r) => r.batchNumber),
         packagingQc: fgWaiting.map((f) => String(f.batch_number ?? '')),
