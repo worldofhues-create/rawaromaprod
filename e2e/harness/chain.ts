@@ -9,7 +9,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHmac, randomUUID } from 'node:crypto';
 import { PORTS, RUN } from './config.mjs';
-import { EMAIL, mintAssertion, type ConsoleName } from './walk';
+import { EMAIL, mintAssertion, sql, type ConsoleName } from './walk';
 
 // A token is reused for 4 minutes, then signed in again. Step-up actions (a vault approval) need a session
 // issued within the last 300s, and a whole run is far longer than that, so a token kept for the run was
@@ -44,6 +44,12 @@ export async function must(role: string, method: string, path: string, body?: un
   const r = await rp(role, method, path, body, opts);
   if (r.status >= 300) throw new Error(`chain: ${role} ${method} ${path} -> ${r.status} ${JSON.stringify(r.error)}`);
   return r.body;
+}
+/** C31 (b): the receiving station reads the previous label before its first step: the PICKED label (the tote)
+ *  at Verify, the VERIFIED label at Mix. Scanned, as a person at the station does. */
+export async function readLabel(role: string, floorJobId: string, stage: 'verify' | 'mix'): Promise<void> {
+  const code = sql(`select coalesce(tote, job_no) from production.floor_job where floor_job_id = '${floorJobId}'`);
+  await must(role, 'POST', `/v1/floor/jobs/${floorJobId}/${stage}/handoff`, { code, source: 'wedge' });
 }
 /** STOCK-FIX-RP (STK-27): a typed verify weight with a second person's sign-off (verifier asks, admin signs). */
 export async function signedTypedE2e(mg: number): Promise<{ source: 'typed'; weightCheckId: string }> {

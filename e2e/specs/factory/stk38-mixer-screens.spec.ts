@@ -6,7 +6,7 @@
  * The material's name is made up and is asserted ABSENT everywhere except the one element. */
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { must, signedTypedE2e } from '../../harness/chain';
+import { must, readLabel, signedTypedE2e } from '../../harness/chain';
 import { expectRefused, openNav, signIn, sql, uniq } from '../../harness/walk';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
@@ -37,9 +37,11 @@ async function jobAtMix(info: Parameters<Parameters<typeof test>[1]>[1]) {
   for (const l of pick.lines) await must('picker', 'POST', `/v1/floor/jobs/${job.floorJobId}/pick/lines/${l.floorLineId}`, { bin: binCode, barcode: lot.barcode });
   await must('picker', 'POST', `/v1/floor/jobs/${job.floorJobId}/pick/complete`, { tote: uniq('TX', info) + letters() });
   const verify = (await must('verifier', 'GET', `/v1/floor/jobs/${job.floorJobId}/verify`)) as { lines: Array<{ floorLineId: string; targetMg: number }> };
+  await readLabel('verifier', job.floorJobId, 'verify');
   for (const l of verify.lines) await must('verifier', 'POST', `/v1/floor/jobs/${job.floorJobId}/verify/lines/${l.floorLineId}`, { actualMg: l.targetMg, ...(await signedTypedE2e(l.targetMg)) });
   await must('verifier', 'POST', `/v1/floor/jobs/${job.floorJobId}/verify/complete`);
   expect(sql(`select stage from production.floor_job where floor_job_id='${job.floorJobId}'`)).toBe('MIX');
+  await readLabel('mixer', job.floorJobId, 'mix'); // C31 (b): the VERIFIED label is read at Mix (floor-stations walks it on screen)
   return { ...job, code: fc.code, name };
 }
 const mixer = () => ({

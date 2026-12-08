@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { must, signTypedOnScreen } from '../../harness/chain';
 import { expectRefused, factoryCall, openNav, signIn, sql, uniq } from '../../harness/walk';
+import { readLabelOnScreen } from '../../harness/labels';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 
@@ -113,6 +114,14 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await openNav(page, 'Verify');
   await page.locator('#fl-tote').fill(tote);
   await page.locator('#fl-go').click();
+  // C31 (b): before the first weighing the verifier reads the PICKED label on the tote; a code that is not it is refused
+  await page.locator('#fl-ho-code').fill('NOT-THIS-TOTE');
+  await page.locator('#fl-ho-go').click();
+  await expect(page.locator('#fl-err')).toContainText('A typed code needs a reason');
+  await page.locator('#fl-ho-why').fill('label torn, typed from the job card');
+  await page.locator('#fl-ho-go').click();
+  await expect(page.locator('#fl-err')).toContainText("is not this container's label");
+  await readLabelOnScreen(page, tote);
   await expect(page.locator('#ra-view')).toContainText('target 125.50 g ± 1.25 g');
   await page.locator('#fl-wt').fill('127');
   await page.locator('#fl-wtick').click();
@@ -147,6 +156,11 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await signIn(page, 'factory', 'mixer');
   await openNav(page, 'Mix');
   await page.locator(`[data-job="${j.floorJobId}"]`).click();
+  // C31 (b): no step before the VERIFIED label is read
+  const early = await factoryCall(page, 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/steps/1`);
+  expect(early.status).toBe(409);
+  expect(early.json.error.message).toContain('Read the VERIFIED label');
+  await readLabelOnScreen(page, tote);
   await expect(page.locator('#ra-view')).toContainText('Stir 10 minutes');
   const r = await factoryCall(page, 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/steps/2`);
   expect(r.status).toBe(409);

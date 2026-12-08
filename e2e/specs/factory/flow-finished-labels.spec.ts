@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { must, signTypedOnScreen, typedThenSigned } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
-import { jobDecodes, labelWindows, printedJob, reprintWithReason, wedge, windowDecodes } from '../../harness/labels';
+import { jobDecodes, labelWindows, printedJob, readLabelOnScreen, reprintWithReason, wedge, windowDecodes } from '../../harness/labels';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 
@@ -74,6 +74,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await signIn(page, 'factory', 'verifier');
   await openNav(page, 'Verify');
   await wedge(page, '#fl-tote', tote, ']Q1', 'Enter');
+  await readLabelOnScreen(page, tote, ']Q1');
   await expect(page.locator('#ra-view')).toContainText('target 125.50 g');
   n = windows.length;
   await page.locator('#fl-rp').click();
@@ -86,6 +87,9 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await expect(page.locator('#fl-wsrc')).toContainText('waiting for a verifier or supervisor to sign it');
   await signTypedOnScreen(125500);
   await page.locator('#fl-wtick').click();
+  // C25d (c): the accepted weighing prints the portion's own label; its window arrives on its own time, so it is
+  // waited for here, before the VERIFIED label is counted.
+  await expect.poll(() => windows.some((w) => w.includes('<title>PORTION</title>') && w.includes(`${j.jobNo}-L1`))).toBe(true);
   n = windows.length;
   await page.locator('#fl-vdone').click();
   const verified = await lastWindow(n);
@@ -96,6 +100,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await signIn(page, 'factory', 'mixer');
   await openNav(page, 'Mix');
   await wedge(page, '#fl-tote', tote, ']C0', 'Enter');
+  await readLabelOnScreen(page, tote);
   await page.locator('[data-step="1"]').click();
   await page.locator('[data-step="2"]').click();
   n = windows.length;
@@ -188,6 +193,12 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   const carton = sql(`select carton_code from sales.shipment_carton c join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await jobDecodes(page, (await printedJob('carton', carton)).template, carton);
   await printedJob('packing_list', ship);
+  // C28: the packed shipment goes on the despatch shelf, the shelf's bin label scanned (Code 128)
+  const shelf = `DS-${ship}`.slice(0, 40);
+  sql(`insert into location.bin_master (bin_id, bin_code, status) values (gen_random_uuid(), '${shelf}', 'ACTIVE') on conflict do nothing`);
+  await wedge(page, '#fo-shelf-loc', shelf, ']C0', 'Enter');
+  await expect(page.getByText(`on shelf ${shelf}`).first()).toBeVisible();
+  expect(sql(`select method from sales.despatch_shelf_put p join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`)).toBe('SCAN');
 
   // F9 logistics: the carton label is scanned; documents print; the AWB is scanned and the courier label prints.
   await openNav(page, 'Logistics station');

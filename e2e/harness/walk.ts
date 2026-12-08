@@ -47,8 +47,19 @@ export async function signIn(page: Page, consoleName: ConsoleName, role: string)
   // The first-visit tour offer can appear at any moment after load; a person says not now.
   await page.addLocatorHandler(page.getByRole('button', { name: 'Maybe later', exact: true }), async (b) => { await b.click(); }).catch(() => {});
   // C31 (a): after a browser print the station asks whether the label came out; the walk's print windows
-  // are real, so a person answers yes. A walk that asserts a label is OWED declines it explicitly first.
-  await page.addLocatorHandler(page.getByRole('button', { name: 'Yes, it printed', exact: true }), async (b) => { await b.click(); }).catch(() => {});
+  // are real, so the person at the station answers yes, as soon as it is asked. A locator handler is not
+  // enough: it fires only when the walk next acts on the page, and a walk that goes straight to the print
+  // job's row (printedJob) would wait on a question nobody answered. A walk that asserts a label is OWED
+  // sets window.__e2eKeepPrintQuestion = true first, and answers it itself.
+  await page.addInitScript(() => {
+    const answer = () => {
+      if ((window as unknown as { __e2eKeepPrintQuestion?: boolean }).__e2eKeepPrintQuestion) return;
+      for (const b of Array.from(document.querySelectorAll('button'))) {
+        if (b.textContent?.trim() === 'Yes, it printed' && b.offsetParent !== null && !b.dataset.e2eAnswered) { b.dataset.e2eAnswered = '1'; b.click(); }
+      }
+    };
+    new MutationObserver(answer).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class', 'style', 'open'] });
+  });
   await page.goto('about:blank'); // a second sign-in in one walk: a hash-only change would not load the page
   // Returns once the console's assertion exchange has answered, not when the page has loaded: the shell
   // scrubs the hash and exchanges asynchronously, so a walk's first call could go out before the session

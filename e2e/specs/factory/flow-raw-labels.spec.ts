@@ -7,9 +7,9 @@
  * below: each makes a child lot with its own L- code and label, in the genealogy, ledger balanced. */
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { master, must, receivedLot, signedTypedE2e, signTypedOnScreen } from '../../harness/chain';
+import { master, must, readLabel, receivedLot, signedTypedE2e, signTypedOnScreen } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
-import { jobDecodes, labelWindows, printedJob, reprintWithReason, wedge, windowDecodes } from '../../harness/labels';
+import { jobDecodes, labelWindows, printedJob, readLabelOnScreen, reprintWithReason, wedge, windowDecodes } from '../../harness/labels';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -232,6 +232,7 @@ test('R8: a lot splits across two bins from Stock, and the verifier\'s leftover 
   await signIn(page, 'factory', 'verifier');
   await openNav(page, 'Verify');
   await wedge(page, '#fl-tote', tote, ']Q1', 'Enter');
+  await readLabelOnScreen(page, tote, ']Q1');
   await page.locator('#fl-wt').fill('125.5');
   await page.locator('#fl-wtick').click();
   // STK-27: a typed weight waits for a second person; the admin signs it (Devices, Typed weights), then the verifier presses again.
@@ -297,9 +298,11 @@ async function finishedJob(info: Parameters<Parameters<typeof test>[1]>[1]) {
   await must('picker', 'POST', `/v1/floor/jobs/${j.floorJobId}/pick/lines/${pv.lines[0]!.floorLineId}`, { bin: take.bin, barcode: take.barcode });
   await must('picker', 'POST', `/v1/floor/jobs/${j.floorJobId}/pick/complete`, { tote: ('T-' + letters()).toUpperCase() });
   const vv = (await must('verifier', 'GET', `/v1/floor/jobs/${j.floorJobId}/verify`)) as { lines: Array<{ floorLineId: string; targetMg: number }> };
+  await readLabel('verifier', j.floorJobId, 'verify');
   for (const l of vv.lines) await must('verifier', 'POST', `/v1/floor/jobs/${j.floorJobId}/verify/lines/${l.floorLineId}`, { actualMg: l.targetMg, ...(await signedTypedE2e(l.targetMg)) });
   await must('verifier', 'POST', `/v1/floor/jobs/${j.floorJobId}/verify/complete`, {});
   const mv = (await must('mixer', 'GET', `/v1/floor/jobs/${j.floorJobId}/mix`)) as { steps: Array<{ seq: number }> };
+  await readLabel('mixer', j.floorJobId, 'mix');
   for (const st of mv.steps) await must('mixer', 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/steps/${st.seq}`, {});
   await must('mixer', 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/complete`, {});
   await expect.poll(() => onHandOf(j.lotCode), { timeout: 20_000 }).toBe('874.5000');

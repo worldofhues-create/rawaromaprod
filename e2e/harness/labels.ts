@@ -79,3 +79,11 @@ export async function reprintWithReason(page: Page, buttonSelector: string, reas
   await page.locator('[data-ask="reason"]').fill(reason);
   await page.getByRole('button', { name: 'Reprint', exact: true }).last().click();
 }
+
+/** C31 (b): the receiving station's "Before you start" card: the previous label is scanned (the PICKED label
+ *  at Verify, the VERIFIED label at Mix; both carry the tote), and the station's work opens. */
+export async function readLabelOnScreen(page: Page, code: string, aim = ']C0') {
+  await expect(page.locator('#fl-ho-code')).toBeVisible();
+  await wedge(page, '#fl-ho-code', code, aim, 'Enter');
+  await expect(page.locator('#fl-ho')).toHaveCount(0);
+}

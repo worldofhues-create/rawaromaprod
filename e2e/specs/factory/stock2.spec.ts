@@ -4,9 +4,9 @@
  *   STOCK2-5  at 375 Scan a lot's cards keep their padding, and "Exit focus mode" never sits on a card. */
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { signedTypedE2e, signTypedOnScreen, must } from '../../harness/chain';
+import { readLabel, signedTypedE2e, signTypedOnScreen, must } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
-import { wedge } from '../../harness/labels';
+import { readLabelOnScreen, wedge } from '../../harness/labels';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 const EXPIRY = new Date(Date.now() + 60 * 86_400_000).toISOString().slice(0, 10);
@@ -56,6 +56,7 @@ test('STOCK2-1: under the pick the leftover stays on the lot; over it the readin
   await openNav(page, 'Verify');
   await page.locator('#fl-tote').fill(toteA);
   await page.locator('#fl-go').click();
+  await readLabelOnScreen(page, toteA);
   await expect(page.locator('#fl-wt')).toBeVisible();
   await page.locator('#fl-wt').fill('125.2');
   await page.locator('#fl-wtick').click();
@@ -73,6 +74,7 @@ test('STOCK2-1: under the pick the leftover stays on the lot; over it the readin
   await openNav(page, 'Verify');
   await page.locator('#fl-tote').fill(toteB);
   await page.locator('#fl-go').click();
+  await readLabelOnScreen(page, toteB);
   await page.locator('#fl-wt').fill('125.7');
   await page.locator('#fl-wtick').click();
   // STK-27: a typed weight waits for a second person; the admin signs it (Devices, Typed weights), then the verifier presses again.
@@ -174,6 +176,7 @@ async function staged(info: TestInfo) {
   await pick(verifyJ);
   await pick(mixJ);
   const vv = (await must('verifier', 'GET', `/v1/floor/jobs/${mixJ.floorJobId}/verify`)) as { lines: Array<{ floorLineId: string; targetMg: number }> };
+  await readLabel('verifier', mixJ.floorJobId, 'verify');
   for (const l of vv.lines) await must('verifier', 'POST', `/v1/floor/jobs/${mixJ.floorJobId}/verify/lines/${l.floorLineId}`, { actualMg: l.targetMg, ...(await signedTypedE2e(l.targetMg)) });
   await must('verifier', 'POST', `/v1/floor/jobs/${mixJ.floorJobId}/verify/complete`, {});
   return { pickJ, verifyJ, mixJ };
