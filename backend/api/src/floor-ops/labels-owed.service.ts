@@ -68,13 +68,16 @@ export class LabelsOwedService {
         select distinct on (label_kind, upper(ref)) * from lbl where ref is not null
          order by label_kind, upper(ref), since desc, print_job_id nulls last
       )
+      -- What clears an entry comes after it. The slack is only for a floor row, whose own print job is written a
+      -- moment later; for a print job none: a confirmation or a printed job from a minute BEFORE a reprint is
+      -- the earlier label, and must not clear the reprint (it would sit at "browser" with nobody asked).
       select l.label_kind, l.ref, l.station, l.cause, l.since::text, l.print_job_id, l.job_no, l.detail
         from latest l
        where not exists (select 1 from platform.print_job d
                           where d.label_kind = l.label_kind and upper(coalesce(d.template->'src'->>'code', d.subject_ref)) = upper(l.ref)
-                            and d.status = 'printed' and coalesce(d.printed_at, d.created_at) >= l.since - ${slack})
+                            and d.status = 'printed' and coalesce(d.printed_at, d.created_at) >= l.since - (case when l.print_job_id is null then ${slack} else interval '0' end))
          and not exists (select 1 from platform.label_confirm c
-                          where c.label_kind = l.label_kind and upper(c.subject_ref) = upper(l.ref) and c.confirmed_at >= l.since - ${slack})
+                          where c.label_kind = l.label_kind and upper(c.subject_ref) = upper(l.ref) and c.confirmed_at >= l.since - (case when l.print_job_id is null then ${slack} else interval '0' end))
          ${q.station ? this.sql`and l.station = ${q.station}` : this.sql``}
        order by l.since`;
     return rows.map((r) => ({
@@ -95,10 +98,18 @@ export class LabelsOwedService {
     if (!owed) throw new ConflictException(`No ${kind} label ${code} is owed: it has printed, or it was never printed here.`);
     return this.sql.begin(async (tx) => {
       if (owed.printJobId) {
-        await tx`update platform.print_job set status = 'printed', printed_at = now(), updated_at = now(),
-                   last_error = case when status = 'browser' then null else coalesce(last_error, '') || ' (printed in the browser)' end
-                 where print_job_id = ${owed.printJobId}::uuid and status in ('browser', 'failed', 'parked')`;
-        await tx`update platform.floor_alert set cleared_at = now() where dedupe_key = ${'print_parked:' + owed.printJobId} and cleared_at is null`;
+        // Every unprinted job of this label kind under this code, not only the newest: one action can print
+        // several (a shipment's dispatch documents all carry the shipment number), and the person answered
+        // for what came out of that action. Only jobs up to the one on the list; a later one is a new label.
+        const done = await tx<{ id: string }[]>`
+          update platform.print_job set status = 'printed', printed_at = now(), updated_at = now(),
+                 last_error = case when status = 'browser' then null else coalesce(last_error, '') || ' (printed in the browser)' end
+           where label_kind = ${kind} and upper(coalesce(template->'src'->>'code', subject_ref)) = upper(${owed.handCode})
+             and status in ('browser', 'failed', 'parked') and created_at <= ${owed.since}::timestamptz
+             and created_at > now() - make_interval(days => ${OWED_DAYS})
+          returning print_job_id::text as id`;
+        const keys = done.map((d) => 'print_parked:' + d.id);
+        if (keys.length) await tx`update platform.floor_alert set cleared_at = now() where dedupe_key = any(${keys}::text[]) and cleared_at is null`;
       }
       const [r] = await tx<{ at: string }[]>`
         insert into platform.label_confirm (label_confirm_id, label_kind, subject_ref, confirmed_by)

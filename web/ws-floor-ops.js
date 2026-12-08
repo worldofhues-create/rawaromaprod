@@ -108,7 +108,12 @@
     var v = await ask(opened.length === 1 ? 'Did the label ' + codes + ' print?' : 'Did these ' + opened.length + ' labels print?',
       (opened.length === 1 ? '' : codes + '. ') + 'If not, write the code on the container by hand now. It stays on Labels owed until a reprint comes out.', [], 'Yes, it printed');
     if (!v) { toast(opened.length + (opened.length === 1 ? ' label is' : ' labels are') + ' on Labels owed.', 'warn'); return; }
-    for (var k = 0; k < opened.length; k++) await call('/v1/floor/labels-owed/confirm', 'POST', { labelKind: opened[k].labelKind, code: codeOnLabel(opened[k]) });
+    // One confirm per label kind and code: a confirm answers for every job of that label (dispatch documents share one code).
+    var seen = {};
+    for (var k = 0; k < opened.length; k++) {
+      var key = opened[k].labelKind + '|' + String(codeOnLabel(opened[k])).toUpperCase(); if (seen[key]) continue; seen[key] = 1;
+      await call('/v1/floor/labels-owed/confirm', 'POST', { labelKind: opened[k].labelKind, code: codeOnLabel(opened[k]) });
+    }
   }
 
   /* ── navigation ──────────────────────────────────────────────────────────────────────────── */

@@ -51,6 +51,37 @@ test('no printer: the browser label is owed with its code until the person confi
   await assert.rejects(owed.confirm({ labelKind: '', code }, picker), /required/);
 });
 
+test('a reprint seconds after a confirmed print is owed on its own, and its confirm marks THAT job printed', async () => {
+  // Found by the browser walks: the earlier confirmation fell inside the floor-row slack and cleared the reprint,
+  // so the reprint sat at "browser" for ever and "Yes, it printed" was refused as "not owed".
+  const station = `C31-${tag()}`, code = `PO-${tag()}`;
+  const first = await print.enqueue({ station, labelKind: 'po', subjectRef: code, content: content(code) }, picker);
+  await owed.confirm({ labelKind: 'po', code }, picker);
+  const again = await print.reprint(first.printJobId, 'smudged', picker);
+  assert.equal(again.status, 'browser');
+  const o = await find('po', code, station);
+  assert.equal(o?.printJobId, again.printJobId, 'the reprint is owed until someone says it came out');
+  await owed.confirm({ labelKind: 'po', code }, picker);
+  const [j] = await sql()`select status from platform.print_job where print_job_id = ${again.printJobId}::uuid`;
+  assert.equal(j!.status, 'printed');
+  assert.equal(await find('po', code, station), undefined);
+});
+
+test('one action, several documents under one code: one confirm marks every one printed', async () => {
+  // Found by the browser walks: a shipment's dispatch documents all carry the shipment number; only the newest
+  // was marked printed and the rest stayed at "browser" with the person told "not owed".
+  const station = `C31-${tag()}`, ship = `SHP-${tag()}`;
+  const jobs = [];
+  for (const t of ['INVOICE', 'PACKING_LIST', 'DELIVERY_CHALLAN']) {
+    jobs.push(await print.enqueue({ station, labelKind: 'dispatch_doc', subjectRef: `${ship}:${t}`, size: 'a4', content: content(ship) }, picker));
+  }
+  assert.equal((await owed.list({ station })).filter((o) => o.handCode === ship).length, 1, 'one line on the list: one code to write');
+  await owed.confirm({ labelKind: 'dispatch_doc', code: ship }, picker);
+  const st = await sql()`select status from platform.print_job where print_job_id = any(${jobs.map((j) => j.printJobId)}::uuid[])`;
+  assert.deepEqual(st.map((r) => r.status), ['printed', 'printed', 'printed']);
+  assert.equal(await find('dispatch_doc', ship, station), undefined);
+});
+
 test('printer failed (parked): owed until a reprint prints, not when the reprint is only queued', async () => {
   const station = `C31-${tag()}`, code = `B-${tag()}`;
   const job = await print.enqueue({ station, labelKind: 'ready_for_qc', subjectRef: code, content: content(code) }, picker);
