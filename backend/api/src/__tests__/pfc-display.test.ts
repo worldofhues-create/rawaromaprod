@@ -36,6 +36,9 @@ test('board: queue, maceration timers, QC backlog and the station alerts; nothin
   const m = f.maceration.find((x) => x.batchNumber === 'TV-' + oil.slice(0, 4))!;
   assert.equal(m.label, 'Day 23 of 45');
   assert.equal(m.readyForQc2, false);
-  assert.equal(f.alerts.length, 1);
+  // The station's own alert, once; and nothing raised at another station. General (Floor) alerts other
+  // test files leave open on a shared database belong on every board, so they are not counted.
+  assert.equal(f.alerts.filter((a) => a.station === st).length, 1);
+  assert.ok(f.alerts.every((a) => a.station === st || a.station === 'Floor' || a.station === null), 'no other station\'s alert on this board');
   assert.ok(!/formula|ingredient|percent|price|rate|amount/i.test(JSON.stringify(Object.keys(f.queue[0] ?? {}))));
 });

@@ -75,7 +75,10 @@ test('cover: a rule sizes the suggestion from inflow; a held batch blocks it; ap
   await s`insert into production.production_order (production_order_id, order_qty, status) values (${po}, 10, 'COMPLETED')`;
   await s`insert into production.production_order_ingredients (production_order_id, material_id, required_qty, uom_id) values (${po}, ${mat}, 5, ${kg})`;
   await requirement(p.sku, 10, 200, po);
-  await rule(p.sku, { mode: 'dynamic', defaultLeadDays: 21 });
+  // extraDays as well as defaultLeadDays: on a database other tests have used, station times ARE measured
+  // (their floor jobs finish in milliseconds, a measured lead of 0 days), and the measurement rightly wins
+  // over the default. The rule's own days hold in both cases, so this suggests whatever ran before it.
+  await rule(p.sku, { mode: 'dynamic', defaultLeadDays: 21, extraDays: 21 });
 
   let it = (await cover.compute({ sku: p.sku })).items[0]!;
   assert.equal(it.status, 'SUGGEST', it.why);
