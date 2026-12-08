@@ -119,19 +119,21 @@
     packing: ['packing', 'Packing station', 'box', '__packing__'],
     logistics: ['logistics', 'Logistics station', 'truck', '__logistics__'],
     couriers: ['couriers', 'Couriers', 'refresh', '__couriers__'],
-    floorboard: ['floorboard', 'Floor board', 'activity', '__floorboard__']
+    floorboard: ['floorboard', 'Floor board', 'activity', '__floorboard__'],
+    returns: ['returns', 'Returns', 'history', '__returns__']
   };
   var BY_ROLE = {
-    superadmin: ['devices', 'printq', 'maceration', 'packing', 'logistics', 'couriers', 'floorboard'],
+    superadmin: ['devices', 'printq', 'maceration', 'packing', 'logistics', 'couriers', 'floorboard', 'returns'],
     admin: ['devices', 'maceration', 'couriers', 'floorboard'],
     production: ['maceration', 'printq', 'floorboard'],
-    qc: ['maceration', 'floorboard'],
+    qc: ['maceration', 'floorboard', 'returns'],
     packaging: ['packing', 'printq', 'floorboard'],
     packing: ['packing', 'printq', 'floorboard'],
     sales: ['logistics', 'printq', 'floorboard'],
     logistics: ['logistics', 'printq', 'floorboard'],
-    warehouse: ['printq', 'floorboard']
+    warehouse: ['printq', 'floorboard', 'returns']
   };
+  if (window.RaRoutes && window.RaRoutes.SLUG) window.RaRoutes.SLUG.__returns__ = 'returns'; // C25f
   Object.keys(BY_ROLE).forEach(function (role) {
     var R = ROLES[role]; if (!R) return;
     BY_ROLE[role].forEach(function (k) {
@@ -686,7 +688,59 @@
   // C25d: a label the server already queued (READY FOR QC, the QC 1 rack): print it here if no printer took it.
   window.RA.printJobs = handleJobs;
 
+  /* ── C25f: customer returns at the factory (the flow in reverse) ─────────────────────────────
+   * A return RAC OS authorised arrives over the bridge. The parcel is received by scanning its return
+   * number or waybill; each line is decided after reading the lot label on the container: RESTOCK (back
+   * into the lot's stock), QUARANTINE or SCRAP (each with a reason). Every step prints its label. */
+  var RET_STATE = { AWAITING: ['warn', 'Expected'], RECEIVED: ['warn', 'Received: inspect each line'], DONE: ['ok', 'Done'] };
+  function typedWhy(inputId, whyLabelId, whyId) {
+    var inp = document.getElementById(inputId), src = inp ? (inp.getAttribute('data-scan-source') || 'typed') : 'typed', l = document.getElementById(whyLabelId);
+    if (inp && inp.value.trim() && src === 'typed' && l && l.hidden) { l.hidden = false; document.getElementById(whyId).focus(); toast('A typed code needs a reason.', 'bad'); return null; }
+    return src;
+  }
+  async function viewReturns(item, V) {
+    var d = await call('/v1/returns'); if (!d) { V.innerHTML = errBox('Returns are not available.'); return; }
+    var list = d.items || [], open = list.filter(function (r) { return r.state !== 'DONE'; });
+    var cur = list.filter(function (r) { return r.returnId === FV.retId; })[0] || null;
+    var lineForm = function (l) {
+      if (l.outcome) return chip(l.outcome.kind === 'RESTOCK' ? 'ok' : l.outcome.kind === 'SCRAP' ? 'bad' : 'warn', l.outcome.kind + (l.outcome.lot ? ' · lot ' + l.outcome.lot : '') + (l.outcome.reason ? ' · ' + l.outcome.reason : ''));
+      if (!cur || cur.state === 'AWAITING') return chip('neutral', 'Receive the parcel first');
+      var k = l.returnLineId;
+      return '<form data-insp="' + escHtml(k) + '">' + grid([fld('fo-rt-lot-' + k, 'Lot label on the container', 'data-scan autocomplete="off"'),
+        '<label id="fo-rt-why-l-' + k + '" hidden><span class="t-cap">The label could not be scanned: why?</span><input id="fo-rt-why-' + k + '" class="fld"></label>',
+        sel('fo-rt-out-' + k, 'Outcome', [['RESTOCK', 'Restock (back into the lot)'], ['QUARANTINE', 'Quarantine'], ['SCRAP', 'Scrap']], 'RESTOCK'),
+        fld('fo-rt-rsn-' + k, 'Reason (quarantine or scrap)', 'autocomplete="off"'), btn('', 'Decide + print label', 'p', ' type="submit" data-net')]) + '</form>';
+    };
+    var work = cur ? card('Return ' + cur.returnNumber, (RET_STATE[cur.state] || ['', cur.state])[1] + (cur.orderRef ? ' · order ' + cur.orderRef : '') + (cur.awb ? ' · waybill ' + cur.awb : ''),
+      table(['Line', 'SKU', 'Lot on the return', 'Qty', 'Decision'], cur.lines.map(function (l) {
+        return '<tr><td class="mono">' + escHtml(l.code) + '</td><td>' + escHtml(l.sku || '—') + '</td><td class="mono">' + escHtml(l.lotRef || 'Not named: read the container') + '</td><td>' + escHtml(l.qty + ' ' + l.uom) + '</td><td>' + lineForm(l) + '</td></tr>';
+      }))) : '';
+    V.innerHTML = card('Receive a return', 'scan the return number or the waybill on the parcel',
+      '<form id="fo-rt-rcv">' + grid([fld('fo-rt-code', 'Return number or waybill', 'data-scan autocomplete="off" autofocus'),
+        '<label id="fo-rt-rwhy-l" hidden><span class="t-cap">The label could not be scanned: why?</span><input id="fo-rt-rwhy" class="fld"></label>', btn('', 'Receive', 'p', ' type="submit" data-net')]) + '</form>') +
+      work + card('Returns', open.length + ' open', table(['Return', 'Order', 'State', 'Lines', ''], list.map(function (r) {
+        var st = RET_STATE[r.state] || ['neutral', r.state];
+        return '<tr><td class="mono">' + escHtml(r.returnNumber) + '</td><td>' + escHtml(r.orderRef || '') + '</td><td>' + chip(st[0], st[1]) + '</td><td>' + r.lines.length + '</td><td>' + btn('', 'Open', 'sm', ' data-ret="' + escHtml(r.returnId) + '"') + '</td></tr>';
+      })));
+    on('fo-rt-rcv', 'submit', async function (e) {
+      e.preventDefault();
+      var src = typedWhy('fo-rt-code', 'fo-rt-rwhy-l', 'fo-rt-rwhy'); if (!src) return;
+      var r = await call('/v1/returns/receive', 'POST', { code: val('fo-rt-code'), source: src, reason: val('fo-rt-rwhy') });
+      if (r) { await handleJobs([r.label]); toast(r.returnNumber + ' received. Inspect each line.', 'good'); FV.retId = r.returnId; viewReturns(item, V); }
+    });
+    V.querySelectorAll('[data-ret]').forEach(function (b) { b.addEventListener('click', function () { FV.retId = b.getAttribute('data-ret'); viewReturns(item, V); }); });
+    V.querySelectorAll('[data-insp]').forEach(function (f) { f.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var k = f.getAttribute('data-insp');
+      var src = typedWhy('fo-rt-lot-' + k, 'fo-rt-why-l-' + k, 'fo-rt-why-' + k); if (!src) return;
+      var outcome = val('fo-rt-out-' + k), why = val('fo-rt-why-' + k), rsn = val('fo-rt-rsn-' + k);
+      var r = await call('/v1/returns/lines/' + k + '/inspect', 'POST', { outcome: outcome, lot: val('fo-rt-lot-' + k), source: src, reason: [rsn, why].filter(Boolean).join(' · ') });
+      if (r) { await handleJobs([r.label]); toast(r.line + ': ' + r.outcome + (r.restockedQty ? ' · ' + r.restockedQty + ' ' + r.uom + ' back in lot ' + r.lot : '') + '.', 'good'); viewReturns(item, V); }
+    }); });
+  }
+
   window.RA.registerViews({
+    __returns__: viewReturns,
     __devices__: viewDevices, __printq__: viewPrintQueue, __maceration__: viewMaceration, __packing__: viewPacking,
     __logistics__: viewLogistics, __couriers__: viewCouriers, __floorboard__: viewBoard
   });

@@ -31,6 +31,7 @@ import { ScaleController } from '../floor-ops/scale.controller.js';
 import { TemperatureController } from '../floor-ops/temperature.controller.js';
 import { PrintController } from '../floor-ops/print.controller.js';
 import { ProdfloorController } from '../prodfloor/prodfloor.controller.js';
+import { FactoryReturnsController } from '../floor-ops/factory-returns.controller.js';
 
 const reflector = new Reflector();
 const read = (p: string) => readFileSync(new URL('../../../../' + p, import.meta.url), 'utf8');
@@ -40,7 +41,7 @@ const DEVICE_FEEDS = new Set(['ScaleController.record']);
 
 const STATION_CONTROLLERS: Record<string, Function> = {
   FloorController, StationQueueController, BlendController, LabelsOwedController, PackingController, LogisticsController,
-  MacerationController, ScaleController, TemperatureController, PrintController, ProdfloorController,
+  MacerationController, ScaleController, TemperatureController, PrintController, ProdfloorController, FactoryReturnsController,
 };
 
 test('every station route is authorised by the signed-in person, never by a paired device', () => {
@@ -64,7 +65,7 @@ test('every station route is authorised by the signed-in person, never by a pair
   // and the controllers that serve the screens never read a device token
   for (const f of ['backend/api/src/floor/floor.controller.ts', 'backend/api/src/floor/station-queue.controller.ts', 'backend/api/src/floor-ops/blend.controller.ts',
     'backend/api/src/floor-ops/labels-owed.controller.ts', 'backend/api/src/floor-ops/packing.controller.ts', 'backend/api/src/floor-ops/logistics.controller.ts',
-    'backend/api/src/floor-ops/maceration.controller.ts', 'backend/api/src/prodfloor/prodfloor.controller.ts']) {
+    'backend/api/src/floor-ops/maceration.controller.ts', 'backend/api/src/prodfloor/prodfloor.controller.ts', 'backend/api/src/floor-ops/factory-returns.controller.ts']) {
     assert.doesNotMatch(read(f), /x-device-token/, `${f} reads no device token`);
   }
 });

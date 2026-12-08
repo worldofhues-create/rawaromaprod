@@ -143,6 +143,26 @@ export class ImporterService {
         });
       }
 
+      // C25f: a customer return is its own aggregate, not a production requirement: recorded once
+      // (the inbound_event dedupe above), no version ordering to decide.
+      if (env.type === 'customer.return.authorised') {
+        const p = env.payload as Record<string, unknown>;
+        const lines = p.lines as Array<Record<string, unknown>>;
+        await tx.execute(sql`
+          insert into sales.factory_return (return_id, return_number, order_ref, awb, carrier, authorised_at, inbound_event_id)
+          values (${env.aggregate.id}::uuid, ${String(p.return_number)}, ${(p.order_ref as string) || null}, ${(p.awb as string) || null},
+                  ${(p.carrier as string) || null}, ${(p.authorised_at as string) || null}::timestamptz, ${env.eventId}::uuid)`);
+        for (let i = 0; i < lines.length; i++) {
+          const l = lines[i]!;
+          await tx.execute(sql`
+            insert into sales.factory_return_line (return_line_id, return_id, seq, line_ref, sku, lot_ref, qty, uom)
+            values (${uuidv7()}::uuid, ${env.aggregate.id}::uuid, ${i + 1}, ${String(l.line_ref)}, ${(l.sku as string) || null},
+                    ${(l.lot_ref as string) || null}, ${String(l.qty)}::numeric, ${String(l.uom).trim()})`);
+        }
+        await tx.update(inboundEvent).set({ processedAt: new Date() }).where(eq(inboundEvent.eventId, env.eventId));
+        return { status: 200, body: { outcome: 'applied' } };
+      }
+
       const existing = (await tx.select().from(productionRequirement)
         .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1).for('update'))[0];
 

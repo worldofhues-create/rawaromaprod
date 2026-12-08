@@ -3918,3 +3918,53 @@ create index if not exists despatch_shelf_put_shipment_idx on sales.despatch_she
 drop trigger if exists despatch_shelf_put_append_only on sales.despatch_shelf_put;
 create trigger despatch_shelf_put_append_only before update or delete on sales.despatch_shelf_put
   for each row execute function production.stk_append_only();
+
+-- 2026-12-08-c25f-factory-returns (C25f)
+create table if not exists sales.factory_return (
+  return_id        uuid primary key,          -- RAC OS goods_return.id (the bridge aggregate id)
+  return_number    varchar(60)  not null unique,
+  order_ref        varchar(100),
+  awb              varchar(80),
+  carrier          varchar(80),
+  authorised_at    timestamptz,
+  inbound_event_id uuid not null,
+  created_at       timestamptz not null default clock_timestamp()
+);
+
+create table if not exists sales.factory_return_line (
+  return_line_id uuid primary key,
+  return_id      uuid not null references sales.factory_return(return_id),
+  seq            integer not null check (seq > 0),
+  line_ref       varchar(100) not null,
+  sku            varchar(100),
+  lot_ref        varchar(100),
+  qty            numeric(18,4) not null check (qty > 0),
+  uom            varchar(20) not null,
+  unique (return_id, line_ref),
+  unique (return_id, seq)
+);
+
+create table if not exists sales.factory_return_event (
+  factory_return_event_id uuid primary key,
+  return_id               uuid not null references sales.factory_return(return_id),
+  return_line_id          uuid references sales.factory_return_line(return_line_id),
+  kind                    varchar(12) not null check (kind in ('RECEIVED', 'RESTOCK', 'QUARANTINE', 'SCRAP')),
+  code                    varchar(120) not null,
+  method                  varchar(5)  not null check (method in ('SCAN', 'TYPED')),
+  reason                  text,
+  finished_good_batch_id  uuid,
+  qty                     numeric(18,4),
+  at_by                   varchar(255) not null,
+  at                      timestamptz not null default clock_timestamp(),
+  constraint factory_return_event_line_chk check ((kind = 'RECEIVED') = (return_line_id is null)),
+  constraint factory_return_event_typed_chk check (method = 'SCAN' or (reason is not null and btrim(reason) <> '')),
+  constraint factory_return_event_reason_chk check (kind not in ('QUARANTINE', 'SCRAP') or (reason is not null and btrim(reason) <> '')),
+  constraint factory_return_event_restock_chk check (kind <> 'RESTOCK' or (finished_good_batch_id is not null and qty > 0))
+);
+create unique index if not exists factory_return_received_uq on sales.factory_return_event (return_id) where kind = 'RECEIVED';
+create unique index if not exists factory_return_outcome_uq on sales.factory_return_event (return_line_id) where kind <> 'RECEIVED';
+
+drop trigger if exists factory_return_event_append_only on sales.factory_return_event;
+create trigger factory_return_event_append_only before update or delete on sales.factory_return_event
+  for each row execute function production.stk_append_only();
+

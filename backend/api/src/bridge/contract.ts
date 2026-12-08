@@ -19,7 +19,14 @@ export const INBOUND_FROM_ALEMBIC = [
   // hand-over for a bridge requirement (no RawProd sales order / Dispatched exists for it).
   // Payload: { requirement_id, order_ref, received_qty, uom, receipt_ref, received_at }.
   'ProductionRequirementFulfilled',
+  // C25f: a customer return RAC OS authorised, coming back to the factory (aggregate `goods_return`, its
+  // RAC OS id). Not tied to a production_requirement. Payload:
+  // { return_number, order_ref?, awb?, carrier?, authorised_at?, lines: [{ line_ref, sku?, lot_ref?, qty, uom }] }.
+  // RAC OS sends it once the return is approved; until RAC OS does, nothing arrives and nothing changes.
+  'customer.return.authorised',
 ] as const;
+/** C25f: inbound events that are not about a production requirement; the importer applies them on their own. */
+export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised'] as const;
 export type InboundFromAlembic = (typeof INBOUND_FROM_ALEMBIC)[number];
 
 export const OUTBOUND_TO_ALEMBIC = [
@@ -370,6 +377,29 @@ export function validateInboundPayload(type: string, payload: Record<string, unk
       if (sales) optional('request_ref', (v) => isNonEmptyString(v, 100));
       optional('reason', (v) => typeof v === 'string' && v.length <= 1000);
       break;
+    case 'customer.return.authorised': { // C25f
+      need('return_number', (v) => isNonEmptyString(v, 60) && /^[A-Za-z0-9][A-Za-z0-9-]{0,59}$/.test(v as string));
+      optional('order_ref', (v) => typeof v === 'string' && v.length <= 100);
+      optional('awb', (v) => typeof v === 'string' && v.length <= 80);
+      optional('carrier', (v) => typeof v === 'string' && v.length <= 80);
+      optional('authorised_at', isIsoInstant);
+      const lines = payload.lines;
+      if (!Array.isArray(lines) || lines.length === 0) problems.push('lines:missing');
+      else if (lines.length > 200) problems.push('lines:invalid');
+      else {
+        const refs = new Set<string>();
+        for (const l of lines as unknown[]) {
+          const o = (typeof l === 'object' && l !== null ? l : {}) as Record<string, unknown>;
+          if (!isNonEmptyString(o.line_ref, 100) || refs.has(o.line_ref as string)) problems.push('lines:invalid');
+          else refs.add(o.line_ref as string);
+          if (!isPositiveQty(o.qty)) problems.push('lines:invalid');
+          if (!(isNonEmptyString(o.uom, 20) && isConvertibleUnit(o.uom))) problems.push('lines:invalid');
+          if (o.sku !== undefined && o.sku !== null && !isNonEmptyString(o.sku, 100)) problems.push('lines:invalid');
+          if (o.lot_ref !== undefined && o.lot_ref !== null && !isNonEmptyString(o.lot_ref, 100)) problems.push('lines:invalid');
+        }
+      }
+      break;
+    }
     case 'ProductionRequirementFulfilled':
       need('received_qty', isPositiveQty);
       need('uom', (v) => isNonEmptyString(v, 20));
