@@ -9,7 +9,8 @@ cases that would otherwise strand work. Everything else needs one person at the 
 | What was in flight | What the migration records | What you will see | What to do |
 |---|---|---|---|
 | A shipment PACKED, DOCS READY, AWB ASSIGNED or HELD, never put on the despatch shelf (there was no shelf) | One shelf row at location **AT-DEPLOY**, typed, with the reason "where it stands was not recorded" | Logistics shows *on shelf AT-DEPLOY* and lets you check its cartons | Nothing, or a packer scans its real shelf location (the latest put wins) |
-| A floor batch off the mixer (floor job DONE) with no blend on record | One blend row at station **AT-DEPLOY**, started and ended at the deploy, with the note "when, or whether, it was blended is not known" | It is not on the Blend queue; QC 1 accepts it | A batch you know has NOT been on the blending machine yet: blend it as usual and tell the supervisor, who notes it on the batch. The record cannot be undone (it is a record) |
+| A floor batch off the mixer (floor job DONE) with no blend on record, that is already at or past QC 1 (a QC record, maceration, a COA, filled or packed, or released) | One blend row at station **AT-DEPLOY**, started and ended at the deploy, with the note that its blend time is not known | It is not on the Blend queue | Nothing |
+| A floor batch off the mixer with no blend and **no QC record yet** | Nothing: it still goes on the blending machine | It is on the Blend queue; QC 1 refuses it until it is blended | Blend it: scan the MIXED label, end the blend, the READY FOR QC label prints |
 
 ## Not done by the migration: one action at the station
 

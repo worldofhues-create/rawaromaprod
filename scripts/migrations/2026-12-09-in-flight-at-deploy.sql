@@ -12,10 +12,11 @@
 --   C25d  QC 1 refuses a floor batch that has not finished blending, and the Blend station lists every floor
 --         batch off the mixer with no blend on record. Without this, every batch the floor ever mixed (up to
 --         200) would appear on the Blend queue as waiting, and QC 1 would refuse batches already in QC.
---         Each floor job already DONE at the deploy, with no blend, gets one blend row at station AT-DEPLOY,
---         started and ended at the deploy instant, with a note: blending was not tracked before C25d, so
---         when (or whether) it was blended is NOT known. That is what the row says; it asserts no time.
---         QC 1 still reads the batch's label (C31): the batch label carries the batch number it expects.
+--         Only a floor batch already AT or PAST QC 1 (a QC round, review, rework or retained sample, legacy QC,
+--         a maceration run, a COA, a fill or package order, or status IN_MATURATION / RELEASED / REJECTED)
+--         gets one blend row at station AT-DEPLOY, started and ended at the deploy instant, with a note:
+--         blending was not tracked before C25d, so its time is NOT known. A batch mixed but with no QC record
+--         is NOT recorded: it genuinely still goes on the blending machine, and stays on the Blend queue.
 --
 -- Both are recorded in platform.audit_events (action *.recorded_at_deploy, actor null: the migration).
 -- Jobs mid-flow at Verify or Mix are not touched: their PICKED / VERIFIED labels exist, and the C31 read is
@@ -50,6 +51,21 @@ with stranded as (
     from production.floor_job j
    where j.stage = 'DONE' and j.oil_batch_id is not null and j.batch_no is not null
      and not exists (select 1 from production.floor_blend b where b.oil_batch_id = j.oil_batch_id)
+     -- Only a batch that is already AT or PAST QC 1: it went to QC before blending was tracked, so the
+     -- blend is behind it. A batch with no QC record yet still has the blending machine ahead of it
+     -- (mix -> blend -> READY FOR QC -> QC 1): it stays on the Blend queue as real work, unrecorded.
+     and (exists (select 1 from quality.batch_qc_round x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from quality.batch_review_decision x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from quality.batch_rework x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from quality.qc_sample_retention x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from production.production_qc x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from production.oil_batch_qc_history x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from production.maceration_run x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from production.batch_coa x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from production.oil_batch_consumption x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from packaging.package_order x where x.oil_batch_id = j.oil_batch_id)
+       or exists (select 1 from production.oil_batch_master o where o.oil_batch_id = j.oil_batch_id
+                   and upper(coalesce(o.status, '')) in ('IN_MATURATION', 'RELEASED', 'REJECTED')))
    order by j.oil_batch_id, j.created_dt
 ), blend as (
   insert into production.floor_blend (floor_blend_id, oil_batch_id, floor_job_id, station, started_by, started_at, ended_by, ended_at, note)
