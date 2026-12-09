@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { assertCacheAtLeast } from './sw-cache.js'; /* RP-NEW-UI: the shipped name, not a pinned one */
 
 const web = (f: string) => readFileSync(fileURLToPath(new URL('../../../../web/' + f, import.meta.url)), 'utf8');
 const VIEWS = ['__recvaudit__', '__payrelease__', '__qccheckpoints__', '__qcgate__', '__lotrecall__'];
@@ -21,7 +22,7 @@ test('the service worker precaches it under a bumped cache name', () => {
   const s = web('sw.js');
   assert.match(s, /'\/ws-floorb\.js'/);
   assert.match(s, /'\/weight\.js'/);
-  assert.match(s, /const CACHE = 'ra-shell-v147'/);
+  assertCacheAtLeast(s, 'ra-shell', 147);
 });
 
 test('the five views register, have a readable address and a help line', () => {

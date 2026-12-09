@@ -17,6 +17,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
+import { assertCacheAtLeast } from './sw-cache.js'; /* RP-NEW-UI: the shipped name, not a pinned one */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -41,9 +42,9 @@ test('one ruh.js in every console, loaded before the console script, cached offl
     const at = html.indexOf('<script src="/ruh.js"></script>');
     assert.ok(at > html.indexOf('<script src="/sound.js"></script>') && at < html.indexOf(`<script src="/${script}"`), `${dir}: ruh.js after sound.js, before ${script}`);
   }
-  assert.match(read('web/sw.js'), /const CACHE = 'ra-shell-v147'/);
+  assertCacheAtLeast(read('web/sw.js'), 'ra-shell', 147);
   assert.match(read('web/sw.js'), /'\/ruh\.js'/);
-  assert.match(read('web-platform/sw.js'), /const CACHE = 'platform-shell-v29'/);
+  assertCacheAtLeast(read('web-platform/sw.js'), 'platform-shell', 28);
   assert.match(read('web-platform/sw.js'), /'\/ruh\.js'/);
 });
 

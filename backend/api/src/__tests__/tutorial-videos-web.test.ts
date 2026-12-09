@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertCacheAtLeast } from './sw-cache.js'; /* RP-NEW-UI: the shipped name, not a pinned one */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -28,5 +29,5 @@ test('Tutorials: Training videos card renders first and links via ALEMBIC_CONSOL
 });
 
 test('Tutorials: shell cache bumped — tutorial.js is stale-while-revalidate, so only a new cache name evicts the old copy', () => {
-  assert.match(read('web/sw.js'), /const CACHE = 'ra-shell-v147'/);
+  assertCacheAtLeast(read('web/sw.js'), 'ra-shell', 147);
 });

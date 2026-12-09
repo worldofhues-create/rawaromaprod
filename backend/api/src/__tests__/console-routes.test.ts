@@ -14,6 +14,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import vm from 'node:vm';
+import { assertCacheAtLeast } from './sw-cache.js'; /* RP-NEW-UI: the shipped name, not a pinned one */
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
@@ -48,7 +49,7 @@ const UUID = '0192a3b4-c5d6-7e8f-9a0b-1c2d3e4f5a6b';
 
 test('routes.js and screen-guide.js are cached offline with the bumped Factory shell', () => {
   const sw = read('web/sw.js');
-  assert.match(sw, /const CACHE = 'ra-shell-v147'/);
+  assertCacheAtLeast(sw, 'ra-shell', 147);
   assert.match(sw, /'\/routes\.js', '\/screen-guide\.js', '\/shell\.js'/);
 });
 

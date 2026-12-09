@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { assertCacheAtLeast } from './sw-cache.js'; /* RP-NEW-UI: the shipped name, not a pinned one */
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const read = (p: string) => readFileSync(join(root, p), 'utf8');
@@ -22,7 +23,7 @@ test('Factory: ws-formula-setup.js loads after ws-produce.js (before tutorial.js
   assert.ok(at('ws-formula-setup.js') < at('tutorial.js'));
   const sw = read('web/sw.js');
   assert.match(sw, /'\/ws-formula-setup\.js'/);
-  assert.match(sw, /const CACHE = 'ra-shell-v147'/);
+  assertCacheAtLeast(sw, 'ra-shell', 147);
 });
 
 test('Factory: the screen — two-owner Ruh card, shells, guarded link; tunnel only; no formula name or content', () => {
