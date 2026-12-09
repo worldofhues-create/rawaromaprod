@@ -74,6 +74,8 @@ import { PRODUCTION_DB, drizzle, productionSchema } from './production.tokens.js
   // same upsertSpec the QC screen uses, as the approving person.
   // PROD-A: the floor stations (backend/api/src/floor) drive the existing pick -> issue -> mixing
   // session -> oil batch flow through these services rather than writing those tables themselves.
-  exports: [PRODUCTION_DB, PRODUCTION_LOOKUP, ProduceQueueService, CoaService, PickingService, MixingService, BatchService],
+  // AUTO-PRODUCE: ProducePlanService is exported so the worker's planning.auto_produce sweep plans
+  // through the same one-click path a person uses, not a copy of it.
+  exports: [PRODUCTION_DB, PRODUCTION_LOOKUP, ProduceQueueService, CoaService, PickingService, MixingService, BatchService, ProducePlanService],
 })
 export class ProductionModule {}

@@ -25,6 +25,8 @@ import { paginate, type Page } from '../_helpers.js';
 import { reserveOrderTx, type Shortfall } from '../planning/reserve.js';
 import type { CreateIssue, GeneratePickList, ListQuery } from '../production.dtos.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const {
   productionOrder,
   productionOrderIngredients,
@@ -130,7 +132,9 @@ export class PickingService {
             materialPickListId: uuidv7(),
             productionOrderId: orderId,
             pickListDate: body.pickListDate ?? null,
-            generatedBy: principal.userId,
+            // generated_by is a uuid column (a person's id). AUTO-PRODUCE: the system's actor is a name
+            // (automation:auto-produce), kept in created_by; generated_by stays empty rather than refused.
+            generatedBy: UUID_RE.test(principal.userId) ? principal.userId : null,
             status: 'ACTIVE',
             createdBy: principal.userId,
             updatedBy: principal.userId,
