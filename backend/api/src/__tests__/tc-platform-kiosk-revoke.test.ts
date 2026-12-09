@@ -40,8 +40,10 @@ test('E250: a kiosk revoked from the desk is refused on its next protected actio
   await scaleCtl.record(st, { mg: 1000, stable: true });
   assert.equal(feeds, 1); assert.equal(readings, 1);
 
-  await svc.revoke(kiosk.device.deviceId, admin);
-  await svc.revoke(scale.device.deviceId, admin);
+  // DEVICE-REVOKE (0467267): a revoke carries the admin's reason, as the Devices screen sends it; this test
+  // predates that rule and revoked with none, so it failed on "reason is required." before reaching E250.
+  await svc.revoke(kiosk.device.deviceId, admin, { reason: 'Tablet lost from the packing bay' });
+  await svc.revoke(scale.device.deviceId, admin, { reason: 'Scale sent for recalibration' });
 
   // After: refused at once, with no grace period and no cached session, and nothing behind the guard runs.
   await assert.rejects(() => agent.tv(kt), refused);
