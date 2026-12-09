@@ -26,7 +26,9 @@ export type ProduceAlertKind =
   | 'formula_needed'
   | 'qc_failed'
   | 'label_blocked'
-  | 'fg_received_not_sent';
+  | 'fg_received_not_sent'
+  // AUTO-PRODUCE: the planning.auto_produce rule would have made a run, but raw material is short.
+  | 'raw_short';
 
 export interface ProduceAlertInput {
   kind: ProduceAlertKind;

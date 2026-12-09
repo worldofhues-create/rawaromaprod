@@ -43,6 +43,7 @@ const PRODUCE_TYPES: Record<string, { cta: string; screen: string }> = {
   'production.produce.qc_failed': { cta: 'Re-test or disposition the batch; it cannot be labelled until QC releases it.', screen: 'Batch COA' },
   'production.produce.label_blocked': { cta: 'Do not label this batch: it failed QC.', screen: 'Batch COA' },
   'production.produce.fg_received_not_sent': { cta: 'Fix the SKU pack size / unit so the quantity reads in kg, then put the batch away again.', screen: 'Put-away & pick' },
+  'production.produce.raw_short': { cta: 'Approve the draft purchase request for the short raw material, or plan the run by hand if stock is on its way.', screen: 'Purchase requests' },
 };
 const TYPES = [...Object.keys(RULES), COND_TYPE, ...Object.keys(PRODUCE_TYPES)];
 const SCHEMAS = ['procurement', 'quality', 'production', 'packaging', 'sales', 'formula', 'inventory'];

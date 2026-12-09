@@ -3995,3 +3995,14 @@ create index if not exists compliance_document_fact_order_idx on sales.complianc
 drop trigger if exists compliance_document_fact_append_only on sales.compliance_document_fact;
 create trigger compliance_document_fact_append_only before update or delete on sales.compliance_document_fact
   for each row execute function production.stk_append_only();
+
+-- scripts/migrations/2026-12-10-auto-produce.sql
+-- AUTO-PRODUCE: planning.auto_produce ships OFF (OTHERWISE false) until an admin names products or classes.
+insert into platform.policy (policy_key, title, description) values
+  ('planning.auto_produce', 'Produce by itself',
+   'Whether an accepted sales requirement becomes a production order, pick list and floor job with no planner''s click. Off unless a rule names the product or its class. Raw stock is reserved and QC runs as always; when raw material is short it is not produced and the shortage is raised.')
+on conflict (policy_key) do nothing;
+insert into platform.policy_version (policy_key, version, body, reason, created_by) values
+  ('planning.auto_produce', 1, '{"rules":[],"hasDefault":true,"defaultValue":false}',
+   'Ships off (AUTO-PRODUCE, 10 Dec 2026): a person plans every requirement until an admin publishes rules naming products or classes', 'system')
+on conflict (policy_key, version) do nothing;

@@ -69,6 +69,25 @@ export class PlanBlockedException extends ConflictException {
   }
 }
 
+/** One bill-of-materials line of a run that was refused as short (material id + quantity + unit; no name). */
+export interface ShortRunLine { materialId: string; requiredQty: string; uomId: string | null; uomCode: string | null }
+
+/**
+ * AUTO-PRODUCE: the run could not reserve every raw line, so it was not made (the transaction rolled
+ * back: no order, no hold, no event). Carries the run's lines so the caller can raise the shortage.
+ */
+export class RawShortException extends PlanBlockedException {
+  constructor(message: string, readonly lines: ShortRunLine[]) {
+    super('RAW_SHORT', message);
+  }
+}
+
+export interface PlanOptions {
+  /** AUTO-PRODUCE: refuse (roll back) a run whose raw lines cannot all be reserved, instead of making
+   *  it short. A person's "Produce next" leaves this off: a short run is made and the floor waits. */
+  refuseShort?: boolean;
+}
+
 @Injectable()
 export class ProducePlanService {
   constructor(
@@ -77,7 +96,7 @@ export class ProducePlanService {
     @Optional() @Inject(VaultApiClient) private readonly vault?: Pick<VaultApiClient, 'formulaLabels' | 'formulaDirectory'>,
   ) {}
 
-  async planRequirement(alembicRequirementId: string, principal: AuthPrincipal): Promise<PlanResult> {
+  async planRequirement(alembicRequirementId: string, principal: AuthPrincipal, opts: PlanOptions = {}): Promise<PlanResult> {
     const req = ((await this.db.execute(sql`
       select alembic_requirement_id::text, lifecycle_status, production_order_id::text, mapped_sku, pack_size,
              qty::text, uom, qty_kg::text, needed_by, customer_hold_reason
@@ -132,7 +151,8 @@ export class ProducePlanService {
       const newQty = round4(Number(open.order_qty) + kg);
       const picks = await this.planning.resolvePicks(approved.formulaVersionId, newQty, principal, kgUomId);
       return this.db.transaction(async (tx) => {
-        const { ingredientCount } = await this.planning.extendOrderTx(tx, open.production_order_id, open.order_qty, newQty, picks, principal);
+        const { ingredientCount, reservation } = await this.planning.extendOrderTx(tx, open.production_order_id, open.order_qty, newQty, picks, principal);
+        if (opts.refuseShort && reservation.shortLines > 0) await this.refuseShortTx(tx, open.production_order_id, reservation.note);
         let planId: string | null = null;
         if (open.production_plan_item_id) {
           const item = (await tx.update(productionPlanItems)
@@ -159,16 +179,28 @@ export class ProducePlanService {
         plannedQty: String(kg), uomId: kgUomId, status: 'ACTIVE',
         createdBy: principal.userId, updatedBy: principal.userId,
       }).returning())[0]!;
-      const { order, ingredientCount } = await this.planning.insertOrderTx(tx, {
+      const { order, ingredientCount, reservation } = await this.planning.insertOrderTx(tx, {
         productionPlanItemId: item.productionPlanItemId, formulaVersionId: approved.formulaVersionId,
         orderQty: kg, uomId: kgUomId ?? undefined, alembicRequirementId,
       }, picks, principal);
+      if (opts.refuseShort && reservation.shortLines > 0) await this.refuseShortTx(tx, order.productionOrderId, reservation.note);
       return {
         mode: 'created' as const, alembicRequirementId, productionOrderId: order.productionOrderId,
         productionPlanId: planId, productionPlanItemId: item.productionPlanItemId,
         runQtyKg: kg, addedQtyKg: kg, ingredientCount, formula,
       };
     });
+  }
+
+  /** AUTO-PRODUCE: read the run's lines, then throw, which rolls the whole plan back. */
+  private async refuseShortTx(tx: Parameters<Parameters<ProductionDb['transaction']>[0]>[0], productionOrderId: string, note: string | null): Promise<never> {
+    const lines = (await tx.execute(sql`
+      select i.material_id::text as "materialId", i.required_qty::text as "requiredQty", i.uom_id::text as "uomId", u.uom_code as "uomCode"
+        from production.production_order_ingredients i left join platform.uom_master u on u.uom_id = i.uom_id
+       where i.production_order_id = ${productionOrderId}::uuid and i.material_id is not null
+       order by i.created_dt, i.production_order_ingredient_id
+    `)) as unknown as ShortRunLine[];
+    throw new RawShortException(`${BLOCK_MESSAGES.RAW_SHORT!}. ${note ?? ''}`.trim(), lines.map((l) => ({ ...l })));
   }
 
   /** What the New production order form may pick: each formula's approved version, by code and number.

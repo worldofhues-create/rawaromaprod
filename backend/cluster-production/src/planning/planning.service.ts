@@ -36,6 +36,8 @@ import type {
   ListQuery,
 } from '../production.dtos.js';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 const {
   productionPlan,
   productionPlanItems,
@@ -182,8 +184,12 @@ export class PlanningService {
    */
   async resolvePicks(formulaVersionId: string, orderQty: number, principal: AuthPrincipal, uomId?: string | null): Promise<PickLine[]> {
     const orderMg = await orderSizeMg(this.db, orderQty, uomId);
+    // The Vault audits every read against a person's id (a uuid column). AUTO-PRODUCE: the system is
+    // no person; it is sent as no actor and named in the request id, so the audit row still says who.
+    const person = UUID_RE.test(principal.userId);
     const picks = await this.vault.resolvePickList(formulaVersionId, orderQty, {
-      actorId: principal.userId,
+      actorId: person ? principal.userId : null,
+      ...(person ? {} : { requestId: principal.userId }),
     }, orderMg ?? undefined);
     if (!picks) {
       throw new ForbiddenException(

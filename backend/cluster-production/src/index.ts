@@ -34,6 +34,6 @@ export {
   type QueueCounters,
   type QueueStage,
 } from './produce/produce-queue.service.js';
-export { ProducePlanService, PlanBlockedException, type PlanResult } from './produce/produce-plan.service.js';
+export { ProducePlanService, PlanBlockedException, RawShortException, type PlanResult, type PlanOptions, type ShortRunLine } from './produce/produce-plan.service.js';
 export { PlanningService } from './planning/planning.service.js';
 export { CoaService, QC_ALERT_ROLES } from './coa/coa.service.js';

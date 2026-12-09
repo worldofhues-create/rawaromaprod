@@ -358,3 +358,22 @@ export async function requirement(orderRef: string, qtyKg = 3) {
   if (r.status >= 300) throw new Error(`chain: requirement ${r.status} ${JSON.stringify(r.body)}`);
   return { requirementId: id };
 }
+
+/**
+ * AUTO-PRODUCE: publish planning.auto_produce with one rule naming `orderRef` (the walk's own order, so the
+ * system never produces another walk's requirement on this shared stack), or with no rule: OFF, as shipped.
+ * The policy is the owner's data; this is the same publish route the Rules screen calls.
+ */
+export async function autoProduce(orderRef: string | null) {
+  const rules = orderRef ? [{ id: 'walk', label: 'This walk\'s order', scope: 'global', when: [{ field: 'order_ref', op: 'eq', value: orderRef }], then: true }] : [];
+  return must('owner', 'POST', '/v1/policies/planning.auto_produce/versions',
+    { body: { rules, hasDefault: true, defaultValue: false }, reason: orderRef ? `browser suite: produce ${orderRef} by itself` : 'browser suite: back to off' });
+}
+/** The chain material filed under a floor family, so a job made for a chain run can reach the floor. */
+export const floorCoded = () => stage('floorCoded', async () => {
+  const { mat } = await master();
+  const letters = Array.from({ length: 8 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
+  await must('admin', 'PUT', '/v1/floor/families/ch_family', { familyName: 'Chain family', colourName: 'Chain' + letters, colourHex: '#2F5DFF' });
+  const fc = await must('procurement', 'POST', '/v1/floor/codes', { materialId: mat, familyCode: 'ch_family' });
+  return { floorCode: fc.code as string };
+});

@@ -20,7 +20,7 @@ import { emitFactoryRulesState } from './factory-rules-state.js';
 /** The policies the plan names (§12.0), plus the factory rules (PROM-4 adds `fill.lot_server_assigned`) the storefront's process promises
  *  rest on (PROM-2 `maceration.rest`, PROM-3 `qc.reference_required`; backend-kernel factory-rules.ts,
  *  where the gates read them inside their own transactions). Other lanes evaluate these keys. */
-export const POLICY_KEYS = ['receiving.shortfall', 'floor.queue', 'procurement.payment_terms', 'planning.cover', 'qc.rework', 'maceration.rest', 'qc.reference_required', 'fill.lot_server_assigned', 'continuity.supplier_change_is_material'] as const;
+export const POLICY_KEYS = ['receiving.shortfall', 'floor.queue', 'procurement.payment_terms', 'planning.cover', 'qc.rework', 'maceration.rest', 'qc.reference_required', 'fill.lot_server_assigned', 'continuity.supplier_change_is_material', 'planning.auto_produce'] as const;
 
 /** PROM-2/3: how recent a sign-in must be to save a factory rule (seconds). */
 export const FACTORY_RULE_FRESH_SECONDS = 300;
@@ -120,6 +120,18 @@ export class PolicyService {
       }
       throw e;
     }
+  }
+
+  /**
+   * AUTO-PRODUCE: record one automatic step the system took under a result already evaluated, with
+   * the version and rule it used, so the Rules screen's history shows what the rule did and why.
+   * `explain` is the step in words; the actor is the system's name, never a person's id.
+   */
+  async logStep(key: string, r: PolicyResult, ctx: Record<string, unknown>, actor: string, explain: string): Promise<void> {
+    const recordType = ctx.record_type == null ? null : String(ctx.record_type);
+    const recordId = ctx.record_id == null ? null : String(ctx.record_id);
+    await this.sql`insert into platform.policy_decision (policy_key, version, rule_id, record_type, record_id, ctx, value, explain, decided_by)
+      values (${key}, ${r.version}, ${r.ruleId}, ${recordType}, ${recordId}, ${JSON.stringify(ctx)}::text::jsonb, ${JSON.stringify(r.value ?? null)}::text::jsonb, ${explain}, ${actor})`;
   }
 
   async list() {

@@ -18,9 +18,14 @@
  *   policy       planning.cover through PolicyService, per product. It ships with no default: until an
  *                admin publishes rules every product HOLDS, and the response says so up front.
  *
- * Nothing auto-produces. A person approves or dismisses each suggestion; the server recomputes it at
- * that moment, so the stored reasoning is what was true when it was approved. Approved suggestions
- * join the floor queue below customer orders (floor-queue.service.ts, source SUGGESTED).
+ * A cover suggestion never produces by itself. A person approves or dismisses each one; the server
+ * recomputes it at that moment, so the stored reasoning is what was true when it was approved. Approved
+ * suggestions join the floor queue below customer orders (floor-queue.service.ts, source SUGGESTED).
+ * AUTO-PRODUCE (owner, 10 Dec 2026) is the one rule that produces without a click, and only for CUSTOMER
+ * requirements: where the published planning.auto_produce policy names the product or its class, an
+ * accepted ALEMBIC requirement becomes a production order, pick list and floor job by itself, raw lots
+ * reserved and QC unchanged, and a raw shortage is raised instead of produced
+ * (automation/auto-produce.service.ts). It ships off; this list is not part of it.
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
