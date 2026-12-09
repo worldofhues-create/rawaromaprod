@@ -28,9 +28,9 @@ for (const dir of DIRS) {
   });
   test(`${dir}/index.html loads the tokens, the motion and then RawProd's sheet`, () => {
     const html = read(`${dir}/index.html`).toString();
-    const at = ['tokens.css', 'motion.css', 'rp-new-ui.css'].map((n) => html.indexOf(`href="/new-ui/${n}"`));
-    assert.ok(at.every((i) => i > 0), 'all three linked');
-    assert.ok(at[0] < at[1] && at[1] < at[2], 'in that order');
+    const [tok, mot, own] = ['tokens.css', 'motion.css', 'rp-new-ui.css'].map((n) => html.indexOf(`href="/new-ui/${n}"`)) as [number, number, number];
+    assert.ok(tok > 0 && mot > 0 && own > 0, 'all three linked');
+    assert.ok(tok < mot && mot < own, 'in that order');
   });
 }
 

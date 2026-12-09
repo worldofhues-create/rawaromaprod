@@ -15,9 +15,9 @@ import assert from 'node:assert/strict';
 export function assertCacheAtLeast(sw: string, prefix: string, atLeast: number): string {
   const all = [...sw.matchAll(/const CACHE = '([^']+)'/g)];
   assert.equal(all.length, 1, 'the service worker declares exactly one cache name');
-  const name = all[0][1];
+  const name = all[0]?.[1] ?? '';
   const m = new RegExp(`^${prefix.replace(/[-]/g, '\\-')}-v(\\d+)$`).exec(name);
   assert.ok(m, `the cache name ${name} is not ${prefix}-v<n>`);
-  assert.ok(Number(m[1]) >= atLeast, `${name} is older than ${prefix}-v${atLeast}, the bump these files shipped under`);
+  assert.ok(Number(m[1] ?? -1) >= atLeast, `${name} is older than ${prefix}-v${atLeast}, the bump these files shipped under`);
   return name;
 }
