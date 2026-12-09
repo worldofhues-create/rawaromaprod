@@ -1,0 +1,214 @@
+/* RP-NEW-UI: RawProd's surfaces on RAC OS's new UI. RawProd's OWN sheet: it declares no keyframe or easing of its
+ * own and reads the tokens and motion vendored beside it from @alembic/ui (tokens.css, motion.css; VENDORED.json
+ * says from where); its only literal colours are the prototype's own white and tone washes (rgba(255,255,255,.1)
+ * and the like), which the token file does not name. Loaded after the old visual contract (ui-contract/), so it wins wherever the
+ * two meet, and it touches only the surfaces below; the desk screens behind a person's sign-in keep their look
+ * until their own rebuild.
+ *
+ *   1. The sign-in card of all three consoles (.login-wrap / .login-card): the Console Entry's Ink atmosphere,
+ *      the white mark, one line, one pill (RAC Console Entry.dc.html; packages/ui console/Entry.jsx `Pre`).
+ *   2. /pair.html: the kiosk's pairing pad and the paired states (RAC Console Factory.dc.html "09 Floor kiosk",
+ *      `kf.pair`, P:160; the keypad `pkeys` and code boxes `pcDots`, P:562-563).
+ *   3. The paired TV's floor board (the same file's "10 TV wall", P:192-196; `tile`, P:609; `frameSt`, P:617).
+ *   4. A paired kiosk: the Factory locked to one station (html.ra-kiosk; "09 Floor kiosk" header P:151-157,
+ *      buttons `kb2` P:546, fields P:181, toast P:189).
+ *
+ * Phone and tablet behave like an app: nothing is pinned to the bottom edge (the old kiosk tag, the offline
+ * strip and the floating dock were), rows are spaced, a screen offers few buttons, and they fill the width. */
+
+/* ── shared ─────────────────────────────────────────────────────────────────────────────────────────── */
+.rp-atmo{background:
+  radial-gradient(60% 50% at 30% 35%, rgba(36,56,122,.55), transparent 70%),
+  radial-gradient(50% 45% at 72% 70%, rgba(176,120,47,.22), transparent 70%),
+  radial-gradient(80% 70% at 50% 50%, var(--rl-kit-preload-core), var(--rl-ink) 70%) var(--rl-ink)}
+.rp-mono{font-family:var(--rl-font-mono)}
+.rp-eyebrow{font:500 11px/16px var(--rl-font-mono);letter-spacing:.14em;text-transform:uppercase;color:var(--rl-ash)}
+.rp-pill{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 26px;border-radius:999px;border:0;
+  font:600 15px/1 var(--rl-font-ui);text-decoration:none;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  transition:transform var(--rl-t-micro) var(--rl-e),opacity var(--rl-t-micro) var(--rl-e)}
+.rp-pill:active{transform:scale(.98)}
+.rp-pill:focus-visible{outline:2px solid var(--rl-blue);outline-offset:3px}
+.rp-pill--sand{background:var(--rl-pale-ambergris);color:var(--rl-ink)}
+.rp-pill--white{background:var(--rl-white);color:var(--rl-ink)}
+.rp-pill--blue{background:var(--rl-blue);color:var(--rl-white)}
+.rp-pill--ghost{background:rgba(255,255,255,.1);color:var(--rl-white)}
+.rp-pill[aria-disabled="true"],.rp-pill:disabled{opacity:.4;pointer-events:none}
+
+/* ── 1. sign-in ─────────────────────────────────────────────────────────────────────────────────────── */
+.login-wrap{min-height:100vh;min-height:100dvh;box-sizing:border-box;display:flex;align-items:center;justify-content:center;padding:24px 16px;
+  color:var(--rl-white);font-family:var(--rl-font-ui);
+  background:
+    radial-gradient(60% 50% at 30% 35%, rgba(36,56,122,.55), transparent 70%),
+    radial-gradient(50% 45% at 72% 70%, rgba(176,120,47,.22), transparent 70%),
+    radial-gradient(80% 70% at 50% 50%, var(--rl-kit-preload-core), var(--rl-ink) 70%) var(--rl-ink)}
+.login-wrap .login-card{width:min(420px,100%);background:transparent;box-shadow:none;border-radius:0;padding:0;
+  display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;animation:acIn var(--rl-t-enter) var(--rl-e) both}
+.login-card .brand-lockup--login{display:flex;justify-content:center;margin:0 0 10px}
+.login-card .brand-logo--login{width:56px;height:auto}
+.login-card .brand-wordmark--login{display:none}
+.login-wrap .login-card .mark{font:300 clamp(32px,6vw,44px)/1.05 var(--rl-font-ui);letter-spacing:-.02em;color:var(--rl-white);margin:0}
+.login-wrap .login-card .sub,.login-wrap .login-card p{font:400 15px/22px var(--rl-font-ui);color:var(--rl-ash);margin:0;max-width:34ch}
+.login-wrap .login-card .btn,.login-wrap .login-card a.btn,.login-wrap .login-card button.btn{width:auto;min-width:220px;min-height:48px;margin-top:10px;padding:0 26px;
+  border-radius:999px;border:0;background:var(--rl-pale-ambergris);color:var(--rl-ink);font:600 15px/1 var(--rl-font-ui);box-shadow:none;
+  display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+.login-wrap .login-card .btn:focus-visible{outline:2px solid var(--rl-blue);outline-offset:3px}
+.login-wrap .login-card .btn.ghost,.login-wrap .login-card .btn:not(.p) + .btn:not(.p){background:rgba(255,255,255,.1);color:var(--rl-white)}
+.login-wrap .login-card .err{font:500 14px/20px var(--rl-font-ui);color:var(--rl-kit-floor-lamp);margin:4px 0 0}
+.login-wrap .login-card .err:empty{display:none}
+.login-wrap .login-card input,.login-wrap .login-card select{min-height:52px;border-radius:18px;border:0;background:rgba(255,255,255,.1);color:var(--rl-white);padding:0 18px;font:400 16px var(--rl-font-ui)}
+@media (max-width:560px){.login-wrap .login-card .btn{width:100%}}
+
+/* ── 2. /pair.html ──────────────────────────────────────────────────────────────────────────────────── */
+body.rp-pair{margin:0;min-height:100vh;min-height:100dvh;background:var(--rl-ink);color:var(--rl-white);font:400 16px/1.4 var(--rl-font-ui);-webkit-font-smoothing:antialiased}
+.rp-pair *{box-sizing:border-box}
+.rp-frame{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;background:var(--rl-ink)}
+.rp-kh{flex:none;min-height:72px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 20px;box-shadow:0 1px 0 rgba(255,255,255,.08)}
+.rp-kh .rp-mark{width:28px;height:20px;flex:none;background:url('/logo/rac-icon-shell-fluke-white.png') center / contain no-repeat}
+.rp-kh .rp-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.rp-kh .rp-who b{font:600 20px/26px var(--rl-font-ui);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-kh .rp-who span{font:400 10px/14px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-ash)}
+.rp-kh .rp-on{display:flex;align-items:center;gap:8px;font-size:14px}
+.rp-kh .rp-dot{width:10px;height:10px;border-radius:50%;background:var(--rl-kit-floor-ok)}
+.rp-kh .rp-dot.off{background:var(--rl-kit-floor-alarm)}
+.rp-kh .rp-clock{font:400 16px var(--rl-font-mono)}
+.rp-net{flex:none;padding:12px 20px;background:var(--rl-kit-error);color:var(--rl-white);font-size:15px}
+.rp-net[hidden]{display:none}
+.rp-body{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.rp-lead{font:300 22px/30px var(--rl-font-ui);max-width:30ch;margin:0}
+.rp-note{font-size:13px;line-height:19px;color:var(--rl-ash);max-width:44ch;margin:0}
+.rp-boxes{position:relative;display:flex;gap:10px}
+.rp-box{width:44px;height:56px;border-radius:14px;display:flex;align-items:center;justify-content:center;font:400 26px var(--rl-font-mono);background:rgba(255,255,255,.06);transition:background var(--rl-t-micro) var(--rl-e)}
+.rp-box.on{background:rgba(255,255,255,.16)}
+/* The field a keyboard, a QR's #code= or a scanner types into lies over the six boxes it fills. */
+.rp-boxes input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;font-size:16px;cursor:text}
+.rp-boxes input:focus-visible + .rp-ring{opacity:1}
+.rp-ring{position:absolute;inset:-6px;border-radius:18px;box-shadow:0 0 0 2px var(--rl-blue);opacity:0;pointer-events:none}
+.rp-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:min(360px,100%)}
+.rp-key{height:60px;border-radius:20px;border:0;background:rgba(255,255,255,.1);color:var(--rl-white);font:400 26px var(--rl-font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rp-key.fn{background:rgba(255,255,255,.04);font-size:15px}
+.rp-key:active{background:rgba(255,255,255,.18)}
+.rp-key:focus-visible{outline:2px solid var(--rl-blue);outline-offset:2px}
+.rp-go{width:min(360px,100%);min-height:64px;border-radius:20px;font-size:17px}
+.rp-msg{min-height:1.4em;margin:0;font-size:15px}
+.rp-msg.bad{color:var(--rl-kit-floor-lamp)}
+.rp-msg.ok{color:var(--rl-kit-floor-ok-ink)}
+.rp-done{width:72px;height:72px;border-radius:50%;background:var(--rl-kit-floor-ok);display:flex;align-items:center;justify-content:center;font-size:34px}
+.rp-acts{display:flex;flex-direction:column;gap:12px;width:min(360px,100%)}
+.rp-acts .rp-pill{min-height:64px;border-radius:20px;font-size:17px;width:100%}
+@media (min-width:900px){.rp-key{height:72px}}
+
+/* ── 3. the paired TV's floor board ─────────────────────────────────────────────────────────────────── */
+.rp-tv{min-height:100vh;min-height:100dvh;box-sizing:border-box;background:var(--rl-ink);color:var(--rl-white);display:flex;flex-direction:column;gap:12px;padding:16px;font-family:var(--rl-font-ui)}
+.rp-tv > header{flex:none;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.rp-tv > header .rp-mark{width:32px;height:24px;flex:none;background:url('/logo/rac-icon-shell-fluke-white.png') center / contain no-repeat}
+.rp-tv > header h1{flex:1;margin:0;font:300 clamp(24px,3vw,44px)/1.1 var(--rl-font-ui);letter-spacing:-.02em}
+.rp-tv > header .rp-eyebrow{color:var(--rl-ash)}
+.rp-tv > header .rp-clock{font:400 clamp(18px,2vw,32px) var(--rl-font-mono)}
+.rp-tv .tv-grid{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+.rp-tv .tv-tile{border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:10px;min-width:0;background:rgba(255,255,255,.07);animation:acIn var(--rl-t-state) var(--rl-e) both}
+.rp-tv .tv-tile.ok{background:rgba(48,164,108,.16)}
+.rp-tv .tv-tile.alarm{background:rgba(229,72,77,.22);box-shadow:inset 0 0 0 2px var(--rl-kit-floor-alarm)}
+.rp-tv .tv-tile.wide{grid-column:1 / -1}
+.rp-tv .tv-k{margin:0;font:400 clamp(11px,1vw,15px)/1.3 var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-kit-dim)}
+.rp-tv .tv-v{font:300 40px/1 var(--rl-font-ui);letter-spacing:-.03em}
+.rp-tv .tv-sub{font-size:clamp(13px,1.1vw,18px);color:var(--rl-kit-dim)}
+.rp-tv .tv-rows{display:flex;flex-direction:column;gap:6px;margin-top:auto;min-width:0}
+.rp-tv .tv-row{display:flex;align-items:center;gap:8px;min-width:0;font-size:clamp(13px,1.1vw,18px)}
+.rp-tv .tv-row .sw{width:10px;height:10px;border-radius:3px;flex:none;background:var(--rl-ash)}
+.rp-tv .tv-row .sw.urgent,.rp-tv .tv-row .sw.bad{background:var(--rl-kit-floor-alarm)}
+.rp-tv .tv-row .sw.ok{background:var(--rl-kit-floor-ok)}
+.rp-tv .tv-row .sw.mac{background:var(--rl-kit-maceration)}
+.rp-tv .tv-row .a{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-tv .tv-row .b{font-family:var(--rl-font-mono);color:var(--rl-kit-dim);white-space:nowrap}
+.rp-tv .tv-empty{font-size:clamp(13px,1.1vw,18px);color:var(--rl-ash)}
+.rp-tv .tv-stale{flex:none;padding:14px 18px;border-radius:18px;background:var(--rl-kit-error);font-size:clamp(15px,1.4vw,22px);font-weight:600}
+.rp-tv .tv-foot{font:400 12px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-ash)}
+@media (min-width:900px){
+  .rp-tv{padding:28px;gap:20px}
+  .rp-tv .tv-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .rp-tv .tv-tile{border-radius:24px;padding:22px}
+  .rp-tv .tv-v{font-size:clamp(40px,5vw,84px)}
+}
+/* WALK2-RP-20 kept: a 4K TV shows the board at the screen's size, not a quarter of it. */
+@media (min-width:2500px){.rp-tv{padding:48px;gap:32px}.rp-tv .tv-grid{gap:32px}.rp-tv .tv-tile{padding:40px;border-radius:36px}.rp-tv .tv-row{font-size:36px}.rp-tv .tv-k{font-size:24px}}
+
+/* ── 4. a paired kiosk: the Factory locked to one station ───────────────────────────────────────────── */
+/* The shell's own custom properties, read on the kiosk's Ink (the old contract's names, the new values). */
+html.ra-kiosk{
+  --bg:var(--rl-ink);--panel:rgba(255,255,255,.07);--panel-2:rgba(255,255,255,.1);--panel-3:rgba(255,255,255,.14);
+  --line:rgba(255,255,255,.08);--line-2:rgba(255,255,255,.16);
+  --ink:var(--rl-white);--ink-2:var(--rl-kit-dim);--ink-3:var(--rl-ash);
+  --rail:var(--rl-ink);--rail-2:var(--rl-kit-dock);
+  --accent:var(--rl-white);--accent-ink:var(--rl-ink);--accent-line:var(--rl-blue);
+  --blue:var(--rl-surface-light);--green:var(--rl-kit-floor-ok-ink);--amber:var(--rl-kit-floor-parked);--red:var(--rl-kit-floor-alarm-ink);--purple:var(--rl-dusk-violet);
+  --font-ui:var(--rl-font-ui);--ui:var(--rl-font-ui);--font-mono:var(--rl-font-mono);
+  background:var(--rl-ink);color-scheme:dark}
+html.ra-kiosk body,html.ra-kiosk .stage,html.ra-kiosk .app{background:var(--rl-ink)!important;color:var(--rl-white)}
+html.ra-kiosk .app{border-radius:0!important}
+/* No rail, no dock, no top bar of the desk: the kiosk's own header says where it is. */
+html.ra-kiosk #ra-dock,html.ra-kiosk .qdock,html.ra-kiosk .main > .bar,html.ra-kiosk #ra-intro{display:none!important}
+html.ra-kiosk .content,html.ra-kiosk .main > .content{padding:20px 20px 32px!important;overflow-y:auto}
+#ra-kiosk-head{flex:none;min-height:72px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 20px;box-shadow:0 1px 0 rgba(255,255,255,.08);color:var(--rl-white);font-family:var(--rl-font-ui);background:var(--rl-ink)}
+#ra-kiosk-head .rp-mark{width:28px;height:20px;flex:none;background:url('/logo/rac-icon-shell-fluke-white.png') center / contain no-repeat}
+#ra-kiosk-head .rp-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+#ra-kiosk-head .rp-who b{font:600 20px/26px var(--rl-font-ui);letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ra-kiosk-head .rp-who span{font:400 10px/14px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-ash)}
+#ra-kiosk-head .rp-on{display:flex;align-items:center;gap:8px;font-size:14px}
+#ra-kiosk-head .rp-dot{width:10px;height:10px;border-radius:50%;background:var(--rl-kit-floor-ok)}
+#ra-kiosk-head .rp-dot.off{background:var(--rl-kit-floor-alarm)}
+#ra-kiosk-head .rp-clock{font:400 16px var(--rl-font-mono)}
+#ra-kiosk-head .rp-pill{min-height:48px;font-size:14px}
+/* The offline line sits under the header, in the page: never a strip pinned to the bottom edge. */
+#fo-net.rp-net-top{position:static!important;flex:none;padding:12px 20px!important;background:var(--rl-kit-error)!important;font:500 15px/1.35 var(--rl-font-ui)!important;text-align:left!important}
+
+/* Cards, type and the station's controls, as the kiosk prototype draws them. */
+html.ra-kiosk .card{background:rgba(255,255,255,.07)!important;border:0!important;box-shadow:none!important;border-radius:22px!important;color:var(--rl-white);margin-bottom:14px}
+html.ra-kiosk .card-hd h2,html.ra-kiosk .card h2{font:500 22px/28px var(--rl-font-ui)!important;letter-spacing:-.01em;color:var(--rl-white)}
+html.ra-kiosk .card-hd .n,html.ra-kiosk .t-cap{color:var(--rl-ash)!important;font-size:14px}
+html.ra-kiosk .card-hd{padding-top:20px}
+html.ra-kiosk .btn,html.ra-kiosk .gbtn{min-height:64px!important;padding:0 26px!important;border-radius:20px!important;border:0!important;box-shadow:none!important;
+  background:rgba(255,255,255,.1)!important;color:var(--rl-white)!important;font:600 16px/1.2 var(--rl-font-ui)!important;transform:none}
+html.ra-kiosk .btn.p,html.ra-kiosk .btn.primary,html.ra-kiosk .gbtn.acc{background:var(--rl-white)!important;color:var(--rl-ink)!important}
+html.ra-kiosk .btn.bad,html.ra-kiosk .btn.danger{background:var(--rl-kit-error)!important;color:var(--rl-white)!important}
+/* a small button beside a field (the scanner's Camera) keeps to its row */
+html.ra-kiosk .btn.sm{padding:0 16px!important}
+html.ra-kiosk .btn:disabled,html.ra-kiosk .btn[aria-disabled="true"]{opacity:.4}
+html.ra-kiosk .btn:focus-visible,html.ra-kiosk .gbtn:focus-visible{outline:2px solid var(--rl-blue)!important;outline-offset:2px}
+html.ra-kiosk .fld:not([type=checkbox]):not([type=radio]),html.ra-kiosk select,html.ra-kiosk textarea{min-height:64px!important;border:0!important;border-radius:18px!important;
+  background:rgba(255,255,255,.1)!important;color:var(--rl-white)!important;padding:0 18px!important;font:400 18px var(--rl-font-ui)!important;box-shadow:none!important}
+html.ra-kiosk textarea{padding:16px 18px!important}
+html.ra-kiosk .card select{min-width:min(100%,320px)}
+html.ra-kiosk select option{background:var(--rl-kit-dock);color:var(--rl-white)}
+html.ra-kiosk .fld::placeholder{color:var(--rl-steel)!important}
+html.ra-kiosk .fld:focus,html.ra-kiosk select:focus,html.ra-kiosk textarea:focus{outline:2px solid var(--rl-blue)!important;outline-offset:0}
+html.ra-kiosk input[type=checkbox],html.ra-kiosk input[type=radio]{width:28px;height:28px;accent-color:var(--rl-blue)}
+html.ra-kiosk .mono,html.ra-kiosk code{font-family:var(--rl-font-mono)}
+html.ra-kiosk .chip{background:rgba(255,255,255,.1)!important;color:var(--rl-white)!important;border-radius:999px;padding:4px 12px;font-size:14px}
+html.ra-kiosk .chip.good,html.ra-kiosk .chip.ok{background:rgba(48,164,108,.16)!important;color:var(--rl-kit-floor-ok-ink)!important}
+html.ra-kiosk .chip.bad{background:rgba(229,72,77,.22)!important;color:var(--rl-kit-floor-alarm-ink)!important}
+html.ra-kiosk .chip.warn{background:rgba(232,163,23,.18)!important;color:var(--rl-kit-floor-parked)!important}
+/* Tables read as spaced rows: a person at a station reads one row at a time. */
+html.ra-kiosk table{border-collapse:separate;border-spacing:0 6px;background:transparent!important}
+html.ra-kiosk th{background:transparent!important;color:var(--rl-ash)!important;font:500 11px/16px var(--rl-font-mono)!important;letter-spacing:.12em;text-transform:uppercase;border:0!important}
+html.ra-kiosk td{background:rgba(255,255,255,.05)!important;color:var(--rl-white)!important;border:0!important;padding:16px 14px!important;font-size:16px}
+html.ra-kiosk td:first-child{border-radius:14px 0 0 14px}
+html.ra-kiosk td:last-child{border-radius:0 14px 14px 0}
+html.ra-kiosk .empty{color:var(--rl-ash)!important}
+/* The toast: the prototype's white pill, for three seconds, then gone. */
+html.ra-kiosk .toast{background:var(--rl-white)!important;color:var(--rl-ink)!important;border-radius:999px!important;padding:14px 20px!important;font:500 15px/1.35 var(--rl-font-ui)!important;box-shadow:0 12px 32px rgba(11,11,13,.35)!important;bottom:24px!important}
+html.ra-kiosk .toast.bad{background:var(--rl-kit-error)!important;color:var(--rl-white)!important}
+html.ra-kiosk .toast .d{background:var(--rl-blue)!important}
+/* Ruh's floating button and panel are a desk's, not a station's. */
+html.ra-kiosk .ruh-fab,html.ra-kiosk #ruh-fab,html.ra-kiosk .ruh-badge{display:none!important}
+
+@media (max-width:640px){
+  #ra-kiosk-head{padding:10px 16px;gap:10px 12px}
+  #ra-kiosk-head .rp-who b{font-size:18px}
+  #ra-kiosk-head .rp-clock{display:none}
+  #ra-kiosk-head .rp-pill{flex:1 1 100%}
+  html.ra-kiosk .content,html.ra-kiosk .main > .content{padding:16px 16px 28px!important}
+  html.ra-kiosk .card{border-radius:18px!important}
+  /* few buttons, full width, one under the other */
+  html.ra-kiosk .card .btn:not(.sm){width:100%}
+}
+@media (prefers-reduced-motion:reduce){.login-wrap .login-card,.rp-tv .tv-tile{animation:none}}

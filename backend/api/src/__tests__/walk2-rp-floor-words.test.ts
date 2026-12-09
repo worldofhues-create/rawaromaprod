@@ -44,7 +44,11 @@ test('RP-18: kiosk and floor-role controls are 56px', () => {
   assert.match(ops, /FLOOR_ROLES = \{ picker: 1, verifier: 1, mixer: 1, packing: 1, logistics: 1 \}/);
 });
 test('RP-19/20: kiosk tag clear of the header; TV board scales to the screen and names alert stations', () => {
-  assert.match(ops, /position:fixed;left:0;bottom:0;z-index:2147483500/);
+  // RP-NEW-UI: the tag moved INTO the kiosk's own header (#ra-kiosk-head, the RAC Console Factory prototype's), which
+  // replaces the desk's top bar, so it is clear of Ruh by construction; pinned to the bottom-left it was a sticky footer.
+  assert.doesNotMatch(ops, /position:fixed;left:0;bottom:0;z-index:2147483500/);
+  assert.match(ops, /head\.id = 'ra-kiosk-head'/);
+  assert.match(ops, /Kiosk · ' \+ escHtml\(want\[1\]\)/);
   assert.match(ops, /var f = big \? Math\.max\(1\.6, Math\.min\(3, \(window\.innerWidth \|\| 1280\) \/ 1280\)\) : 1;/);
   assert.match(ops, /a\.station \? ' · ' \+ escHtml\(a\.station\)/);
   assert.match(readFileSync(join(root, 'web/pair.html'), 'utf8'), /@media \(min-width: 2500px\)/);

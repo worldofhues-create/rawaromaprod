@@ -1,0 +1,8 @@
+{
+  "why": "RP-NEW-UI: RawProd's consoles are static, build-free and in their own repo, so they cannot depend on RAC OS's @alembic/ui package. These two files are COPIED from it verbatim, never edited here; rp-new-ui.css is RawProd's own and reads only their tokens and keyframes. web-vault/new-ui and web-platform/new-ui hold the same three files. backend/api/src/__tests__/rp-new-ui-vendored.test.ts holds every copy to these checksums. To take a newer @alembic/ui, copy the file again from the commit named here and update the checksum and the commit together.",
+  "from": "alembic (RAC OS) packages/ui/src, lane/rp-links 6e630d4d92d2bf640cae70df8f5544882053ef81",
+  "files": {
+    "tokens.css": { "source": "packages/ui/src/tokens.css", "lastChangedAt": "8ae62103ee55de7f057d1e0e59087514ef84dbb5", "sha256": "ec062aff4dc3bc8def0e0a6eacfcbc85d3cfa54dccb46db3f9febaf61ce1b198" },
+    "motion.css": { "source": "packages/ui/src/motion.css", "lastChangedAt": "3f6aa488d1a7aca53d0a770d77b778ccf6707e68", "sha256": "4991fb7778fee52b3f79d2edb634b4f30f1e47b39e70ea1b1583f0570f058061" }
+  }
+}

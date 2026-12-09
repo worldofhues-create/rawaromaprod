@@ -25,12 +25,17 @@
   <link rel="stylesheet" href="/alembic-tokens.css">
   <link rel="stylesheet" href="/platform.css">
   <link rel="stylesheet" href="/logo/brand.css">
+  <!-- RP-NEW-UI: RAC OS's new UI for the welcome and the sign-in (and, in the Factory, a paired kiosk): @alembic/ui's
+       tokens and motion, vendored verbatim (new-ui/VENDORED.json), and RawProd's own sheet over them, after the old contract's sheets. -->
+  <link rel="stylesheet" href="/new-ui/tokens.css">
+  <link rel="stylesheet" href="/new-ui/motion.css">
+  <link rel="stylesheet" href="/new-ui/rp-new-ui.css">
   <!-- UX-E: the Ask Aria panel's styles; its script is fetched the first time Aria opens. -->
   <link rel="stylesheet" href="/aria-panel.css">
 </head>
 <body>
-  <!-- UX-D: the RAW welcome (ALEMBIC's public/rac-preload.js, byte-identical), first in <body>. -->
-  <script src="/rac-preload.js" data-mount="#root" data-logo="/logo/rac-lockup-shell-fluke-ink.png" data-fonts="/fonts/"></script>
+  <!-- UX-D, RP-NEW-UI: the RAW welcome (a port of RAC OS's Console Entry preloader; the same file in all three consoles), first in <body>. -->
+  <script src="/rac-preload.js" data-mount="#root" data-logo="/logo/rac-icon-shell-fluke-white.png" data-fonts="/fonts/"></script>
   <div class="stage" id="root"></div>
   <!-- UX-F: click/notification/alert sounds (window.RaSound); before the console script, which calls it. -->
   <script src="/sound.js"></script>

@@ -25,11 +25,16 @@
        release/ui/aria/ — same DOM and classes as every other staff console. -->
   <link rel="stylesheet" href="/ui-contract/aria-panel.css">
   <link rel="stylesheet" href="/logo/brand.css">
+  <!-- RP-NEW-UI: RAC OS's new UI for the welcome and the sign-in (and, in the Factory, a paired kiosk): @alembic/ui's
+       tokens and motion, vendored verbatim (new-ui/VENDORED.json), and RawProd's own sheet over them, after the old contract's sheets. -->
+  <link rel="stylesheet" href="/new-ui/tokens.css">
+  <link rel="stylesheet" href="/new-ui/motion.css">
+  <link rel="stylesheet" href="/new-ui/rp-new-ui.css">
 </head>
 <body>
-  <!-- UX-D: the RAW welcome (ALEMBIC's public/rac-preload.js, byte-identical), first in <body> so
+  <!-- UX-D, RP-NEW-UI: the RAW welcome (a port of RAC OS's Console Entry preloader; the same file in all three consoles), first in <body> so
        it paints before shell.js runs; it lifts once #app has content. -->
-  <script src="/rac-preload.js" data-mount="#app" data-logo="/logo/rac-lockup-shell-fluke-ink.png" data-fonts="/ui-contract/fonts/"></script>
+  <script src="/rac-preload.js" data-mount="#app" data-logo="/logo/rac-icon-shell-fluke-white.png" data-fonts="/ui-contract/fonts/"></script>
   <div class="stage" id="root"><div id="app" class="app"></div></div>
   <script src="/qrcode.js"></script>
   <!-- Split from the former monolithic app.js (mechanical, no behaviour change) so parallel

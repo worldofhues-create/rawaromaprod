@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0B0B0D">
   <title>Pair this device · RAW Factory</title>
   <!-- FAVICON-FLUKE: the same icon links as the console (index.html). This page linked only the bare .ico:
        no sized PNG, and no apple-touch-icon for an iPad that keeps the page on its home screen. -->
@@ -14,47 +15,55 @@
   <!-- FONT-RP-1: Manrope + JetBrains Mono, self-hosted; the only two faces. -->
   <link rel="preload" href="/ui-contract/fonts/manrope-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/ui-contract/fonts/type.css">
+  <!-- RP-NEW-UI: RAC OS's new UI. tokens.css and motion.css are @alembic/ui's, vendored verbatim (new-ui/VENDORED.json);
+       rp-new-ui.css is RawProd's own sheet over them: the pairing pad is the RAC Console Factory prototype's
+       "09 Floor kiosk" pad, the board its "10 TV wall". -->
+  <link rel="stylesheet" href="/new-ui/tokens.css">
+  <link rel="stylesheet" href="/new-ui/motion.css">
+  <link rel="stylesheet" href="/new-ui/rp-new-ui.css">
   <!-- Lane pf-c (plan section 2): pair a TV or a kiosk tablet with the 6-digit code from Admin ->
        Devices (or the QR, which opens this page with #code=). The device gets a station-scoped
        token: a TV then shows the floor board read-only; a kiosk is locked to its station's screen
        in the console, where a person still signs in to act. Printers pair through the print agent,
        scales through whatever reads them. Talks to /v1/device-agent/* only. -->
   <style>
-    :root { --bg: #EDEDEB; --ink: #151515; --ink-3: #6b6b6b; --panel: #fff; --panel-2: #f4f4f2; --accent: #c4561b; --bad: #b3261e; --ok: #1e7b45; }
-    @media (prefers-color-scheme: dark) { :root { --bg: #111; --ink: #f2f2f2; --ink-3: #a0a0a0; --panel: #1b1b1b; --panel-2: #242424; } }
-    * { box-sizing: border-box; }
-    body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.4 'Manrope', system-ui, sans-serif; }
-    main { max-width: 520px; margin: 0 auto; padding: 32px 16px; }
-    h1 { font: 600 28px/1.2 'Manrope', system-ui, sans-serif; margin: 0 0 6px; }
-    .t-cap { color: var(--ink-3); font-size: 14px; }
-    .panel { background: var(--panel); border-radius: 14px; padding: 20px; margin-top: 18px; }
-    input { width: 100%; font: 600 40px/1.2 'JetBrains Mono', ui-monospace, monospace; letter-spacing: .3em; text-align: center; padding: 12px; border-radius: 10px; border: 1px solid #ccc; background: var(--panel-2); color: var(--ink); }
-    button { width: 100%; margin-top: 14px; min-height: 56px; font: 600 18px 'Manrope', system-ui, sans-serif; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
-    button.ghost { background: var(--panel-2); color: var(--ink); }
-    .msg { margin-top: 12px; min-height: 1.4em; }
-    .bad { color: var(--bad); } .ok { color: var(--ok); }
-    #board { display: none; padding: 20px; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
-    .row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 12px; background: var(--panel-2); border-radius: 8px; font-size: 22px; margin-top: 6px; }
-    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
-    h2 { font: 600 26px/1.2 'Manrope', system-ui, sans-serif; margin: 0 0 8px; }
+    .rp-pair [hidden] { display: none !important; }
     /* WALK2-RP-20: a 4K TV showed the 1080p board at a quarter of the screen. */
-    @media (min-width: 2500px) { #board { padding: 40px; } .grid { grid-template-columns: repeat(auto-fit, minmax(600px, 1fr)); gap: 32px; } .row { font-size: 44px; padding: 18px 24px; } h2 { font-size: 52px; } #board .t-cap { font-size: 28px; } .panel { padding: 36px; } }
-    #net { position: fixed; left: 0; right: 0; bottom: 0; padding: 10px; text-align: center; background: var(--bad); color: #fff; display: none; font-weight: 600; }
+    @media (min-width: 2500px) { #board .tv-v { font-size: 120px; } #board h1 { font-size: 64px; } #board .tv-sub { font-size: 30px; } }
   </style>
 </head>
-<body>
-  <main id="pair">
-    <h1>Pair this device</h1>
-    <div class="t-cap">Enter the 6-digit code shown in Admin → Devices, or scan its QR. A code lasts 10 minutes and works once.</div>
-    <div class="panel" id="form-panel">
-      <form id="f"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" aria-label="Pairing code" required><button type="submit">Pair</button></form>
-      <div class="msg" id="msg" role="status"></div>
+<body class="rp-pair">
+  <!-- In the page, under nothing: an offline line pinned to the bottom edge was a sticky footer on a tablet. -->
+  <div id="net" class="rp-net" role="alert" hidden>No network. The board will update when it is back.</div>
+  <main id="pair" class="rp-frame">
+    <header class="rp-kh">
+      <span class="rp-mark" aria-hidden="true"></span>
+      <div class="rp-who"><b>Pair this device</b><span>RAW Factory · not paired</span></div>
+      <span class="rp-clock" data-clock></span>
+    </header>
+    <div class="rp-body" id="form-panel">
+      <p class="rp-eyebrow">This device is not paired</p>
+      <p class="rp-lead">Enter the 6-digit code from Admin → Devices, or scan its QR.</p>
+      <form id="f" class="rp-body" style="padding:0;gap:18px">
+        <div class="rp-boxes" id="boxes">
+          <span class="rp-box"></span><span class="rp-box"></span><span class="rp-box"></span><span class="rp-box"></span><span class="rp-box"></span><span class="rp-box"></span>
+          <input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="\d{6}" aria-label="Pairing code" required>
+          <span class="rp-ring" aria-hidden="true"></span>
+        </div>
+        <div class="rp-keys" id="keys" role="group" aria-label="Keypad">
+          <button type="button" class="rp-key" data-k="1">1</button><button type="button" class="rp-key" data-k="2">2</button><button type="button" class="rp-key" data-k="3">3</button>
+          <button type="button" class="rp-key" data-k="4">4</button><button type="button" class="rp-key" data-k="5">5</button><button type="button" class="rp-key" data-k="6">6</button>
+          <button type="button" class="rp-key" data-k="7">7</button><button type="button" class="rp-key" data-k="8">8</button><button type="button" class="rp-key" data-k="9">9</button>
+          <button type="button" class="rp-key fn" data-k="clear">Clear</button><button type="button" class="rp-key" data-k="0">0</button><button type="button" class="rp-key fn" data-k="back" aria-label="Delete the last digit">Back</button>
+        </div>
+        <button type="submit" class="rp-pill rp-pill--blue rp-go">Pair</button>
+      </form>
+      <p class="rp-msg" id="msg" role="status"></p>
+      <p class="rp-note">A code lasts 10 minutes and works once.</p>
     </div>
-    <div class="panel" id="paired" style="display:none"></div>
+    <div class="rp-body" id="paired" hidden></div>
   </main>
-  <div id="board"></div>
-  <div id="net">No network. The board will update when it is back.</div>
+  <div id="board" class="rp-tv" hidden></div>
   <script src="/pair.js"></script>
 </body>
 </html>

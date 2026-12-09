@@ -764,7 +764,11 @@
   function netBanner() {
     var b = document.getElementById('fo-net');
     if (!navigator.onLine) {
-      if (!b) { b = document.createElement('div'); b.id = 'fo-net'; b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483600;padding:10px 16px;background:#b3261e;color:#fff;font:600 16px/1.3 var(--font-ui);text-align:center'; document.body.appendChild(b); }
+      if (!b) { b = document.createElement('div'); b.id = 'fo-net'; b.setAttribute('role', 'alert'); b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483600;padding:10px 16px;background:#b3261e;color:#fff;font:600 16px/1.3 var(--font-ui);text-align:center'; document.body.appendChild(b); }
+      // RP-NEW-UI: on a kiosk the line sits in the page under the station's header, never pinned to the
+      // bottom edge of a tablet (rp-new-ui.css .rp-net-top).
+      var kh = document.getElementById('ra-kiosk-head');
+      if (kh && b.previousElementSibling !== kh) { b.className = 'rp-net-top'; kh.insertAdjacentElement('afterend', b); }
       var msg = 'No network: read-only. Nothing can be completed until the network is back.';
       if (b.textContent !== msg) b.textContent = msg;
     } else if (b) b.remove();
@@ -816,9 +820,32 @@
       if (!R.nav.length) { toast('This kiosk is for ' + want[1] + ' at ' + K.station + ', which your role cannot open. Ask an admin.', 'bad'); return; }
       var orig = window.navTo;
       window.navTo = function (k, ref) { if (k !== K.screen) { toast('This tablet is locked to ' + want[1] + ' at ' + K.station + '.', 'warn'); return; } return orig(k, ref); };
-      var tag = document.createElement('div'); // WALK2-RP-19: the tag sat on top of Ruh and Ask Ruh at the top right; it sits at the bottom left now.
-      tag.style.cssText = 'position:fixed;left:0;bottom:0;z-index:2147483500;padding:6px 12px;background:#111;color:#fff;font:600 13px/1.2 var(--font-ui);border-top-right-radius:8px;pointer-events:none';
-      tag.textContent = 'Kiosk · ' + K.station + ' · ' + want[1]; document.body.appendChild(tag);
+      // RP-NEW-UI: the kiosk's own header, as the RAC Console Factory prototype's "09 Floor kiosk" draws it:
+      // the mark, the station, the screen and device, who is signed in with a way to sign out, online, the
+      // clock. It replaces the desk's top bar and the WALK2-RP-19 tag, which was pinned to the bottom-left
+      // corner: on a tablet that is a sticky footer, and it said less than this header does.
+      var head = document.createElement('header'); head.id = 'ra-kiosk-head';
+      var dv; try { dv = JSON.parse(localStorage.getItem('ra.device') || 'null'); } catch (e) { dv = null; }
+      head.innerHTML = '<span class="rp-mark" aria-hidden="true"></span>' +
+        '<div class="rp-who"><b>' + escHtml(K.station) + '</b><span>Kiosk · ' + escHtml(want[1]) + (dv && dv.name ? ' · ' + escHtml(dv.name) : '') + ' · ' + escHtml(R.user || '') + '</span></div>' +
+        '<span class="rp-on"><span class="rp-dot" data-k-dot></span><span data-k-net>Online</span></span>' +
+        '<span class="rp-clock" data-k-clock></span>' +
+        '<button type="button" class="rp-pill rp-pill--ghost" id="ra-kiosk-out">Sign out</button>';
+      head.querySelector('#ra-kiosk-out').onclick = function () { clearInterval(kT); head.remove(); var o = document.getElementById('ra-logout'); if (o) o.click(); };
+      // The shell redraws its frame (#app) after sign-in; the header goes back on top of whatever .main is now.
+      var place = function () {
+        var main = document.querySelector('#app .main') || document.querySelector('.main');
+        if (main && head.parentNode !== main) main.insertBefore(head, main.firstChild);
+        else if (main && main.firstChild !== head) main.insertBefore(head, main.firstChild);
+      };
+      var kTick = function () {
+        if (!session) { clearInterval(kT); head.remove(); return; }
+        place();
+        var on = navigator.onLine, c = head.querySelector('[data-k-clock]');
+        head.querySelector('[data-k-dot]').classList.toggle('off', !on); head.querySelector('[data-k-net]').textContent = on ? 'Online' : 'Offline';
+        if (c) c.textContent = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+      };
+      var kT = setInterval(kTick, 1000); kTick();
       orig(K.screen);
       netBanner();
     }, 500);

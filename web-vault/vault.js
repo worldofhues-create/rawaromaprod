@@ -562,7 +562,7 @@
     var ended = sessionEndedNote ? h('p', { class: 'sub', role: 'status', id: 'vault-ended' }, ['Your session ended for security; sign in again.']) : null;
     sessionEndedNote = false;
     var card = h('div', { class: 'login-card' }, [
-      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-ink.png" alt="RAW Aromachem"></span>'),
+      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>'),
       h('h1', { class: 'mark' }, ['Vault']),
       h('p', { class: 'sub' }, ['Raw Aromachem formula access.']),
       ended,

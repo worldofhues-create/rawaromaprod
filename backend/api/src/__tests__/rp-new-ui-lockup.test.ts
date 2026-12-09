@@ -24,6 +24,16 @@ for (const dir of ['web', 'web-vault', 'web-platform']) {
     const h = sha(`${dir}/logo/rac-lockup-shell-fluke-ink.png`);
     assert.ok(!h.startsWith(OLD_LOCKUP_PREFIX), `${dir} still ships the FRAGRANCE ARCHITECTS lockup`);
     assert.equal(h, NEW_LOCKUP);
-    assert.match(readFileSync(join(root, dir, 'index.html'), 'utf8'), /data-logo="\/logo\/rac-lockup-shell-fluke-ink\.png"/);
+  });
+  /* Part 2: the welcome is now RAC OS's Console Entry preloader, ported. It draws the lockup itself from the white
+     mark (`data-logo`), "RAC" and Entry's line, so no picture of any lockup line can come back through it. */
+  test(`${dir}: the welcome is RAC OS's Entry preloader, drawn from the white mark, with no FRAGRANCE ARCHITECTS`, () => {
+    assert.match(readFileSync(join(root, dir, 'index.html'), 'utf8'), /data-logo="\/logo\/rac-icon-shell-fluke-white\.png"/);
+    const pre = readFileSync(join(root, dir, 'rac-preload.js'), 'utf8');
+    assert.equal(pre, readFileSync(join(root, 'web/rac-preload.js'), 'utf8'), 'the same welcome in all three consoles');
+    assert.match(pre, /'BECAUSE EVERY GREAT FRAGRANCE', 'STARTS RAW\.'/);
+    assert.match(pre, /'Raw Aroma Chem'/);
+    assert.doesNotMatch(pre, /FRAGRANCE ARCHITECTS|Hue Cycle/i);
+    assert.match(pre, /lock: 4900, lockOut: 6900, desc: 7300, sheen: 8500, out: 9800/, "Entry's first-visit timings");
   });
 }

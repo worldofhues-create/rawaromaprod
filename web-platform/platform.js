@@ -318,7 +318,7 @@
       err.textContent = 'Sign-in is not switched on here yet. Ask your administrator.';
     }
     var card = h('div', { class: 'login-card' }, [
-      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-ink.png" alt="RAW Aromachem"></span>'),
+      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>'),
       h('h1', { class: 'mark' }, ['Platform']),
       h('p', { class: 'sub' }, ['Raw Aromachem platform operations.']),
       goBtn, err,

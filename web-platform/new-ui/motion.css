@@ -1,0 +1,264 @@
+/* PLAT-2B: THE LIBRARY'S MOTION. Every @keyframes a console may run, and the one rule that stills them.
+ *
+ * WHAT IS HERE. The 40 motions of registry.json, each declared once as rl-<name> with the
+ * frames the design prototype wrote (RAC Component Motion Library v8, L14 to L78). They are
+ * not retyped from memory: packages/ui/test/motion.test.mjs compares every one with the frozen
+ * recording of the prototype (test/fixtures/v8-registry.json), and pnpm check:ui compares the
+ * recording with the design file. A console never declares motion of its own (check:ui rule 2);
+ * a new motion is a registry entry first.
+ *
+ * The consoles build from v7, and v7 writes the same 65 @keyframes on the same lines; that is
+ * not taken on trust either: packages/ui/test/motion-v7.test.mjs reads the v7 file and compares
+ * every one with this sheet, in both directions.
+ *
+ * ONE @keyframes PER MOTION. The prototype writes 25 of them twice, as <name>A and <name>B, so
+ * that flipping the name replays the animation. The two are the same frames (the recording's
+ * twinSame, asserted by the test), so the second copy carries nothing; replaying is the
+ * component's business, not a second declaration.
+ *
+ * The frames keep the prototype's own values, the three colours included (rl-dot, rl-rowIn and
+ * rl-pin paint Horizon Blue, Blue Haze and Bench White). A var() there would be tidier and
+ * would stop the test comparing these frames with the recording character for character.
+ *
+ * THE BLANKET, at the end, and why it is not a list: see the comment above it.
+ */
+
+@keyframes rl-mv{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--dx,0px),var(--dy,0px))}}
+@keyframes rl-spin{to{transform:rotate(360deg)}}
+@keyframes rl-breathe{0%,100%{transform:scale(.92)}50%{transform:scale(1.06)}}
+@keyframes rl-morph{0%,100%{border-radius:42% 58% 63% 37%/41% 44% 56% 59%}33%{border-radius:63% 37% 41% 59%/55% 61% 39% 45%}66%{border-radius:37% 63% 52% 48%/63% 38% 62% 37%}}
+@keyframes rl-ring{0%{transform:scale(.7);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+@keyframes rl-shimmer{from{background-position:-200% 0}to{background-position:200% 0}}
+@keyframes rl-blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+@keyframes rl-eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes rl-chev{0%,100%{opacity:.2}50%{opacity:1}}
+@keyframes rl-pop{0%{transform:scale(1)}40%{transform:scale(1.22)}70%{transform:scale(.94)}100%{transform:scale(1)}}
+@keyframes rl-focus{0%{filter:blur(10px);opacity:.2;transform:translateY(8px)}100%{filter:blur(0);opacity:1;transform:none}}
+@keyframes rl-dot{0%{transform:scale(1)}30%{transform:scale(2.8);background:#2F5DFF;opacity:1}100%{transform:scale(1)}}
+@keyframes rl-grow{from{width:0}to{width:100%}}
+@keyframes rl-fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes rl-fadeOut{from{opacity:1}to{opacity:0}}
+@keyframes rl-pop2{0%{transform:scale(0);opacity:0}60%{transform:scale(1.2);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes rl-skel{0%,100%{opacity:.55}50%{opacity:.8}}
+@keyframes rl-indet{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@keyframes rl-halo{0%{transform:scale(1);opacity:.55}100%{transform:scale(2.6);opacity:0}}
+@keyframes rl-bondL{0%{transform:translate(-14px,8px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rl-bondR{0%{transform:translate(14px,-8px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes rl-typing{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-3px);opacity:1}}
+@keyframes rl-rowIn{0%{opacity:0;transform:translateY(-12px);background:rgba(201,213,255,.6)}40%{opacity:1;transform:none;background:rgba(201,213,255,.45)}100%{background:transparent}}
+@keyframes rl-bubbleIn{0%{opacity:0;transform:translateY(60px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes rl-plIn{0%{opacity:0;filter:blur(12px);letter-spacing:.9em}100%{opacity:1;filter:blur(0);letter-spacing:.34em}}
+@keyframes rl-plOut{to{opacity:0;filter:blur(8px)}}
+@keyframes rl-plHello{0%{opacity:0;filter:blur(10px);transform:translateY(10px)}22%,72%{opacity:1;filter:blur(0);transform:none}100%{opacity:0;filter:blur(8px);transform:translateY(-8px)}}
+@keyframes rl-plHalfL{0%{opacity:0;transform:translate(-46px,26px)}100%{opacity:1;transform:none}}
+@keyframes rl-plHalfR{0%{opacity:0;transform:translate(46px,-26px)}100%{opacity:1;transform:none}}
+@keyframes rl-plRise{0%{opacity:0;transform:translateY(110%)}100%{opacity:1;transform:none}}
+@keyframes rl-plLockOut{to{opacity:0;transform:translateY(-14px);filter:blur(6px)}}
+@keyframes rl-plWord{0%{opacity:0;transform:translateY(50%);filter:blur(8px)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes rl-plSheen{0%{background-position:150% 0}100%{background-position:-100% 0}}
+@keyframes rl-plLine{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rl-plCurtain{0%{opacity:1}100%{opacity:0;transform:scale(1.03)}}
+@keyframes rl-plSweep{0%{transform:translateX(-60%) rotate(18deg);opacity:0}20%{opacity:.9}100%{transform:translateX(160%) rotate(18deg);opacity:0}}
+@keyframes rl-plDrift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(4%,-3%) scale(1.08)}}
+@keyframes rl-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+@keyframes rl-pin{to{background:#FFFFFF}}
+@keyframes rl-rip{0%{transform:scale(0);opacity:.55}100%{transform:scale(1);opacity:0}}
+
+/* ---- THE CONSOLE KIT: THE PROTOTYPES' OWN NAMES (CONSOLE-KIT; D-6, LD-38, LD-44) ------------
+ *
+ * The 72 @keyframes the console prototypes run, under the names they run them by: the Sales Desk
+ * (Agent Desk v2 in force) for rac*, srWide; Console Entry for pl*A, en*, mv; Admin for the 12 Nov
+ * additions every engine console carries (racKP, racKR, racGrowY, racWipe, ac*); Studio for stIn.
+ *
+ * WHY NOT rl-<name>. The parity gate (apps/e2e/tools/parity-measure.mjs, LD-25) compares an
+ * element's animation-name with the prototype's, and then the @keyframes that name resolves to on
+ * each side. Renamed, every moving element of every console would be a motion finding, and the
+ * owner's order is zero findings. So these keep the prototypes' names, and the proof that each is
+ * the prototype's frame for frame is test/fixtures/console-kit.json, recorded from the design
+ * folder by scripts/record-console-kit.mjs and compared with this sheet by test/motion.test.mjs.
+ *
+ * Some are the library's motions under a second name (plInA is rl-plIn's frames; racSpin is
+ * rl-spin's). They are kept twice on purpose: a name is what the gate matches.
+ *
+ * TWO NAMES ARE THE MOTION LIBRARY'S, NOT THE ENTRY'S (ZERO-CONSOLE-KIT, lead's ruling of 14 Nov
+ * 2026: the versioned motion file governs a shared name). `mv` is v7's `var(--dx,0px)` and
+ * `plCurtainA` is v7's, without the Entry's `visibility:hidden`. The parity gate compares every
+ * console's build with v7 by name, so with the Entry's frames here every console's run exited 1 on
+ * two findings. The Entry, HQ, Onboarding, Refunds, the messages gallery and Reports redefine a shared
+ * name for their own elements; those frames are src/console/own-motion.js, mounted only on their pages
+ * (OwnMotion), so the Entry's curtain still ends hidden and lets the sign-in under it take the pointer.
+ *
+ * Twins (racFocusA/B, racRowA/B, racPfA/B, racKPA/B, racKRA/B, enShakeA/B, enFocusA/B,
+ * enBubbleA/B) are both declared, as the prototypes declare both: a component flips the name to
+ * replay the motion, and the gate sees whichever one is running.
+ *
+ * Nothing in a console declares any of these (check:ui rule 2); registry.json `kit.motions` lists
+ * them, and the reduced-motion blanket below covers them like every other motion.
+ */
+@keyframes racBlink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(0.1)}}
+@keyframes racIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes racSpin{to{transform:rotate(360deg)}}
+@keyframes racBreathe{0%,100%{transform:scale(.92)}50%{transform:scale(1.06)}}
+@keyframes racRing{0%{transform:scale(.8);opacity:.7}100%{transform:scale(1.9);opacity:0}}
+@keyframes racTyping{0%,60%,100%{transform:translateY(0);opacity:.4}30%{transform:translateY(-3px);opacity:1}}
+@keyframes racRowIn{0%{opacity:0;transform:translateY(-12px);background:rgba(201,213,255,.6)}40%{opacity:1;transform:none;background:rgba(201,213,255,.45)}100%{background:transparent}}
+@keyframes racBubble{0%{opacity:0;transform:translateY(40px) scale(.96)}100%{opacity:1;transform:none}}
+@keyframes racPop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.2);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes racFocusA{0%{filter:blur(10px);opacity:.2;transform:translateY(8px)}100%{filter:blur(0);opacity:1;transform:none}}
+@keyframes racFocusB{0%{filter:blur(10px);opacity:.2;transform:translateY(8px)}100%{filter:blur(0);opacity:1;transform:none}}
+@keyframes racEq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+@keyframes racLoad{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes racMark{0%,100%{opacity:.35;transform:scale(.94)}50%{opacity:1;transform:scale(1)}}
+@keyframes racPg{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes racRowA{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes racRowB{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+@keyframes racPfA{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes racPfB{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes racOvP{0%{box-shadow:0 0 0 0 rgba(47,93,255,.45)}100%{box-shadow:0 0 0 10px rgba(47,93,255,0)}}
+@keyframes racOvIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes racMv{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--dx),var(--dy))}}
+@keyframes srWide{0%{width:244px;opacity:.6}100%{width:min(640px, calc(100% - 32px));opacity:1}}
+@keyframes racLive{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+@keyframes racTw{0%,100%{opacity:1}50%{opacity:.55}}
+@keyframes racBreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.86)}}
+@keyframes racDotP{0%{box-shadow:0 0 0 0 rgba(47,93,255,.5)}100%{box-shadow:0 0 0 10px rgba(47,93,255,0)}}
+@keyframes racInL{from{transform:translateX(-24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes racVid{from{width:0}to{width:100%}}
+@keyframes racFade{from{opacity:0}to{opacity:1}}
+@keyframes plInA{0%{opacity:0;filter:blur(12px);letter-spacing:.9em}100%{opacity:1;filter:blur(0);letter-spacing:.34em}}
+@keyframes plOutA{to{opacity:0;filter:blur(8px)}}
+@keyframes plHelloA{0%{opacity:0;filter:blur(10px);transform:translateY(10px)}22%,72%{opacity:1;filter:blur(0);transform:none}100%{opacity:0;filter:blur(8px);transform:translateY(-8px)}}
+@keyframes plHalfLA{0%{opacity:0;transform:translate(-46px,26px)}100%{opacity:1;transform:none}}
+@keyframes plHalfRA{0%{opacity:0;transform:translate(46px,-26px)}100%{opacity:1;transform:none}}
+@keyframes plRiseA{0%{opacity:0;transform:translateY(110%)}100%{opacity:1;transform:none}}
+@keyframes plLockOutA{to{opacity:0;transform:translateY(-14px);filter:blur(6px)}}
+@keyframes plWordA{0%{opacity:0;transform:translateY(50%);filter:blur(8px)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes plSheenA{0%{background-position:150% 0}100%{background-position:-100% 0}}
+@keyframes plLineA{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes plCurtainA{0%{opacity:1}100%{opacity:0;transform:scale(1.03)}}
+@keyframes plSweep{0%{transform:translateX(-60%) rotate(18deg);opacity:0}20%{opacity:.9}100%{transform:translateX(160%) rotate(18deg);opacity:0}}
+@keyframes plDrift{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(4%,-3%) scale(1.08)}}
+@keyframes mv{0%,100%{transform:translate(0,0)}50%{transform:translate(var(--dx,0px),var(--dy,0px))}}
+@keyframes enRise{0%{opacity:0;transform:translateY(28px) scale(.98);filter:blur(6px)}100%{opacity:1;transform:none;filter:blur(0)}}
+@keyframes enFade{from{opacity:0}to{opacity:1}}
+@keyframes enShakeA{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+@keyframes enShakeB{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
+@keyframes enFocusA{0%{opacity:.2;filter:blur(10px);transform:translateY(8px)}100%{opacity:1;filter:blur(0);transform:none}}
+@keyframes enFocusB{0%{opacity:.2;filter:blur(10px);transform:translateY(8px)}100%{opacity:1;filter:blur(0);transform:none}}
+@keyframes enBubbleA{0%{opacity:0;transform:translateY(40px) scale(.97)}100%{opacity:1;transform:none}}
+@keyframes enBubbleB{0%{opacity:0;transform:translateY(40px) scale(.97)}100%{opacity:1;transform:none}}
+@keyframes enPop{0%{transform:scale(0);opacity:0}60%{transform:scale(1.15);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes enSpin{to{transform:rotate(360deg)}}
+@keyframes enCaret{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes enBar{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes enOut{to{opacity:0;visibility:hidden}}
+@keyframes enMarkGo{0%{transform:scale(1);opacity:1}100%{transform:scale(.4);opacity:0}}
+@keyframes enReveal{0%{clip-path:circle(0% at 50% 50%)}100%{clip-path:circle(150% at 50% 50%)}}
+@keyframes enSheen{0%{background-position:150% 0}100%{background-position:-100% 0}}
+@keyframes acIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes acFade{from{opacity:0}to{opacity:1}}
+@keyframes acSk{0%{background-position:-200px 0}100%{background-position:200px 0}}
+@keyframes acPulse{0%,100%{opacity:1}50%{opacity:.35}}
+@keyframes acDrawer{from{transform:translateX(24px);opacity:0}to{transform:none;opacity:1}}
+@keyframes racWipe{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes racKPA{0%{opacity:0;transform:translateY(10px);filter:blur(6px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes racKPB{0%{opacity:0;transform:translateY(10px);filter:blur(6px)}100%{opacity:1;transform:none;filter:none}}
+@keyframes racKRA{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes racKRB{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes racGrowY{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+/* KIT-2: Studio's own entry motion (RAC Console Studio.dc.html L13). Its frames are acIn's and racIn's;
+   it is declared under its own name because the gate matches the name (Studio's review screen). */
+@keyframes stIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ---- THE ADDENDUM: TWO MOTIONS THE LIBRARY DOES NOT DRAW (UX-3, 17 Nov 2026; the owner: "do it") ----
+ *
+ * The Component Motion Library has no screen PUSHED from the side and no sheet RISING from the bottom
+ * edge as keyframes; a phone needs both. They are declared here ONCE, in the library's own values
+ * (MOTION-ADDENDUM.md beside this file says which library component each value is read from), and
+ * every screen uses these names: nobody writes a second push or a second sheet
+ * (test/motion-addendum.test.mjs). Transform and opacity only. src/native/motion.js holds the
+ * durations and curves that go with them.
+ *
+ *   racPushIn / racPushOut      the pushed screen: in from the trailing edge, and the exact reverse on back
+ *   racPushUnder / racPushBack  the screen under it: recedes while the push covers it, returns on back
+ *   racSheetIn / racSheetOut    the sheet: up from the bottom edge, and the exact reverse on close
+ *   racScrimIn / racScrimOut    the scrim over what is underneath (the dim), and each motion's reduced form
+ *
+ * No A/B twins: the library writes a twin where ONE name is replayed on a mounted element. Here an
+ * element's name alternates (In, Out; Under, Back), and a change of name replays by itself.
+ */
+@keyframes racPushIn{from{transform:translateX(105%)}to{transform:none}}
+@keyframes racPushOut{from{transform:none}to{transform:translateX(105%)}}
+@keyframes racPushUnder{from{transform:none}to{transform:scale(.96)}}
+@keyframes racPushBack{from{transform:scale(.96)}to{transform:none}}
+@keyframes racSheetIn{from{transform:translateY(100%)}to{transform:none}}
+@keyframes racSheetOut{from{transform:none}to{transform:translateY(100%)}}
+@keyframes racScrimIn{from{opacity:0}to{opacity:1}}
+@keyframes racScrimOut{from{opacity:1}to{opacity:0}}
+/* THE ADDENDUM'S REDUCED FORM: A FADE. The blanket below stills every animation (.01ms), which for a
+ * whole screen arriving is a jump. The library's own reduced rule is "opacity 120ms linear": state
+ * still changes, as a short fade, and nothing travels. So an element that carries one of the two
+ * motions (`data-rac-motion`, set by the kit's pieces, never by a screen) fades for 120 ms instead,
+ * and the screen underneath does not move at all. More specific than the blanket, so it wins. */
+@media (prefers-reduced-motion: reduce){
+  [data-rac-motion$="-in"]{animation-name:racScrimIn !important;animation-duration:120ms !important;animation-timing-function:linear !important}
+  [data-rac-motion$="-out"]{animation-name:racScrimOut !important;animation-duration:120ms !important;animation-timing-function:linear !important}
+}
+html[data-rl-motion="reduced"] [data-rac-motion$="-in"]{animation-name:racScrimIn !important;animation-duration:120ms !important;animation-timing-function:linear !important}
+html[data-rl-motion="reduced"] [data-rac-motion$="-out"]{animation-name:racScrimOut !important;animation-duration:120ms !important;animation-timing-function:linear !important}
+
+/* ---- REDUCED MOTION: ONE BLANKET, NOT A LIST ----------------------------------------------
+ *
+ * The selector is `*`. A list of the things that move is wrong the first time somebody adds
+ * something that moves, and apps/web/app/reduced-motion.css records what that cost: a dock
+ * button nobody had listed lifted on hover with an overshoot curve, Playwright could never
+ * click it, and it took four sessions to find. A universal selector cannot be incomplete.
+ *
+ * What it does, line by line:
+ *
+ *   animation-duration .01ms    not `animation:none`, which throws away fill-mode:forwards and
+ *                               with it the END STATE (the preloader's rl-plIn would stay at
+ *                               opacity 0). Not 0s either: several engines skip animationend
+ *                               at zero, and a component may wait on that event.
+ *   animation-iteration-count 1 an infinite loop at .01ms is not stillness, it is the same
+ *                               loop a hundred thousand times a second.
+ *   animation-delay 0s          an inline stagger outranks a sheet unless this is !important;
+ *                               without it the cascade survives, only faster.
+ *   transition opacity 120ms    the prototype's own reduced rule (v8 L1166): state still
+ *                               changes, as a short fade, and nothing travels.
+ *   scroll-behavior auto        a smooth scroll is motion too.
+ *
+ * Every line is !important, so it wins over a component's sheet and over an inline style. The
+ * one thing that could beat it is a library sheet that writes its own animation or transition
+ * with !important; motion.test.mjs reads every sheet under src/ and fails on that, and
+ * motion-browser.test.mjs runs all 40 motions in a browser and looks at what is still moving.
+ *
+ * It applies twice, written the same: under the operating system's setting, and under the
+ * per-person switch the prototype draws (MOTION Full / Reduced), html[data-rl-motion="reduced"].
+ * The switch can only ask for less. There is no rule for data-rl-motion="full", so it cannot
+ * undo what the operating system asked for.
+ *
+ * These two rules stay the LAST two in the file.
+ */
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after, *::backdrop{
+    animation-duration:.01ms !important;
+    animation-iteration-count:1 !important;
+    animation-delay:0s !important;
+    transition:opacity 120ms linear !important;
+    scroll-behavior:auto !important;
+  }
+}
+html[data-rl-motion="reduced"],
+html[data-rl-motion="reduced"]::before,
+html[data-rl-motion="reduced"]::after,
+html[data-rl-motion="reduced"] *,
+html[data-rl-motion="reduced"] *::before,
+html[data-rl-motion="reduced"] *::after,
+html[data-rl-motion="reduced"] *::backdrop{
+  animation-duration:.01ms !important;
+  animation-iteration-count:1 !important;
+  animation-delay:0s !important;
+  transition:opacity 120ms linear !important;
+  scroll-behavior:auto !important;
+}
