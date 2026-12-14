@@ -834,7 +834,7 @@ function backupRig(opt: { bytes?: number; list?: string } = {}) {
   writeFileSync(join(dir, 'list.txt'), `${opt.list ?? ';\n; Archive\n1; 0 0 TABLE public t owner\n2; 0 0 TABLE DATA public t owner'}\n`);
   stub(bin, 'pg_dump', `echo "pg_dump $2" >> "${calls}"\nhead -c ${opt.bytes ?? 600000} /dev/zero > "$4"`);
   stub(bin, 'pg_restore', `echo "pg_restore $1" >> "${calls}"\ncat "${join(dir, 'list.txt')}"`);
-  stub(bin, 'aws', `echo "aws $*" >> "${calls}"`);
+  stub(bin, 'aws', `echo "aws $*" >> "${calls}"\n[ "$1 $2" = 'sts get-caller-identity' ] && echo 111122223333\nexit 0`);
   const run = (extra: Record<string, string> = {}) => {
     const r = spawnSync('bash', [BACKUP], { encoding: 'utf8', env: { PATH: `${bin}:/usr/bin:/bin`, RAWPROD_BACKUP_ENVFILE: join(dir, 'migrate.env'), ...extra } });
     return { code: r.status, out: r.stdout, err: r.stderr };
@@ -846,10 +846,10 @@ test('rawprod-backup.sh: dump, read back, upload, one line for ship.sh, and the 
   const b = backupRig();
   const x = b.run();
   assert.equal(x.code, 0, x.err);
-  assert.match(x.out, /^rawprod-backup OK bucket=alembic-backups-859485559854-usw2 key=rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump bytes=600000 sha256=[0-9a-f]{64} entries=2 tables=1$/m);
+  assert.match(x.out, /^rawprod-backup OK bucket=alembic-backups-111122223333-ap-southeast-2 key=rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump bytes=600000 sha256=[0-9a-f]{64} entries=2 tables=1$/m);
   const c = b.calls();
   assert.ok(c.indexOf('pg_dump') < c.indexOf('pg_restore --list') && c.indexOf('pg_restore --list') < c.indexOf('aws s3 cp'), 'dump, read back, then upload');
-  assert.match(c, /aws s3 cp --only-show-errors --sse AES256 \S+ s3:\/\/alembic-backups-859485559854-usw2\/rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump/);
+  assert.match(c, /aws s3 cp --only-show-errors --sse AES256 \S+ s3:\/\/alembic-backups-111122223333-ap-southeast-2\/rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump/);
   assert.doesNotMatch(`${x.out}${x.err}`, /not-a-real-secret/);
 });
 

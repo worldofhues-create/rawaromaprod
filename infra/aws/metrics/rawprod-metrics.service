@@ -6,6 +6,8 @@ After=network-online.target
 Type=oneshot
 User=rawprod
 Group=rawprod
+# RP-OPS: PID1 reads the root-only owner URL file and passes DATABASE_URL in; the rawprod user cannot read it.
+EnvironmentFile=/etc/rawprod/migrate.env
 ExecStart=/usr/local/lib/rawaroma/rawprod-metrics.sh
 StandardOutput=append:/var/log/rawprod/metrics.log
 StandardError=append:/var/log/rawprod/metrics.log

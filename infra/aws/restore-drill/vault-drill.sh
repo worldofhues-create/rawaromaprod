@@ -1,23 +1,34 @@
 #!/usr/bin/env bash
 # G7 weekly restore drill for vault-pg (FINAL_OS §36). Runs on the vault box (role rawprod-vault-app, policy vault-ops).
 #   1. restore-db-instance-to-point-in-time --use-latest-restorable-time -> vault-drill-<ts> (single-AZ db.t4g.micro,
-#      same private subnet group, SG and parameter group; storage stays on the vault-storage CMK)
+#      the subnet group, SGs and parameter group read from vault-pg itself; storage stays on vault-pg's CMK)
 #   2. connect as ra_vault_owner (the restored copy keeps the source's roles), compare the table count and every
 #      table's exact row count with live vault-pg
 #   3. evidence JSON -> s3://<backups>/restore-drills/vault/<ts>.json; delete the drill instance (always, via trap),
 #      skip-final-snapshot and delete-automated-backups
 set -euo pipefail
-export AWS_DEFAULT_REGION=us-west-2 PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem PGSSLMODE=verify-full
-BUCKET=alembic-backups-859485559854-usw2
+# RP-OPS: nothing below names an account, a region or a host. The 2026-12 move to a new account left the
+# old account's bucket, host and secret ARN hard-coded here, so every run failed on a service control policy.
+# Region: AWS_DEFAULT_REGION / AWS_REGION, else ap-southeast-2.
+# Bucket: RAWPROD_BACKUP_BUCKET, else alembic-backups-<this account>-<region>. Source URL: FORMULA_DATABASE_URL
+# in vault-migrate.env (the ra_vault_owner URL).
+export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-${AWS_REGION:-ap-southeast-2}}"
+export PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem PGSSLMODE=verify-full
+ENVFILE="${VAULT_DRILL_ENVFILE:-/etc/rawprod/vault-migrate.env}"
+SRC_DB="${VAULT_DB_INSTANCE:-vault-pg}"
+BUCKET="${RAWPROD_BACKUP_BUCKET:-alembic-backups-$(aws sts get-caller-identity --query Account --output text)-$AWS_DEFAULT_REGION}"
 TS=$(date -u +%Y%m%dT%H%M%SZ); ID=vault-drill-$(date -u +%Y%m%d%H%M); W=$(mktemp -d); START=$(date +%s)
-SRC=$(aws ssm get-parameter --name /rawaroma/vault/MIGRATE_FORMULA_DATABASE_URL --with-decryption --query Parameter.Value --output text)
+SRC=$(grep -E '^FORMULA_DATABASE_URL=' "$ENVFILE" | head -1 | cut -d= -f2-)
+[ -n "$SRC" ] || { echo "vault-drill: $ENVFILE has no FORMULA_DATABASE_URL" >&2; exit 1; }
 cleanup(){ aws rds delete-db-instance --db-instance-identifier "$ID" --skip-final-snapshot --delete-automated-backups >/dev/null 2>&1 || true; rm -rf "$W"; }
 trap cleanup EXIT
-RT=$(aws rds describe-db-instances --db-instance-identifier vault-pg --query 'DBInstances[0].LatestRestorableTime' --output text)
-aws rds restore-db-instance-to-point-in-time --source-db-instance-identifier vault-pg --target-db-instance-identifier "$ID" \
+read -r RT SUBNETS PARAMS SGS <<<"$(aws rds describe-db-instances --db-instance-identifier "$SRC_DB" \
+  --query 'DBInstances[0].[LatestRestorableTime,DBSubnetGroup.DBSubnetGroupName,DBParameterGroups[0].DBParameterGroupName,join(`,`,VpcSecurityGroups[].VpcSecurityGroupId)]' --output text)"
+[ -n "$RT" ] && [ -n "$SUBNETS" ] && [ -n "$PARAMS" ] && [ -n "$SGS" ] && [ "$RT" != None ] || { echo "vault-drill: could not read $SRC_DB's restore point, subnet group, parameter group or security groups" >&2; exit 1; }
+aws rds restore-db-instance-to-point-in-time --source-db-instance-identifier "$SRC_DB" --target-db-instance-identifier "$ID" \
   --use-latest-restorable-time --db-instance-class db.t4g.micro --no-multi-az --no-publicly-accessible \
-  --db-subnet-group-name rawprod-vault-private --vpc-security-group-ids sg-05d6f9f3bbdac6404 \
-  --db-parameter-group-name rawprod-vault-pg16 --no-deletion-protection --backup-retention-period 0 \
+  --db-subnet-group-name "$SUBNETS" --vpc-security-group-ids ${SGS//,/ } \
+  --db-parameter-group-name "$PARAMS" --no-deletion-protection --backup-retention-period 0 \
   --tags Key=Project,Value=rawaroma Key=Component,Value=vault Key=Purpose,Value=restore-drill >/dev/null
 aws rds wait db-instance-available --db-instance-identifier "$ID" || aws rds wait db-instance-available --db-instance-identifier "$ID"
 EP=$(aws rds describe-db-instances --db-instance-identifier "$ID" --query 'DBInstances[0].Endpoint.Address' --output text)

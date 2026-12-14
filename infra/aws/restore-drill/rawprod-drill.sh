@@ -7,12 +7,21 @@
 #   4. write the evidence JSON to s3://<backups>/restore-drills/rawprod/<ts>.json, DROP the drill DB (always, via trap)
 # The source is only read. ALEMBIC's database is never touched. Runs as root (reads the master secret).
 set -euo pipefail
-export AWS_DEFAULT_REGION=us-west-2 PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem PGSSLMODE=verify-full
-BUCKET=alembic-backups-859485559854-usw2
-HOST=alembic-pg.creos6e6ye38.us-west-2.rds.amazonaws.com
-MASTER_SECRET='arn:aws:secretsmanager:us-west-2:859485559854:secret:rds!db-f9faedbf-66ea-4e7e-b35f-03322c8d2f1a-o6VENi'
+# RP-OPS: nothing below names an account, a region or a host. The 2026-12 move to a new account left the
+# old account's bucket, host and secret ARN hard-coded here, so every run failed on a service control policy.
+# Region: AWS_DEFAULT_REGION / AWS_REGION, else ap-southeast-2.
+# Bucket: RAWPROD_BACKUP_BUCKET, else alembic-backups-<this account>-<region>. Host and master secret: read
+# from the RDS instance (RAWPROD_DB_INSTANCE, default alembic-pg). Source URL: DATABASE_URL in migrate.env.
+export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-${AWS_REGION:-ap-southeast-2}}"
+export PGSSLROOTCERT=/etc/rawprod/rds-global-bundle.pem PGSSLMODE=verify-full
+ENVFILE="${RAWPROD_DRILL_ENVFILE:-/etc/rawprod/migrate.env}"
+BUCKET="${RAWPROD_BACKUP_BUCKET:-alembic-backups-$(aws sts get-caller-identity --query Account --output text)-$AWS_DEFAULT_REGION}"
+DB_INSTANCE="${RAWPROD_DB_INSTANCE:-alembic-pg}"
+read -r HOST MASTER_SECRET <<<"$(aws rds describe-db-instances --db-instance-identifier "$DB_INSTANCE" --query 'DBInstances[0].[Endpoint.Address,MasterUserSecret.SecretArn]' --output text)"
+[ -n "$HOST" ] && [ "$MASTER_SECRET" != None ] || { echo "rawprod-drill: $DB_INSTANCE has no endpoint or managed master secret" >&2; exit 1; }
 TS=$(date -u +%Y%m%dT%H%M%SZ); DRILL=rawprod_drill_$(date -u +%Y%m%d%H%M%S); W=$(mktemp -d); START=$(date +%s)
-SRC=$(aws ssm get-parameter --name /rawaroma/rawprod/MIGRATE_DATABASE_URL --with-decryption --query Parameter.Value --output text)
+SRC=$(grep -E '^DATABASE_URL=' "$ENVFILE" | head -1 | cut -d= -f2-)
+[ -n "$SRC" ] || { echo "rawprod-drill: $ENVFILE has no DATABASE_URL" >&2; exit 1; }
 SEC=$(aws secretsmanager get-secret-value --secret-id "$MASTER_SECRET" --query SecretString --output text)
 export PGUSER=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["username"])' "$SEC")
 export PGPASSWORD=$(python3 -c 'import json,sys;print(json.loads(sys.argv[1])["password"])' "$SEC"); unset SEC
