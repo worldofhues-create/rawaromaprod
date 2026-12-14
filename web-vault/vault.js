@@ -15,10 +15,15 @@
  * `VAULT_API` (the standalone Vault EC2, every formula/vault route) and `MAIN_API` (the main
  * app box, `/auth/alembic-assertion` + `/me` only — see section 1's header below for why).
  *
- * Visual language: ALEMBIC tokens (alembic-tokens.css) + the component recipes in
- * release/ui/PORTING_GUIDE.md (vault.css). The only permitted departure is the secure-zone
- * banner / reveal-panel (§7 of the addendum names this the one allowed difference: SECURITY
- * CONTEXT, not a separate brand).
+ * Visual language (RP-NEW-UI part 3): RAC OS's new UI, as the design prototype "RAC Console Vault" draws
+ * the Vault and RAC OS's own Vault desk (/studio/vault) builds it. The colours, faces and motion are
+ * @alembic/ui's, copied into new-ui/ (tokens.css, motion.css; VENDORED.json says from where), and
+ * new-ui/rp-vault.css is this console's own sheet over them. The old contract's sheets
+ * (rac-console.css, alembic-tokens.css, vault.css) still load underneath for the panels every RawProd
+ * console shares (Ruh, Ask Ruh, the import panel, focus mode); rp-vault.css points their colour names
+ * at the brand's. The secure-zone strip and the reveal panel stay: SECURITY CONTEXT, not a separate brand.
+ * Only the drawing changed: every call, address, id and step-up rule below is as it was
+ * (e2e/specs/vault/rp-vault-ui.spec.ts holds the rebuild to the calls recorded from the old console).
  */
 (function () {
   'use strict';
@@ -590,44 +595,41 @@
     { id: 'review', label: 'Approve recipes', icon: 'clipCheck', need: 'formula:formula_approval:write' },
   ];
   var formulaNeeded = { count: null };
-  // Quick-access dock (dock.js): at most eight primary destinations, then All sections and Ask
-  // Aria. The Vault holds seven, so the dock is its whole visible list, capped all the same.
-  // The day's work first (an approver's Approve recipes is always on the phone tab bar); audits last.
+  // The ⌘1–9 order (dock.js's model: RaDock.pick caps and orders it). The Vault draws no dock now: the
+  // navigation column lists every screen, and these are the same destinations by keyboard.
+  // The day's work first; audits last.
   var DOCK_ORDER = ['formulas', 'needed', 'recipes', 'review', 'compliance', 'certificates', 'missing', 'audit-access', 'audit-mfg'];
   function dockNav() {
     var v = visibleNav(), keys = RaDock.pick(v.map(function (n) { return n.id; }), DOCK_ORDER, null);
     return keys.map(function (k) { return v.filter(function (n) { return n.id === k; })[0]; });
   }
 
-  /* ---- reference shell kit — vanilla port of rac-console.jsx (BrandMark, rail toggle, QuickDock,
-   * ExpandSheet markup, usePageEnter), the same markup web/shell.js renders; this console shares
-   * no code with it, so the kit is repeated here. Styling is rac-console.css, vendored verbatim. */
+  /* ---- shell kit: the few glyphs the shell draws itself (menu, close, search). This console shares
+   * no code with web/shell.js, so they are repeated here. Styling is new-ui/rp-vault.css. */
   var CI = {
     menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>',
-    collapse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M13.5 6.5 8 12l5.5 5.5"/><path d="M19 5v14"/></svg>',
-    cmd: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 6.6a2.6 2.6 0 1 0-2.6 2.6H9V6.6zM15 6.6a2.6 2.6 0 1 1 2.6 2.6H15V6.6zM9 17.4a2.6 2.6 0 1 1-2.6-2.6H9v2.6zM15 17.4a2.6 2.6 0 1 0 2.6-2.6H15v2.6z"/><rect x="9" y="9.2" width="6" height="5.6"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>',
-    spark: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4l1.7 6 5.9.7-4.4 4 1.3 5.8L12 15.9 7.5 18.9l1.3-5.8-4.4-4 5.9-.7z"/></svg>',
+    search: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10.5 18a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15zM16 16l4.5 4.5"/></svg>',
   };
   function raw(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
-  // BrandMark — the RAW logo (UX-D, release/ui/BRAND_ASSETS.md): reversed art on the ink rail.
-  function brandMark(sub, onInk) {
-    return raw('<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-white.png" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-ink.png" alt=""></span>') + '<span class="bt">Alembic<small>' + sub + '</small></span></span>');
-  }
-  // Rail state, as the reference's useRailToggle: collapsed by default (body.rail-off, the dock is
-  // the navigation); on a phone the rail opens as a drawer (body.rail-open).
+  /* Navigation column, as the prototype's: the whole list from 1180 up, icons only from 760, and under
+   * 760 a drawer the top bar's menu button opens (body.rail-open). Nothing is docked to the bottom edge:
+   * on a phone the old dock was a tab bar pinned there (native-app rule: no pinned footer). */
   var railOpen = false, prevView = null;
+  function isPhone() { return window.innerWidth < 760; }
   function applyRail() {
-    var phone = window.innerWidth <= 1023;
-    document.body.classList.toggle('rail-off', !!session.token && !phone && !railOpen);
+    var phone = isPhone();
+    document.body.classList.remove('rail-off', 'dock-away'); // the old shell's states; never set now
     document.body.classList.toggle('rail-open', !!session.token && phone && railOpen);
+    document.body.classList.toggle('vx-rail-min', !!session.token && !phone && railOpen);
     var r = document.getElementById('pv-rail');
-    if (r) { if (railOpen) { r.removeAttribute('inert'); r.removeAttribute('aria-hidden'); } else { r.setAttribute('inert', ''); r.setAttribute('aria-hidden', 'true'); } }
-    var t = document.getElementById('pv-dock-toggle');
-    if (t) { t.setAttribute('aria-pressed', String(railOpen)); t.setAttribute('aria-label', railOpen ? 'Hide sections' : 'All sections'); }
+    // Off screen on a phone until opened: out of the tab order and the accessibility tree meanwhile.
+    if (r) { if (!phone || railOpen) { r.removeAttribute('inert'); r.removeAttribute('aria-hidden'); } else { r.setAttribute('inert', ''); r.setAttribute('aria-hidden', 'true'); } }
+    var t = document.getElementById('pv-nav-toggle');
+    if (t) { t.setAttribute('aria-expanded', String(phone && railOpen)); t.setAttribute('aria-label', phone && railOpen ? 'Close the menu' : 'Open the menu'); }
   }
   function setRail(v) { railOpen = v; applyRail(); }
-  function go(id) { if (window.innerWidth <= 1023) railOpen = false; if (location.hash === '#/' + id) { render(); return; } location.hash = '#/' + id; }
+  function go(id) { if (isPhone()) railOpen = false; if (location.hash === '#/' + id) { render(); return; } location.hash = '#/' + id; }
   function visibleNav() { return NAV.filter(function (n) { return !n.need || hasPerm(n.need); }); }
   window.addEventListener('resize', applyRail);
   /* ---- Ask Aria (UX-E panel, UX-H answers): ALEMBIC's own panel (aria-panel.js,
@@ -700,7 +702,7 @@
   document.addEventListener('keydown', function (e) {
     if (!session.token) return;
     if (e.key === 'Escape' && ariaApi && ariaApi.isOpen()) { ariaApi.close(); return; }
-    if (e.key === 'Escape' && railOpen) { setRail(false); return; }
+    if (e.key === 'Escape' && railOpen && isPhone()) { setRail(false); return; }
     if (!(e.metaKey || e.ctrlKey)) return;
     if (e.key === 'k' || e.key === 'K') { e.preventDefault(); toggleAria(); return; }
     if (e.key === '/') { e.preventDefault(); openPalette(); return; }
@@ -736,21 +738,9 @@
     });
     document.body.appendChild(wrap); paint(); q.focus();
   }
-  // Dock retract (reference QuickDock): with the desktop rail open the dock steps aside at rest
-  // and returns near the bottom edge; with the rail folded rac-console.css pins it.
-  var awayT = null;
-  document.addEventListener('mousemove', function (e) {
-    if (!session.token) return;
-    if (e.clientY > window.innerHeight - 64) { clearTimeout(awayT); document.body.classList.remove('dock-away'); }
-    else if (railOpen && window.innerWidth > 1023 && !document.body.classList.contains('dock-away')) {
-      clearTimeout(awayT); awayT = setTimeout(function () { if (railOpen) document.body.classList.add('dock-away'); }, 2400);
-    }
-  }, { passive: true });
-
-  // The reference Admin/Agent shell, 1:1: rail · top bar (platform brand, page title) · region ·
-  // floating glass dock (brand tile, All sections, ≤8 destinations with ⌘1–8, Ask Aria). Below
-  // 1024 the dock is the tab bar: the first RaDock.PHONE destinations, Ask Aria and More.
-  // What each screen is for, said under its title.
+  // The prototype's shell ("RAC Console Vault", nav P:36-43, top bar P:48-56, page head P:61-64):
+  // navigation column · top bar (menu on a phone, the screen's title, Ruh, Ask Ruh, go-to) · the page.
+  // What each screen is for, said under its headline.
   var HELP = {
     formulas: 'Every formula you may see. Open one to see its versions and who can read it.',
     'audit-access': 'Every time someone revealed a formula or decided on a version: who, why and when.',
@@ -762,78 +752,102 @@
     recipes: 'Every factory product\'s formula and whether its recipe is entered. Enter one, or upload many from a spreadsheet.',
     review: 'Recipes waiting for approval. Tick the ones that are right and approve them together.'
   };
-  // The trail under the bar on record screens (Formulas › code › Version 2), each step a link back.
+  // The navigation's sections, as the prototype groups them (FORMULAS · MATERIALS · CONTROL).
+  var SECTIONS = [
+    ['FORMULAS', ['formulas', 'review', 'needed', 'recipes']],
+    ['MATERIALS', ['compliance', 'certificates', 'missing']],
+    ['CONTROL', ['audit-access', 'audit-mfg']],
+  ];
+  // The signed-in person's roles in words (formulator → Formulator), as /me gave them; nothing invented.
+  function roleWords() {
+    var r = (session.roles || []).filter(function (x) { return typeof x === 'string' && x; }).map(function (x) { var t = x.replace(/_/g, ' '); return t.charAt(0).toUpperCase() + t.slice(1); });
+    return r.length ? r.join(' · ') : 'Vault';
+  }
+  function sectionOf(id) { var hit = SECTIONS.filter(function (g) { return g[1].indexOf(id) >= 0; })[0]; return hit ? hit[0] : 'FORMULAS'; }
+  // The trail above the headline on record screens (Formulas › code › Version 2), each step a link back.
   function setPlace(steps) {
     var el = document.getElementById('vault-place'); if (!el) return;
     el.innerHTML = '';
-    var ol = h('ol', { style: 'display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0 0 var(--s-snug);padding:0;font:var(--w-med) var(--t-cap)/1.4 var(--font-ui);color:var(--ink-3)' });
-    steps.forEach(function (st, i) {
-      ol.appendChild(h('li', {}, [i ? '› ' : null, st.hash ? h('a', { href: st.hash, style: 'color:var(--ink-2)' }, [st.label]) : h('span', { 'aria-current': 'page', style: 'color:var(--ink)' }, [st.label])]));
+    var ol = h('ol', { class: 'vx-trail' });
+    steps.forEach(function (st) {
+      ol.appendChild(h('li', {}, [st.hash ? h('a', { href: st.hash }, [st.label]) : h('span', { 'aria-current': 'page' }, [st.label])]));
     });
     el.appendChild(h('nav', { 'aria-label': 'You are here' }, [ol]));
     var last = steps[steps.length - 1]; var t = document.getElementById('vault-title'); if (t && last) t.textContent = last.label;
+    var hd = document.getElementById('vault-headline'); if (hd && last) hd.textContent = last.label;
     document.title = (last ? last.label + ' · ' : '') + 'Vault · Raw Aromachem';
   }
   function renderShell(activeView, contentEl, trail) {
     root.innerHTML = '';
-    var visible = visibleNav(), docked = dockNav();
-    var navButtons = visible.map(function (n) {
-      var badge = n.id === 'needed' && formulaNeeded.count ? h('span', { class: 'chip r', style: 'margin-left:auto', 'aria-label': formulaNeeded.count + ' products need a formula' }, [String(formulaNeeded.count)]) : null;
-      return h('button', { type: 'button', class: 'ri' + (n.id === activeView ? ' on' : ''), 'aria-current': n.id === activeView ? 'page' : null,
-         onclick: function () { go(n.id); } }, [icon(ICONS[n.icon]), h('span', { class: 'nm' }, [n.label]), badge]);
+    var visible = visibleNav();
+    function navButton(n) {
+      var on = n.id === activeView;
+      var badge = n.id === 'needed' && formulaNeeded.count ? h('span', { class: 'vx-badge', 'aria-label': formulaNeeded.count + ' products need a formula' }, [String(formulaNeeded.count)]) : null;
+      return h('button', { type: 'button', class: 'ri' + (on ? ' on' : ''), 'aria-current': on ? 'page' : null, title: n.label,
+         onclick: function () { go(n.id); } }, [icon(ICONS[n.icon], 18), h('span', { class: 'nm' }, [n.label]), badge]);
+    }
+    var groups = [];
+    SECTIONS.forEach(function (g) {
+      var items = g[1].map(function (id) { return visible.filter(function (n) { return n.id === id; })[0]; }).filter(Boolean);
+      if (items.length) groups.push(h('div', { class: 'vx-sec' }, [h('div', { class: 'rs' }, [g[0]])].concat(items.map(navButton))));
     });
-    var rail = h('nav', { class: 'rail', id: 'pv-rail', 'aria-label': 'Vault navigation' }, [
-      h('button', { type: 'button', class: 'rail-min', 'aria-label': 'Minimise navigation', onclick: function () { setRail(false); } }, [raw(CI.collapse)]),
-      h('button', { type: 'button', class: 'rb', style: 'padding-right:44px;background:none;border:0;cursor:pointer;text-align:left;width:100%', 'aria-label': 'Vault home', onclick: function () { go(visible[0].id); } }, [brandMark('Vault', true)]),
-      h('div', { class: 'rail-deep' }, [h('div', {}, [h('div', { class: 'rs' }, ['FORMULAS'])].concat(navButtons))]),
-      h('div', { class: 'rme' }, [
-        h('span', { class: 'av' }, [(session.email || '?').slice(0, 2).toUpperCase()]),
-        h('span', { class: 'who' }, [session.email]),
-        h('button', { type: 'button', class: 'rail-min', style: 'position:static;margin-left:auto', onclick: openVaultHowTo, 'aria-label': 'Help', title: 'Help' }, [icon(ICONS.help, 13)]),
-        h('button', { type: 'button', class: 'rail-min', style: 'position:static;margin-left:0', onclick: function () { railOpen = false; ariaReset(); document.body.classList.remove('rail-off', 'rail-open', 'dock-away'); logout(); }, 'aria-label': 'Sign out', title: 'Sign out' }, [icon(ICONS.logout, 13)]),
+    // A screen added to NAV and to no section still shows: under the first heading, never lost.
+    var loose = visible.filter(function (n) { return !SECTIONS.some(function (g) { return g[1].indexOf(n.id) >= 0; }); });
+    if (loose.length) groups.push(h('div', { class: 'vx-sec' }, loose.map(navButton)));
+    var who = session.email || '';
+    var tools = h('div', { class: 'vx-tools' }, [
+      h('button', { type: 'button', class: 'vx-tool', onclick: openVaultHowTo, 'aria-label': 'Help', title: 'Help' }, [icon(ICONS.help, 16)]),
+      h('button', { type: 'button', class: 'vx-tool', onclick: function () { railOpen = false; ariaReset(); document.body.classList.remove('rail-open', 'vx-rail-min'); logout(); }, 'aria-label': 'Sign out', title: 'Sign out' }, [icon(ICONS.logout, 16)]),
+    ]);
+    /* UX-F: the sound on/off switch, and the focus-mode switch (focus.js), sit between Help and Sign out.
+     * UI switches only: each stores on/off, never formula or session data. */
+    if (window.RaSound) RaSound.mountToggle(tools, tools.lastChild, 'vx-tool', '');
+    if (window.RaFocus) RaFocus.mountToggle(tools, tools.lastChild, 'vx-tool', '');
+    var rail = h('nav', { class: 'vx-nav', id: 'pv-rail', 'aria-label': 'Vault navigation' }, [
+      h('div', { class: 'vx-brand' }, [
+        h('button', { type: 'button', class: 'vx-home', 'aria-label': 'Vault home', onclick: function () { go(visible[0].id); } }, [
+          raw('<img class="vx-mark" src="/logo/rac-icon-shell-fluke-ink.png" alt="">'),
+          h('span', { class: 'vx-brand-t' }, [h('b', {}, ['RAC']), ' Vault']),
+          h('span', { class: 'vx-brand-site' }, ['INDORE']),
+        ]),
+        h('button', { type: 'button', class: 'vx-tool vx-close', 'aria-label': 'Close the menu', onclick: function () { setRail(false); } }, [raw(CI.x)]),
+      ]),
+      h('div', { class: 'vx-find' }, [h('button', { type: 'button', class: 'vx-search', 'aria-label': 'Go to a screen', title: 'Go to a screen', onclick: openPalette },
+        [raw(CI.search), h('span', { class: 'nm' }, ['Go to']), h('span', { class: 'vx-kbd' }, ['⌘/'])])]),
+      h('div', { class: 'vx-items' }, groups),
+      tools,
+      h('div', { class: 'vx-me' }, [
+        h('span', { class: 'av' }, [(who || '?').slice(0, 2).toUpperCase()]),
+        h('span', { class: 'who' }, [h('b', {}, [who]), h('small', {}, [roleWords()])]),
       ]),
     ]);
-    /* UX-F: the sound on/off toggle sits beside Sign out, in the reference shell's rail-min style. */
-    var rme = rail.querySelector('.rme'); if (window.RaSound && rme) RaSound.mountToggle(rme, rme.lastChild, 'rail-min', 'position:static;margin-left:0');
-    /* Focus mode switch (focus.js), between the sound switch and Sign out. A UI switch only: it
-     * stores on/off, never formula or session data. */
-    if (window.RaFocus && rme) RaFocus.mountToggle(rme, rme.lastChild, 'rail-min', 'position:static;margin-left:0');
     var label = (NAV.filter(function (n) { return n.id === activeView; })[0] || {}).label || 'Vault';
     document.title = label + ' · Vault · Raw Aromachem';
     ariaCtx = 'Vault · ' + label; if (ariaApi) ariaApi.setContext(ariaCtx);
-    var bar = h('div', { class: 'bar' }, [
-      h('span', { class: 'bar-brand' }, ['Alembic', h('i', {}, ['·']), 'RawAromaChem']),
+    var bar = h('header', { class: 'vx-top' }, [
+      h('button', { type: 'button', id: 'pv-nav-toggle', class: 'vx-menu', 'aria-label': 'Open the menu', 'aria-expanded': 'false', 'aria-controls': 'pv-rail', onclick: function () { setRail(!railOpen); } }, [raw(CI.menu)]),
       h('h1', { id: 'vault-title' }, [label]),
-      h('span', { style: 'flex:1' }),
-      // Always-on Ruh: a quiet badge in the top bar (never a dock entry). In the Vault it shows
+      h('span', { class: 'vx-grow' }),
+      // Always-on Ruh: a quiet badge in the top bar. In the Vault it shows
       // the Vault's own notes only — counts, never formula content.
       window.RaRuh ? RaRuh.badge('gbtn') : null,
-      h('button', { type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Ruh', onclick: toggleAria }, [raw(CI.spark), ' Ask Ruh']),
+      h('button', { type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Ruh', onclick: toggleAria }, [h('span', { class: 'vx-orb', 'aria-hidden': 'true' }), h('span', { class: 'nm' }, ['Ask Ruh'])]),
+      h('button', { type: 'button', class: 'gbtn vx-round', 'aria-label': 'Go to a screen', title: 'Go to a screen · ⌘/', onclick: openPalette }, [raw(CI.search)]),
     ]);
-    var view = h('section', { class: 'pageview' }, [h('div', { id: 'vault-place' }),
-      !trail && HELP[activeView] ? h('p', { class: 'screen-help', style: 'margin:0 0 var(--s-snug);font:var(--w-reg) var(--t-body)/1.4 var(--font-ui);color:var(--ink-2);max-width:80ch' }, [HELP[activeView]]) : null, contentEl]);
-    var main = h('div', { class: 'main' }, [h('div', { class: 'secure-banner' }, [h('span', { class: 'dot' }), h('span', {}, ['Secure zone · every reveal is logged']), h('span', { class: 'who-when' }, [session.email + ' · ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })])]), bar, h('div', { class: 'content' }, [view])]);
-    var dock = h('div', { class: 'glass glass-deep qdock', role: 'toolbar', 'aria-label': 'Quick access' },
-      [h('button', { type: 'button', class: 'brandmark qd-brand', 'aria-label': 'Vault home', onclick: function () { go(visible[0].id); } }, [raw('<span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--dock" src="/logo/rac-wordmark-ink.png" alt=""></span>')]),
-       h('button', { type: 'button', id: 'pv-dock-toggle', class: 'qb dk-navtoggle hot', 'aria-label': 'All sections', 'aria-pressed': 'false', onclick: function () { setRail(!railOpen); } },
-         [raw(CI.menu), h('span', { class: 'kb' }, [h('span', { class: 'kb-d' }, ['All sections']), h('span', { class: 'kb-m' }, ['More']), h('span', { class: 'kc' }, [' · ⌘\\'])])]),
-       h('span', { class: 'sep' })]
-      .concat(docked.map(function (n, i) {
-        var on = n.id === activeView;
-        return h('button', { type: 'button', class: 'qb' + (on ? ' on' : '') + (i < RaDock.PHONE ? ' hot' : ''), 'data-dock': n.id, 'aria-label': n.label, 'aria-pressed': String(on), 'aria-current': on ? 'page' : null, onclick: function () { go(n.id); } },
-          [icon(ICONS[n.icon], 17), h('span', { class: 'kb' }, [n.label, h('span', { class: 'kc' }, [' · ⌘' + (i + 1)])])]);
-      }))
-      .concat([h('span', { class: 'sep' }), h('button', { type: 'button', class: 'qb hot', 'aria-label': 'Ask Ruh', onclick: toggleAria }, [raw(CI.cmd), h('span', { class: 'kb' }, ['Ask Ruh', h('span', { class: 'kc' }, [' · ⌘K'])])])]));
-    var handle = h('button', { type: 'button', class: 'dock-handle', 'aria-label': 'Show quick access dock', onclick: function () { document.body.classList.remove('dock-away'); } }, [h('i')]);
-    root.appendChild(h('div', { class: 'app' }, [rail, h('div', { class: 'rail-scrim', onclick: function () { setRail(false); } }), main, handle, dock]));
+    // The page head: the section in the code face, the screen's name as the headline, what it is for.
+    var head = h('div', { class: 'vx-head' }, [
+      h('span', { class: 'vx-eyebrow' }, ['Vault · ' + sectionOf(activeView)]),
+      h('div', { id: 'vault-place' }),
+      h('h2', { class: 'vx-h', id: 'vault-headline' }, [label]),
+      !trail && HELP[activeView] ? h('p', { class: 'screen-help' }, [HELP[activeView]]) : null,
+    ]);
+    var view = h('section', { class: 'pageview vx-content' }, [head, contentEl]);
+    var secure = h('div', { class: 'secure-banner' }, [h('span', { class: 'dot' }), h('span', {}, ['Secure zone · every reveal is logged']), h('span', { class: 'who-when' }, [session.email + ' · ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })])]);
+    var main = h('div', { class: 'vx-main' }, [secure, bar, h('div', { class: 'vx-scroll' }, [view])]);
+    root.appendChild(h('div', { class: 'vx-app' }, [rail, h('div', { class: 'vx-scrim', onclick: function () { setRail(false); } }), main]));
     applyRail();
-    // usePageEnter — the resting state is correct; the offset is an attribute removed on a timer.
-    var order = visible.map(function (n) { return n.id; }), a = order.indexOf(prevView), b = order.indexOf(activeView);
-    if (a >= 0 && b >= 0 && a !== b) {
-      view.setAttribute('data-enter', b > a ? 'r' : 'l');
-      setTimeout(function () { view.setAttribute('data-settling', ''); view.removeAttribute('data-enter'); }, 20);
-      setTimeout(function () { view.removeAttribute('data-settling'); }, 460);
-    }
+    // The page arrives once per screen (the prototype's acIn on the content), not on a repaint of the same one.
+    if (prevView !== activeView) view.setAttribute('data-enter', '');
     prevView = activeView;
     if (trail) setPlace(trail);
   }

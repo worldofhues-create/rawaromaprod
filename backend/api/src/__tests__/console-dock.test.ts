@@ -190,6 +190,17 @@ test('Platform + Vault: every section its own defined glyph; the dock is capped 
     assert.deepEqual(J(D.duplicates(nav.map((n) => [n.label, icons[n.icon]]))), [], `${file}: sections sharing one glyph`);
     const src = read(file);
     assert.match(src, /RaDock\.pick\(/);
+    /* RP-NEW-UI part 3: the Vault is on the new UI and draws no dock (on a phone it was a tab bar pinned to the
+     * bottom edge). dock.js still orders its ⌘1-9 destinations, and every section is in its navigation column:
+     * a section in NAV and in no heading is still drawn (rp-new-ui-vendored.test.ts holds the no-dock half). */
+    if (file === 'web-vault/vault.js') {
+      const sections = vm.runInNewContext('(' + src.slice(src.indexOf('var SECTIONS = [') + 15, src.indexOf('];', src.indexOf('var SECTIONS = [')) + 1) + ')') as [string, string[]][];
+      const listed = sections.flatMap((g) => g[1]);
+      assert.deepEqual(J(nav.map((n) => n.id).filter((id) => !listed.includes(id))), [], 'a Vault screen under no heading');
+      assert.deepEqual(J(listed.filter((id) => !nav.some((n) => n.id === id))), [], 'a heading lists a screen the Vault does not have');
+      assert.match(src, /var loose = visible\.filter\(/);
+      continue;
+    }
     assert.match(src, /h\('span', \{ class: 'kb-d' \}, \['All sections'\]\), h\('span', \{ class: 'kb-m' \}, \['More'\]\)/);
     assert.match(src, /\(i < RaDock\.PHONE \? ' hot' : ''\)/);
     assert.ok(!/visible\.map\(function \(n, i\) \{\s*var on = n\.id === activeView;\s*return h\('button', \{ type: 'button', class: 'qb'/.test(src), `${file}: the dock still lists every section`);

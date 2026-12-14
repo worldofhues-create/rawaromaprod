@@ -11,7 +11,8 @@
        display mode) and makes the browser store no page data. Chromium installs without a service
        worker; Safari/iOS never needed one. -->
   <link rel="manifest" href="/manifest.webmanifest">
-  <meta name="theme-color" content="#26262B">
+  <!-- RP-NEW-UI: Ink, the ground of the welcome and the sign-in (new-ui/tokens.css --rl-ink). -->
+  <meta name="theme-color" content="#0B0B0D">
   <!-- FAVICON-FLUKE: the Shell Fluke, white on a Kon Navy tile so it reads on a light and on a dark tab; the same nine files in Factory, Platform and Vault (tools/brand/favicon-fluke.py). -->
   <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
@@ -38,6 +39,9 @@
   <link rel="stylesheet" href="/new-ui/rp-new-ui.css">
   <!-- UX-E: the Ask Aria panel's styles; its script is fetched the first time Aria opens. -->
   <link rel="stylesheet" href="/aria-panel.css">
+  <!-- RP-NEW-UI part 3: the Vault's own console on the new UI. The Vault's own sheet, LAST: it draws the shell and
+       the screens, and points the old contract's colour names at the brand for the shared panels above. -->
+  <link rel="stylesheet" href="/new-ui/rp-vault.css">
 </head>
 <body>
   <!-- UX-D, RP-NEW-UI: the RAW welcome (a port of RAC OS's Console Entry preloader; the same file in all three consoles), first in <body>. -->

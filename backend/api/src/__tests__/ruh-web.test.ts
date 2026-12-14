@@ -56,6 +56,8 @@ test('the badge is in the top bar of every console — never a dock entry', () =
   for (const f of ['web-platform/platform.js', 'web-vault/vault.js']) {
     const js = read(f);
     assert.match(js, /window\.RaRuh \? RaRuh\.badge\('gbtn'\) : null,\s*h\('button', \{ type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Ruh'/, `${f}: the badge sits beside Ask Ruh`);
+    // RP-NEW-UI part 3: the Vault draws no dock at all, so there is none for the badge to be in.
+    if (f === 'web-vault/vault.js') { assert.doesNotMatch(js, /qdock/, `${f}: no dock`); continue; }
     const dock = js.slice(js.indexOf("var dock = h('div', { class: 'glass glass-deep qdock'"), js.indexOf("var handle = h('button'"));
     assert.ok(dock.length > 100 && !/RaRuh/.test(dock), `${f}: not in the dock`);
   }

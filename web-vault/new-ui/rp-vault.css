@@ -1,0 +1,310 @@
+/* RP-NEW-UI part 3: the Vault's own console on RAC OS's new UI. The Vault's OWN sheet, loaded last.
+ *
+ * Drawn from the design prototype "RAC Console Vault.dc.html" (the line each part was read from is named beside
+ * it, P:n) and matched to RAC OS's own Vault desk (/studio/vault). It declares no keyframe, no easing and no
+ * colour of its own: every colour is a token of the vendored tokens.css, or a tint mixed from one, and every
+ * animation is one motion.css defines (backend/api/src/__tests__/rp-new-ui-vendored.test.ts holds it to that).
+ *
+ * The old contract's sheets (rac-console.css, alembic-tokens.css, vault.css) still load underneath, because the
+ * panels every RawProd console shares are written against their names: Ruh, Ask Ruh, the import panel, focus
+ * mode. Section 0 points those names at the brand, so a shared panel takes the brand's colours without a second
+ * copy of it. The shell has its own class names (vx-*), so no layout rule of the old shell reaches it.
+ *
+ * Phone, tablet and foldable behave like an app: NOTHING is pinned to the bottom edge. The old shell's dock was
+ * a tab bar pinned there, its toasts sat above it, and the "open as an app" card sat in the bottom corner; here
+ * the navigation is a drawer, a toast arrives from the top, and rows are spaced with few, wide buttons. */
+
+/* ── 0. the old contract's names, pointed at the brand ─────────────────────────────────────────────── */
+:root{
+  --font-ui:var(--rl-font-ui);--ui:var(--rl-font-ui);--font-mono:var(--rl-font-mono);--mono:var(--rl-font-mono);
+  --bg:var(--rl-mist);--panel:var(--rl-white);--panel-2:var(--rl-kit-card-ground);--panel-3:var(--rl-mist);
+  --line:var(--rl-edge);--line-2:var(--rl-kit-rule);
+  --ink:var(--rl-ink);--ink-2:var(--rl-graphite);--ink-3:var(--rl-grey);
+  --rail:var(--rl-ink);--rail-2:var(--rl-kit-dock);
+  --accent:var(--rl-blue);--accent-ink:var(--rl-white);--accent-soft:var(--rl-kit-blue-wash);
+  --accent-line:var(--rl-blue);--accent-glow:var(--rl-blue-haze);
+  --blue:var(--rl-blue);--green:var(--rl-kit-done-ink);--amber:var(--rl-kit-warn-ink-deep);--red:var(--rl-kit-error);--purple:var(--rl-kit-violet-ink);
+  --gl-hair:var(--rl-edge);
+  --pad-card:20px;--pad-card-top:20px;--pad-card-btm:20px;--gr-gap:16px;
+  --vx-shadow:color-mix(in srgb, var(--rl-ink) 16%, transparent);
+}
+html,body{background:var(--rl-mist);color:var(--rl-ink);font-family:var(--rl-font-ui)}
+.stage{background:var(--rl-mist)}
+*:focus-visible{outline:2px solid var(--rl-blue);outline-offset:2px}
+::selection{background:var(--rl-blue-haze);color:var(--rl-ink)}
+
+/* ── 1. the shell (P:34-59) ───────────────────────────────────────────────────────────────────────── */
+.vx-app{position:relative;display:flex;height:100%;min-height:0;background:var(--rl-mist);color:var(--rl-ink);font-family:var(--rl-font-ui)}
+
+/* navigation column (P:36-43, navSt P:433, rows P:420-424) */
+.vx-nav{width:264px;flex:none;display:flex;flex-direction:column;min-height:0;z-index:10;background:var(--rl-white);
+  box-shadow:1px 0 0 var(--rl-edge);transition:width var(--rl-t-enter) var(--rl-spr)}
+.vx-brand{height:64px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 20px}
+.vx-home{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;color:var(--rl-ink);cursor:pointer;text-align:left;white-space:nowrap}
+.vx-mark{width:28px;height:20px;flex:none;object-fit:contain}
+.vx-brand-t{font:400 15px/1 var(--rl-font-ui);letter-spacing:-.02em;color:var(--rl-graphite)}
+.vx-brand-t b{font-weight:700;color:var(--rl-ink)}
+.vx-brand-site{padding-left:10px;box-shadow:inset 1px 0 0 var(--rl-kit-rule);font:400 9px/20px var(--rl-font-mono);letter-spacing:.14em;color:var(--rl-steel)}
+.vx-find{height:52px;flex:none;padding:0 12px}
+.vx-search{width:100%;height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;border:0;border-radius:14px;background:var(--rl-mist);
+  color:var(--rl-graphite);font:400 14px/1 var(--rl-font-ui);cursor:pointer}
+.vx-search svg{width:18px;height:18px;flex:none}
+.vx-search .nm{flex:1;text-align:left}
+.vx-kbd{font:400 10px/1 var(--rl-font-mono);color:var(--rl-steel);padding:3px 6px;border-radius:6px;background:var(--rl-white)}
+.vx-items{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:4px 12px 12px;scrollbar-width:none}
+.vx-items::-webkit-scrollbar{width:0;height:0}
+.vx-nav .rs{display:block;padding:14px 10px 6px;font:400 9px/12px var(--rl-font-mono);letter-spacing:.12em;color:var(--rl-steel);text-transform:uppercase}
+.vx-nav .ri{position:relative;width:100%;height:40px;min-height:40px;display:flex;align-items:center;gap:12px;padding:0 10px;margin:0;border:0;border-radius:12px;
+  background:transparent;color:var(--rl-ink);font:500 14px/1 var(--rl-font-ui);text-align:left;cursor:pointer;transition:background var(--rl-t-state) var(--rl-e)}
+.vx-nav .ri:hover{background:var(--rl-mist)}
+.vx-nav .ri.on{background:var(--rl-ink);color:var(--rl-white);font-weight:600}
+.vx-nav .ri .ic{width:18px;height:18px;flex:none}
+.vx-nav .ri .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-badge{flex:none;height:22px;padding:0 9px;border-radius:999px;display:inline-flex;align-items:center;background:var(--rl-blue);color:var(--rl-white);
+  font:400 10px/1 var(--rl-font-mono);letter-spacing:.06em}
+.vx-nav .ri.on .vx-badge{background:color-mix(in srgb, var(--rl-white) 16%, transparent)}
+.vx-tools{flex:none;display:flex;align-items:center;gap:6px;padding:8px 14px}
+.vx-tool{width:36px;height:36px;flex:none;display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:999px;
+  background:var(--rl-mist);color:var(--rl-graphite);cursor:pointer;transition:background var(--rl-t-micro) var(--rl-e)}
+.vx-tool:hover{background:var(--rl-edge);color:var(--rl-ink)}
+.vx-tool svg{width:16px;height:16px}
+.vx-tool[aria-pressed="true"]{color:var(--rl-ink)}
+.vx-close{display:none}
+.vx-me{height:64px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;box-shadow:0 -1px 0 var(--rl-edge)}
+.vx-me .av{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--rl-blue-haze);
+  color:var(--rl-ink);font:600 12px/1 var(--rl-font-ui)}
+.vx-me .who{min-width:0;display:flex;flex-direction:column;gap:2px}
+.vx-me .who b{font:600 14px/18px var(--rl-font-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-me .who small{font:400 11px/14px var(--rl-font-ui);color:var(--rl-grey);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* main column: secure strip · top bar (topSt P:438) · the page */
+.vx-main{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.vx-top{height:64px;flex:none;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--rl-mist);box-shadow:0 1px 0 var(--rl-edge)}
+.vx-top h1{margin:0;min-width:0;font:500 20px/26px var(--rl-font-ui);letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vx-grow{flex:1}
+.vx-menu{display:none;width:40px;height:40px;flex:none;align-items:center;justify-content:center;border:0;border-radius:12px;background:var(--rl-white);color:var(--rl-ink);cursor:pointer}
+.vx-menu svg{width:18px;height:18px}
+.vx-top .gbtn{height:36px;flex:none;padding:0 12px;border:0;border-radius:999px;background:var(--rl-white);color:var(--rl-ink);box-shadow:none;
+  font:600 12px/1 var(--rl-font-ui);display:inline-flex;align-items:center;gap:8px;cursor:pointer;transform:none}
+.vx-top .gbtn:hover{background:var(--rl-edge);box-shadow:none;transform:none}
+.vx-top .gbtn.acc{padding-left:8px;background:var(--rl-white);color:var(--rl-ink)}
+.vx-top .gbtn.vx-round{width:36px;padding:0;justify-content:center}
+.vx-top .gbtn svg{width:16px;height:16px}
+.vx-orb{width:20px;height:20px;flex:none;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%, var(--rl-white), var(--rl-surface-light) 45%, var(--rl-blue) 80%);
+  box-shadow:0 0 12px color-mix(in srgb, var(--rl-blue) 50%, transparent)}
+.vx-top .ruh-badge .ruh-n{font:600 11px/18px var(--rl-font-ui);color:var(--rl-white)}
+.vx-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+.vx-content{max-width:1320px;margin:0 auto;padding:28px 28px 40px;box-sizing:border-box;display:flex;flex-direction:column;gap:16px}
+.vx-content[data-enter]{animation:acIn 320ms var(--rl-e) both}
+.vx-content > div{min-width:0}
+
+/* page head (P:61-64, h2St P:441) */
+.vx-head{display:flex;flex-direction:column;gap:8px;min-width:0}
+.vx-eyebrow{font:400 10px/14px var(--rl-font-mono);letter-spacing:.14em;color:var(--rl-grey);text-transform:uppercase}
+.vx-h{margin:0;font:300 clamp(28px,3.4vw,44px)/1.08 var(--rl-font-ui);letter-spacing:-.03em;overflow-wrap:anywhere}
+.vx-head .screen-help{margin:0;max-width:72ch;font:400 14px/21px var(--rl-font-ui);color:var(--rl-grey)}
+#vault-place:empty{display:none}
+.vx-trail{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:0;padding:0;font:500 12px/18px var(--rl-font-ui);color:var(--rl-grey)}
+.vx-trail li + li::before{content:'›';margin-right:6px;color:var(--rl-steel)}
+.vx-trail a{color:var(--rl-blue-text);text-decoration:none}
+.vx-trail a:hover{text-decoration:underline}
+.vx-trail [aria-current]{color:var(--rl-ink)}
+
+/* secure zone: the one strip the prototype does not draw (SECURITY CONTEXT), in the brand's Ink */
+.vx-main > .secure-banner{flex:none;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0;padding:8px 20px;border-radius:0;background:var(--rl-ink);
+  color:var(--rl-white);font:400 10px/14px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase}
+.secure-banner .dot{width:7px;height:7px;flex:none;border-radius:50%;background:var(--rl-surface-light)}
+.secure-banner .who-when{margin-left:auto;color:var(--rl-ash);font:400 10px/14px var(--rl-font-mono);letter-spacing:.06em;text-transform:none}
+
+/* icons only between 760 and 1180 (rail P:229, P:425), and from 1180 when folded with ⌘\ */
+@media (min-width:760px) and (max-width:1179px){
+  .vx-nav{width:76px}
+  .vx-nav .nm,.vx-nav .rs,.vx-brand-t,.vx-brand-site,.vx-kbd,.vx-me .who,.vx-nav .vx-badge{display:none}
+  .vx-brand{padding:0;justify-content:center}.vx-home{flex:none}
+  .vx-search,.vx-nav .ri{justify-content:center;padding:0}
+  .vx-sec + .vx-sec{margin-top:10px}
+  .vx-tools{flex-direction:column;padding:8px 0}
+  .vx-me{justify-content:center;padding:0}
+}
+@media (min-width:1180px){
+  body.vx-rail-min .vx-nav{width:76px}
+  body.vx-rail-min .vx-nav .nm,body.vx-rail-min .vx-nav .rs,body.vx-rail-min .vx-brand-t,body.vx-rail-min .vx-brand-site,body.vx-rail-min .vx-kbd,
+  body.vx-rail-min .vx-me .who,body.vx-rail-min .vx-nav .vx-badge{display:none}
+  body.vx-rail-min .vx-brand{padding:0;justify-content:center}body.vx-rail-min .vx-home{flex:none}
+  body.vx-rail-min .vx-search,body.vx-rail-min .vx-nav .ri{justify-content:center;padding:0}
+  body.vx-rail-min .vx-sec + .vx-sec{margin-top:10px}
+  body.vx-rail-min .vx-tools{flex-direction:column;padding:8px 0}
+  body.vx-rail-min .vx-me{justify-content:center;padding:0}
+}
+/* under 760 the column is a drawer (mobileNav P:229, navSt P:433, overlay P:45) */
+.vx-scrim{display:none}
+@media (max-width:759px){
+  .vx-nav{position:absolute;left:0;top:0;bottom:0;width:280px;max-width:86vw;transform:translateX(-300px);box-shadow:none;
+    transition:transform 360ms var(--rl-spr),box-shadow 360ms var(--rl-e)}
+  body.rail-open .vx-nav{transform:none;box-shadow:24px 0 64px var(--vx-shadow)}
+  body.rail-open .vx-scrim{display:block;position:absolute;inset:0;z-index:9;background:var(--rl-overlay);animation:acFade 200ms both}
+  .vx-close{display:inline-flex}
+  .vx-menu{display:inline-flex}
+  .vx-top{height:60px;padding:0 12px}
+  .vx-top .gbtn .nm,.vx-top .ruh-badge .ruh-l{display:none}
+  .vx-top .gbtn.acc{padding:0 8px}
+  .vx-content{padding:16px 14px 40px}
+  .vx-h{font-size:clamp(28px,8vw,44px)}
+  .vx-main > .secure-banner{padding:8px 12px}
+  .secure-banner .who-when{margin-left:0;flex-basis:100%}
+  .vx-nav .ri{height:44px;min-height:44px}
+}
+
+/* ── 2. cards, tables, chips (P:70-73, P:91-94, pill P:195) ───────────────────────────────────────── */
+.card{margin:0 0 16px;padding:0 0 20px;border:0;border-radius:22px;background:var(--rl-white);box-shadow:none;overflow:hidden}
+.vx-content .card:last-child{margin-bottom:0}
+.card-hd{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;padding:20px 20px 12px;border:0}
+.card-hd h2{margin:0;font:500 17px/24px var(--rl-font-ui);letter-spacing:-.01em;white-space:normal}
+.card-hd .n{font:400 10px/14px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-steel);white-space:nowrap}
+.card-note,.card p.card-note{margin:0 20px 12px;font:400 13px/20px var(--rl-font-ui);color:var(--rl-grey);max-width:80ch}
+.card h3{margin:0 0 6px;font:600 15px/20px var(--rl-font-ui)}
+.card > p{font:400 13px/20px var(--rl-font-ui)}
+.err{font:500 13px/20px var(--rl-font-ui);color:var(--rl-kit-error)}
+.mono,td.mono,tbody td.mono{font-family:var(--rl-font-mono);font-size:12px;letter-spacing:.02em;color:var(--rl-graphite)}
+
+table{width:100%;border-collapse:collapse}
+thead th{padding:12px 18px;border:0;box-shadow:0 1px 0 var(--rl-kit-hairline);background:var(--rl-kit-table-head);
+  font:400 9px/12px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-steel);text-align:left;white-space:nowrap}
+tbody td{padding:14px 18px;border:0;box-shadow:0 1px 0 var(--rl-kit-hairline);font:400 14px/20px var(--rl-font-ui);color:var(--rl-ink);vertical-align:middle}
+tbody td:first-child{font-weight:600}
+tbody tr:last-child td{box-shadow:none}
+tbody tr:hover{background:var(--rl-kit-card-ground)}
+tbody tr.go:hover,tbody tr[tabindex]:hover{background:var(--rl-kit-row-wash)}
+tbody tr.bad{background:var(--rl-kit-danger-wash)}
+tbody tr:focus-visible{outline:2px solid var(--rl-blue);outline-offset:-2px}
+th.r,td.r,tbody td.r{text-align:right}
+
+.chip{display:inline-flex;align-items:center;gap:4px;min-height:22px;padding:2px 9px;border:0;border-radius:999px;background:var(--rl-mist);color:var(--rl-graphite);
+  font:400 10px/16px var(--rl-font-mono);letter-spacing:.06em;white-space:normal;text-align:left}
+.chip.n{background:var(--rl-mist);color:var(--rl-graphite)}
+.chip.g{background:var(--rl-kit-done-wash);color:var(--rl-kit-done-ink)}
+.chip.a{background:var(--rl-kit-warn-wash);color:var(--rl-kit-warn-ink-deep)}
+.chip.r{background:var(--rl-kit-danger-wash);color:var(--rl-kit-error)}
+.chip.b{background:var(--rl-kit-blue-wash);color:var(--rl-blue-text)}
+.chip.p{background:var(--rl-kit-violet-wash);color:var(--rl-kit-violet-ink)}
+.chip.k{background:var(--rl-ink);color:var(--rl-white)}
+
+.empty{padding:48px 24px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+.empty h3{margin:0;font:500 18px/24px var(--rl-font-ui)}
+.empty p{margin:0;max-width:44ch;font:400 13px/20px var(--rl-font-ui);color:var(--rl-grey)}
+.card.notbuilt{max-width:none;padding:24px;box-shadow:inset 0 0 0 1.5px var(--rl-kit-error-rule)}
+.notbuilt h2{margin:0 0 4px;font:600 16px/22px var(--rl-font-ui);color:var(--rl-kit-error)}
+.notbuilt p{margin:0;font:400 13px/20px var(--rl-font-ui);color:var(--rl-grey)}
+.skl{display:block;height:20px;width:40%;margin:20px 20px 0;border-radius:12px;
+  background:linear-gradient(90deg, var(--rl-mist) 0, var(--rl-edge) 40%, var(--rl-mist) 80%) 0 0 / 400px 100%;animation:acSk 1.2s linear infinite}
+.skl + .skl{height:44px;width:auto !important;margin-top:12px}
+
+/* the reveal: logged, and it says so (SECURITY CONTEXT; the prototype's error card, P:72) */
+.reveal-panel{margin:16px 0 0;padding:16px 0 16px;border:0;border-radius:22px;background:var(--rl-white);box-shadow:inset 0 0 0 1.5px var(--rl-kit-error-rule);overflow:hidden}
+.reveal-panel .hd{display:flex;align-items:center;gap:8px;margin:0 20px 10px;font:400 10px/14px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-kit-error)}
+.reveal-panel .btn{margin-left:20px}
+
+/* phone and narrow tablet: a row is a spaced card of label and value, as the prototype's narrow table (P:93) */
+@media (max-width:767px){
+  .card tbody tr{padding:14px 16px;border:0;box-shadow:0 1px 0 var(--rl-kit-hairline)}
+  .card tbody tr:last-child{box-shadow:none}
+  .card tbody td{padding:4px 0;box-shadow:none;gap:12px;align-items:baseline;font-size:14px;text-align:right;overflow-wrap:anywhere}
+  .card tbody td::before{font:400 12px/20px var(--rl-font-ui);color:var(--rl-grey);text-align:left}
+  .card tbody td:empty{display:none}
+  .card-hd{padding:16px 16px 10px}
+  .card-note,.card p.card-note{margin:0 16px 12px}
+  :root{--pad-card:16px}
+}
+
+/* ── 3. buttons and fields (btn P:232, seg P:234, fields P:120) ──────────────────────────────────── */
+.btn{height:40px;min-height:40px;width:auto;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:999px;
+  background:var(--rl-white);color:var(--rl-ink);box-shadow:inset 0 0 0 1px var(--rl-kit-rule);font:600 13px/1 var(--rl-font-ui);white-space:nowrap;cursor:pointer;
+  text-decoration:none;transition:transform var(--rl-t-micro) var(--rl-e),background var(--rl-t-micro) var(--rl-e),opacity var(--rl-t-micro) var(--rl-e)}
+.btn:hover{background:var(--rl-mist);border-color:transparent}
+.btn:active{transform:scale(.98)}
+.btn.p,.btn.p:hover{background:var(--rl-ink);color:var(--rl-white);box-shadow:none}
+.btn.g,.btn.g:hover{background:var(--rl-blue);color:var(--rl-white);box-shadow:none}
+.btn.r,.btn.r:hover{background:var(--rl-kit-danger-wash);color:var(--rl-kit-error);box-shadow:none}
+.btn.p:hover,.btn.g:hover,.btn.r:hover{opacity:.88}
+.btn.sm{height:34px;min-height:34px;padding:0 14px;border-radius:999px;font-size:12px}
+.btn:disabled,.btn[disabled],.btn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.btn[aria-busy="true"]{opacity:.6;cursor:progress}
+.btn .ic{width:14px;height:14px}
+.xp{width:36px;height:36px;min-width:36px;flex:none;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:999px;background:var(--rl-mist);
+  color:var(--rl-ink);box-shadow:none;cursor:pointer;transform:none}
+.xp:hover{background:var(--rl-edge);color:var(--rl-ink);transform:none}
+.xp svg{width:14px;height:14px}
+
+label.field{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+label.field > span.lbl,.lbl{font:400 9px/12px var(--rl-font-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rl-steel)}
+.fld,label.field textarea,.card textarea,.xp-sheet textarea{min-height:44px;height:auto;padding:0 14px;border:0;border-radius:12px;background:var(--rl-mist);color:var(--rl-ink);
+  font:400 14px/20px var(--rl-font-ui);outline:none;box-shadow:none}
+label.field textarea,.card textarea,.xp-sheet textarea,textarea.fld{padding:12px 14px;min-height:88px;resize:vertical}
+select.fld[size]{padding:6px;min-height:0}
+select.fld[size] option{padding:8px 10px;border-radius:8px}
+.fld:focus,.fld:focus-visible,label.field textarea:focus,textarea:focus-visible{outline:2px solid var(--rl-blue);outline-offset:2px;border-color:transparent}
+.fld::placeholder,textarea::placeholder{color:var(--rl-steel)}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;flex:none;accent-color:var(--rl-blue)}
+input[type=file]{max-width:100%;font:400 13px/20px var(--rl-font-ui);color:var(--rl-grey)}
+input[type=file]::file-selector-button{height:40px;margin-right:12px;padding:0 16px;border:0;border-radius:999px;background:var(--rl-mist);color:var(--rl-ink);
+  font:600 13px/1 var(--rl-font-ui);cursor:pointer}
+/* a row of buttons fills the width on a phone and wraps: few, wide targets, and none under the 44px floor */
+@media (max-width:767px){
+  .btn,.btn.sm{min-height:44px;height:auto;padding:0 18px;font-size:14px;white-space:normal}
+  .card-hd .btn{flex:1 1 100%}
+  .xp-sheet-bd .btn{flex:1 1 auto}
+}
+
+/* ── 4. dialogs (wizard P:125-130, modal P:132-137), the go-to palette (P:139), toasts ───────────── */
+.xp-scrim{background:var(--rl-overlay);-webkit-backdrop-filter:none;backdrop-filter:none;animation:acFade 200ms both}
+.xp-sheet{left:0;right:0;top:0;bottom:0;margin:auto;transform:none;height:fit-content;width:min(620px,calc(100vw - 32px));max-width:min(620px,calc(100vw - 32px)) !important;
+  max-height:calc(100dvh - 32px);padding:22px;border-radius:24px;background:var(--rl-white);color:var(--rl-ink);box-shadow:0 24px 64px var(--vx-shadow);
+  -webkit-backdrop-filter:none;backdrop-filter:none;animation:acIn 300ms var(--rl-e) both}
+.xp-sheet.glass::before,.xp-sheet.glass::after,.cmdk.glass::before,.cmdk.glass::after{display:none}
+.xp-sheet-hd{display:flex;align-items:center;gap:12px;margin:0 0 14px}
+.xp-sheet-hd h2,.xp-sheet .xp-sheet-hd h2.t-h1{flex:1;min-width:0;margin:0;font:300 22px/28px var(--rl-font-ui);letter-spacing:-.02em;overflow-wrap:anywhere}
+.xp-sheet-bd{font:400 14px/21px var(--rl-font-ui);color:var(--rl-graphite);scrollbar-width:thin}
+.xp-sheet-bd p{font:400 13px/20px var(--rl-font-ui)}
+.xp-sheet-bd h3{margin:0 0 6px;font:600 15px/20px var(--rl-font-ui);color:var(--rl-ink)}
+.xp-sheet-bd table{margin:0 -22px;width:calc(100% + 44px)}
+.xp-sheet-bd thead th:first-child,.xp-sheet-bd tbody td:first-child{padding-left:22px}
+@media (max-width:767px){ .xp-sheet{width:calc(100vw - 24px);max-width:calc(100vw - 24px) !important;height:fit-content;max-height:calc(100dvh - 24px);padding:18px;border-radius:22px} }
+
+.cmdk{top:72px;width:min(620px,calc(100vw - 32px));max-height:70vh;padding:0;border-radius:22px;background:var(--rl-white);overflow:hidden;box-shadow:0 24px 64px var(--vx-shadow);
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+.cmdk input{height:56px;padding:0 18px;border:0;border-radius:0;background:var(--rl-white);box-shadow:0 1px 0 var(--rl-edge);font:400 15px/1 var(--rl-font-ui);color:var(--rl-ink)}
+.cmdk input:focus-visible{outline:0}
+.cmdk ul{margin:0;padding:8px}
+.cmdk li button{min-height:48px;padding:6px 10px;gap:12px;border-radius:12px;font:500 14px/1.2 var(--rl-font-ui);color:var(--rl-ink)}
+.cmdk li button.on,.cmdk li button:hover{background:var(--rl-mist)}
+.cmdk li button svg{width:18px;height:18px;color:var(--rl-grey)}
+.cmdk li button .sc{font:400 10px/1 var(--rl-font-mono);color:var(--rl-steel)}
+
+/* a toast arrives at the top, under the bar: nothing rests on the bottom edge */
+.toast{top:calc(76px + env(safe-area-inset-top,0px));bottom:auto;max-width:min(520px,calc(100vw - 24px));padding:12px 18px;border-radius:18px;background:var(--rl-ink);color:var(--rl-white);
+  font:500 13px/18px var(--rl-font-ui);box-shadow:0 20px 40px -20px var(--vx-shadow);animation:acFade 200ms both}
+.toast .d{background:var(--rl-surface-light)}
+.toast.bad .d{background:var(--rl-kit-floor-alarm)}
+
+/* ── 5. the panels every console shares, placed for a shell with no dock ──────────────────────────── */
+/* Ask Ruh floated above the dock; here it is the prototype's Ruh sheet on the right edge (P:141). */
+.aria-dock,.aria-dock.open{left:auto;right:0;top:0;bottom:0;transform:none;width:min(420px,100vw);max-height:none;border-radius:24px 0 0 24px;
+  background:var(--rl-white);box-shadow:-24px 0 64px var(--vx-shadow);-webkit-backdrop-filter:none;backdrop-filter:none}
+.aria-dock.open{animation:acDrawer 320ms var(--rl-spr) both}
+.aria-orb,.aria-dock.is-thinking .aria-orb{background:radial-gradient(circle at 35% 30%, var(--rl-white), var(--rl-surface-light) 45%, var(--rl-blue) 80%);
+  box-shadow:0 0 16px color-mix(in srgb, var(--rl-blue) 55%, transparent)}
+.aria-line.me .aria-bub{background:var(--rl-ink);color:var(--rl-white)}
+.aria-fact i{background:var(--rl-blue);box-shadow:none}
+body .ruh-panel{border-left:0;box-shadow:-24px 0 64px var(--vx-shadow)}
+/* focus mode's own pieces: the "open as an app" card sat in the bottom corner and its button was the old accent.
+   ruh.js and focus.js add their sheets after this one, so these rules carry `body` to outrank them. */
+body .ra-install{left:auto;right:16px;top:calc(76px + env(safe-area-inset-top,0px));bottom:auto;background:var(--rl-ink);color:var(--rl-white);border:0;border-radius:18px}
+body .ra-install button{border-radius:999px}
+body .ra-install button.p{background:var(--rl-white);color:var(--rl-ink);border-color:var(--rl-white)}
+body .ra-focus-exit,body .ra-focus-note{background:var(--rl-ink);color:var(--rl-white)}
+/* On a phone the pill sat 84px off the bottom edge. It now drops in under the top bar, clear of the
+ * menu and Ruh buttons, and stays away while the menu is open: the menu holds the same switch, and
+ * a tap near the top of the screen brought the pill down over the menu's own close button. */
+@media (max-width:720px){ body .ra-focus-exit{top:calc(132px + env(safe-area-inset-top,0px));bottom:auto;transform:translate(-50%,-400%)} body .ra-focus-exit.show,body .ra-focus-exit:focus-visible{transform:translate(-50%,0)} body.rail-open .ra-focus-exit{visibility:hidden} }
+body .ra-titlebar{background:var(--rl-mist);color:var(--rl-graphite)}
