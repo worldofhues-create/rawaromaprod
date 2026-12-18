@@ -493,7 +493,7 @@
     var hd = data(res), holds = Array.isArray(hd) ? hd : ((hd && hd.items) || []), canWrite = can('inventory:rm_batch_master:write');
     V.innerHTML = '<div class="grid">' +
       card('On hold now', holds.length ? '<div style="overflow-x:auto;max-width:100%"><table class="tbl" style="min-width:520px"><thead><tr><th>What</th><th>Number</th><th>Why</th><th>Since</th><th></th></tr></thead><tbody>' + holds.map(function (h, i) {
-        return '<tr><td>' + (h.subjectType === 'RM_LOT' ? 'Raw lot' : 'Batch') + '</td><td style="font-family:var(--font-mono)">' + esc(h.number || 'No number on file') + '</td><td>' + esc(h.reason) + '</td><td>' + esc(new Date(h.heldDt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td>' +
+        return '<tr><td>' + (h.subjectType === 'RM_LOT' ? 'Raw lot' : h.subjectType === 'FG_BATCH' ? 'Finished lot' : 'Batch') + '</td><td style="font-family:var(--font-mono)">' + esc(h.number || 'No number on file') + '</td><td>' + esc(h.reason) + '</td><td>' + esc(new Date(h.heldDt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })) + '</td><td>' +
           (h.subjectType === 'RM_LOT' ? '<button type="button" class="btn sm" data-trace="' + esc(h.subjectId) + '" data-trace-no="' + esc(h.number || '') + '">Recall review</button> ' : '') + (canWrite ? '<button type="button" class="btn sm" data-rel="' + h.lotHoldId + '">Release</button>' : '') +
           (h.number ? ' ' + SB('fb-ht-' + i, { labelKind: 'hold_tag', subjectRef: h.number, code: h.number, title: 'ON HOLD', defaultStation: 'Stores', lines: [['Why', h.reason], ['Since', new Date(h.heldDt).toLocaleDateString('en-IN')], ['Do not use', 'until QC releases the hold']] }) : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>' : '<p>Nothing is on hold.</p>') +
@@ -502,6 +502,9 @@
         field('Bin (for the label)', '<input id="fb-bin" data-scan class="fld" autocomplete="off" placeholder="scan the bin label">') + '<button type="button" class="btn" id="fb-label">Print raw-lot label</button>' +
         '<button type="button" class="btn" id="fb-label-rp">Reprint raw-lot label</button>' +
         '<button type="button" class="btn" id="fb-binlabel">Print bin label</button><button type="button" class="btn" id="fb-binlabel-rp">Reprint bin label</button>')) +
+      // FA-2: a filled lot can be held by itself (a loose cap on one carton); it stops packing, put-away and despatch, and RAC OS stops selling it.
+      (canWrite ? card('A finished lot', row(field('Finished lot number (scan or type)', '<input id="fb-fglot" data-scan class="fld" autocomplete="off" placeholder="the lot on the pack label" style="min-width:0;width:min(280px,100%)">') +
+        '<button type="button" class="btn" id="fb-fghold">Hold this lot</button>')) : '') +
       '<div id="fb-rc" class="c12"></div></div>';
     [].forEach.call(V.querySelectorAll('[data-trace]'), function (b) { b.onclick = function () { $('fb-lot').value = b.getAttribute('data-trace-no') || b.getAttribute('data-trace'); trace(); }; });
     [].forEach.call(V.querySelectorAll('[data-rel]'), function (b) {
@@ -516,6 +519,12 @@
       var lot = $('fb-lot').value.trim(); if (!lot) { toast('Scan or type the raw lot number.', 'bad'); return; }
       askReason('Hold this lot', 'Why is this lot held?', 'Hold lot', function (why) {
         return tunnel('/v1/prodfloor/holds', { method: 'POST', body: { subjectType: 'RM_LOT', subjectId: lot, reason: why } }).then(function (r) { if (r.status < 400) { toast('Lot held', 'good'); viewRecall(item, V); } return r; });
+      });
+    };
+    var fh = $('fb-fghold'); if (fh) fh.onclick = function () {
+      var lot = $('fb-fglot').value.trim(); if (!lot) { toast('Scan or type the finished lot number.', 'bad'); return; }
+      askReason('Hold this finished lot', 'Why is this lot held? It stops packing, put-away and despatch, and the sales system stops selling it.', 'Hold lot', function (why) {
+        return tunnel('/v1/prodfloor/holds', { method: 'POST', body: { subjectType: 'FG_BATCH', subjectId: lot, reason: why } }).then(function (r) { if (r.status < 400) { toast('Lot held', 'good'); viewRecall(item, V); } return r; });
       });
     };
     // SCAN-10: the raw-lot label's second print is a REPRINT and needs a reason (a duplicate lot label is a recall risk).

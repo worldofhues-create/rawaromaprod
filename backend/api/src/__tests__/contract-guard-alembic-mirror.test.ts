@@ -60,6 +60,9 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
   // FACTORY-DOCS: alembic st4/docs-auto @ 1ac64c85a packages/domain/src/bridge/envelope.ts:46 (handleGcmsFact,
   // apps/api/src/compliance/gcms.ts). Not yet on ALEMBIC's release branch: until it is, a sent fact parks here.
   'qc.gcms.attached',
+  // FA-2: alembic lane/p0-bridge @ 9fb3419c5 packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES
+  // (handleLotHoldFact, migration 1971). Not yet on ALEMBIC's release branch: until it is, a sent hold parks there.
+  'fg.lot.held', 'fg.lot.hold_released',
 ];
 const ALEMBIC_RAWPROD_FACT_KINDS = [
   'production_requirement_status', 'material_availability', 'po_status', 'grn_status', 'qc_status', 'fg_atp', 'dispatch_status',

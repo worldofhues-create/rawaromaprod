@@ -111,6 +111,11 @@ export const OUTBOUND_TO_ALEMBIC = [
   // screen), for Books. One fact per price row; its own aggregate (`material_cost`, the price row's
   // id). Body: api/src/imports/purchase-price.service.ts costFact(). Never a formula or a quantity.
   'material.cost.recorded',
+  // FA-2: QA held (or released) an oil batch or a finished-goods lot; RAC OS takes the named lots off sale,
+  // and back on only when told. Aggregate `lot_hold` (the hold's id). Payload: backend-kernel
+  // lot-hold-gate.ts emitLotHeld / emitLotHoldReleased. Batch numbers only: no reason text, no material.
+  'fg.lot.held',
+  'fg.lot.hold_released',
 ] as const;
 export type OutboundToAlembic = (typeof OUTBOUND_TO_ALEMBIC)[number];
 

@@ -23,7 +23,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { bridge as bridgeContracts } from '@core/contracts';
-import { assertNotMacerating, bridgeProductCode, emitBridgeManualEvent, fgPromiseBlockOf, parsePackSizeMg, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, activeFinishedHold, assertNotMacerating, bridgeProductCode, emitBridgeManualEvent, fgPromiseBlockOf, parsePackSizeMg, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
 import { SHELF_DB, type ShelfDb, type ShelfTx } from './shelf.tokens.js';
 import { ShelfLayoutService, WALK_ORDER_SQL, type BinLocation } from './shelf-layout.service.js';
 import { PickLightService, colourFor, type PickLightCommand } from './pick-light.service.js';
@@ -228,6 +228,7 @@ export class ShelfTaskService {
     const run = async (t: ShelfTx) => {
       const fg = await this.fgBatch(fgBatchId, t);
       if (fg.qc !== 'RELEASED') throw new ConflictException(qcRefusal(fg, 'put away'));
+      await assertNotHeld(t, { finishedGoodBatchId: fgBatchId }, 'be put away for sale'); // FA-2
       // FLOOR-2 (F7): put away to an FG zone (colour + initials): a bin in that zone, never another.
       const zoneCode = String(opts.zoneCode ?? '').trim();
       const zone = zoneCode ? ((await t.execute(sql`
@@ -324,6 +325,8 @@ export class ShelfTaskService {
       if (t.status !== 'OPEN') throw new ConflictException(`This put-away is already ${t.status.toLowerCase()}.`);
       // Lane pf-c (plan 8): a macerating batch cannot go to the FG rack.
       await assertNotMacerating(tx, { finishedGoodBatchId: t.fg }, 'move to the finished-goods rack');
+      // FA-2: a held lot stays in the hold area; it is not shelved for sale, and RAC OS is not told it arrived.
+      await assertNotHeld(tx, { finishedGoodBatchId: t.fg }, 'move to the finished-goods rack');
       const bin = await this.layout.resolve(binCode, tx);
       const fg = await this.fgBatch(t.fg, tx);
       if (fg.qc !== 'RELEASED') throw new ConflictException(qcRefusal(fg, 'put away'));
@@ -354,6 +357,8 @@ export class ShelfTaskService {
    * production/warehouse consoles get an alert saying why.
    */
   private async emitReceived(tx: ShelfTx, fg: FgBatchInfo, qty: number, bin: BinLocation) {
+    // FA-2: never tell RAC OS a held lot is on the shelf for sale (the put-away above already refuses one).
+    if (await activeFinishedHold(tx, { finishedGoodBatchId: fg.id })) return { sent: false as const, problems: ['the lot is on hold'] };
     // STOCK-FIX-RP (STK-21): the pack's net mass, from the SKU's net_content_mg or a pack size that is a plain mass.
     const [sku] = fg.productSkuId
       ? ((await tx.execute(sql`select net_content_mg::text as n from packaging.product_sku where product_sku_id = ${fg.productSkuId}::uuid`)) as unknown as Array<{ n: string | null }>)

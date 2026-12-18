@@ -191,6 +191,8 @@ export class BridgeRelayService implements OnModuleDestroy {
         : ev.type === 'material.cost.recorded' ? 'material_cost'
         // E211: raw materials issued to a batch: the issue is its own aggregate (consumption.service.ts).
         : ev.type === 'production.batch.issued' ? 'material_issue'
+        // FA-2: a hold on finished lots, and its release, are about the hold.
+        : ev.type === 'fg.lot.held' || ev.type === 'fg.lot.hold_released' ? 'lot_hold'
         : 'production_requirement');
       const orgId = req?.orgId ?? metaOrg ?? (await this.fallbackOrgId());
 

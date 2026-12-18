@@ -16,7 +16,7 @@
  *                logistics station's queue.
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { assertNotMacerating, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, assertNotMacerating, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { drizzleExec, iso, UUID_RE } from './floor-util.js';
@@ -78,6 +78,7 @@ export class PackingService {
         throw new ConflictException(`Lot ${info.batchNumber ?? l} is not QC approved (packaging QC has not passed). Only an approved batch is packed.`);
       }
       await assertNotMacerating(drizzleExec(this.sql), { finishedGoodBatchId: l }, 'be packed');
+      await assertNotHeld(drizzleExec(this.sql), { finishedGoodBatchId: l }, 'be packed'); // FA-2
     }
     const [{ n }] = (await this.sql`select count(*)::int as n from sales.shipment where sales_order_id = ${so}::uuid`) as unknown as [{ n: number }];
     const shipmentNo = `SHP-${String(order.so_number ?? so.slice(0, 8)).replace(/[^A-Za-z0-9-]/g, '')}-${n + 1}`;
@@ -160,6 +161,8 @@ export class PackingService {
     const unit = await this.sql.begin(async (tx) => {
       const s = await this.packingShipment(tx as unknown as Sql, shipmentId);
       if (!(s.lots as string[]).includes(fgId)) throw new ConflictException('That lot is not one of this shipment\'s lots.');
+      // FA-2: a hold placed after packing started stops the next unit.
+      await assertNotHeld(drizzleExec(tx as unknown as Sql), { finishedGoodBatchId: fgId }, 'be packed');
       if (Math.abs(w.mg - (target as number)) > (tol as number)) {
         throw new ConflictException(`Net weight ${weightText(w.mg)} is outside the tolerance (${weightText(target as number)} ± ${weightText(tol as number)}). Re-fill or call a supervisor.`);
       }

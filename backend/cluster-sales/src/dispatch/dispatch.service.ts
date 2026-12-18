@@ -13,7 +13,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, lt, ne, sql } from 'drizzle-orm';
-import { assertNotMacerating, emitBridgeOutbound, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, assertNotMacerating, emitBridgeOutbound, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { PACKAGING_LOOKUP, type PackagingLookup } from '@ra/cluster-packaging';
 import { SALES_DB, salesSchema, type SalesDb } from '../sales.tokens.js';
@@ -154,6 +154,8 @@ export class DispatchService {
         const requested = perBatch.get(batchId)!;
         // Lane pf-c (plan 8): a macerating batch cannot ship.
         await assertNotMacerating(tx, { finishedGoodBatchId: batchId }, 'ship');
+        // FA-2: a held or recalled lot does not leave the factory.
+        await assertNotHeld(tx, { finishedGoodBatchId: batchId }, 'ship');
         const available = await this.fgAvailableLocked(tx, batchId);
         if (requested > available) {
           throw new ConflictException(

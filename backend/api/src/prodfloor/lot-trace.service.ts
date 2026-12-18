@@ -14,7 +14,8 @@
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, emitLotHeld, emitLotHoldReleased, type AuthPrincipal, type LotHoldSubject } from '@core/backend-kernel';
+import { drizzleExec } from '../floor-ops/floor-util.js';
 import { scanCode } from '../floor/scan-code.js';
 import { FloorCodeService, LOT_BARCODE_RE } from '../floor/floor-code.service.js';
 import { PrintService } from '../floor-ops/print.service.js';
@@ -23,9 +24,32 @@ type Row = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const HAZARD_PENDING = 'Classification pending: handle as hazardous';
 
-export async function holdSubject(tx: TransactionSql | Sql, type: 'RM_LOT' | 'OIL_BATCH', id: string, reason: string, source: string, by: string) {
-  await tx`insert into inventory.lot_hold (subject_type, subject_id, reason, source, held_by) values (${type}, ${id}, ${reason}, ${source}, ${by})
-           on conflict (subject_type, subject_id) where released_dt is null do nothing`;
+/**
+ * Puts a subject on hold (one active hold per subject). FA-2: a hold on an oil batch or a finished-goods
+ * lot is sent to RAC OS in the same transaction (`fg.lot.held`, batch numbers only), so it stops selling
+ * the lot; downstream steps here refuse it (backend-kernel lot-hold-gate.ts). Returns the new hold's id,
+ * or null when the subject was already held.
+ */
+export async function holdSubject(tx: TransactionSql | Sql, type: LotHoldSubject, id: string, reason: string, source: string, by: string,
+  opts: { recallRef?: string | null } = {}): Promise<string | null> {
+  const [h] = await tx`insert into inventory.lot_hold (subject_type, subject_id, reason, source, held_by) values (${type}, ${id}, ${reason}, ${source}, ${by})
+           on conflict (subject_type, subject_id) where released_dt is null do nothing
+           returning lot_hold_id::text as id, held_dt as held`;
+  if (!h) return null;
+  await emitLotHeld(drizzleExec(tx as unknown as Sql), { lotHoldId: String(h.id), type, subjectId: id, source, heldAt: new Date(h.held as string).toISOString(), recallRef: opts.recallRef ?? null });
+  return String(h.id);
+}
+
+/** FA-2: a finished-goods lot by its id or its lot number (any case). */
+export async function resolveFgLot(sql: Sql, ref: unknown): Promise<string> {
+  const v = scanCode(ref);
+  if (!v) throw new BadRequestException('Scan or type the finished-goods lot number.');
+  const rows = UUID.test(v)
+    ? await sql`select finished_good_batch_id::text as id from packaging.finished_good_batch_master where finished_good_batch_id = ${v}::uuid`
+    : await sql`select finished_good_batch_id::text as id from packaging.finished_good_batch_master where upper(batch_number) = upper(${v}) limit 2`;
+  if (!rows.length) throw new NotFoundException(`No finished-goods lot ${v} on file.`);
+  if (rows.length > 1) throw new ConflictException(`More than one finished-goods lot is numbered ${v}; open it from Stock instead.`);
+  return String(rows[0]!.id);
 }
 
 /** True when this inventory lot's raw lot is on hold (used by PickingService). */
@@ -74,35 +98,44 @@ export class LotTraceService {
 
   async holds() {
     const rows = await this.sql`select h.lot_hold_id::text as "lotHoldId", h.subject_type as "subjectType", h.subject_id::text as "subjectId", h.reason, h.source,
-        h.held_by as "heldBy", h.held_dt as "heldDt", coalesce(rb.batch_number, ob.batch_number) as "number"
+        h.held_by as "heldBy", h.held_dt as "heldDt", coalesce(rb.batch_number, ob.batch_number, fg.batch_number) as "number"
         from inventory.lot_hold h
         left join inventory.rm_batch_master rb on h.subject_type = 'RM_LOT' and rb.rm_batch_id = h.subject_id
         left join production.oil_batch_master ob on h.subject_type = 'OIL_BATCH' and ob.oil_batch_id = h.subject_id
+        left join packaging.finished_good_batch_master fg on h.subject_type = 'FG_BATCH' and fg.finished_good_batch_id = h.subject_id
        where h.released_dt is null order by h.held_dt desc limit 500`;
     return { items: rows, nextCursor: null };
   }
 
   async hold(body: Row, principal: AuthPrincipal) {
-    const type = body.subjectType === 'OIL_BATCH' ? 'OIL_BATCH' : body.subjectType === 'RM_LOT' ? 'RM_LOT' : null;
+    const type: LotHoldSubject | null = body.subjectType === 'OIL_BATCH' ? 'OIL_BATCH' : body.subjectType === 'RM_LOT' ? 'RM_LOT' : body.subjectType === 'FG_BATCH' ? 'FG_BATCH' : null;
     const reason = String(body.reason ?? '').trim();
     if (!type || !body.subjectId) throw new BadRequestException('Name the raw lot or batch to hold.');
     if (!reason) throw new BadRequestException('Say why it is held.');
-    const id = type === 'RM_LOT' ? await this.rmLotId(String(body.subjectId)) : String(body.subjectId);
+    const id = type === 'RM_LOT' ? await this.rmLotId(String(body.subjectId)) : type === 'FG_BATCH' ? await resolveFgLot(this.sql, body.subjectId) : String(body.subjectId);
     const exists = type === 'RM_LOT'
       ? await this.sql`select 1 from inventory.rm_batch_master where rm_batch_id = ${id}`
+      : type === 'FG_BATCH' ? [{}]
       : await this.sql`select 1 from production.oil_batch_master where oil_batch_id = ${id}`;
     if (!exists.length) throw new NotFoundException('Not found.');
-    await holdSubject(this.sql, type, id, reason, 'MANUAL', principal.userId);
+    // FA-2: the hold and the fact that tells RAC OS commit together.
+    await this.sql.begin((tx) => holdSubject(tx, type, id, reason, 'MANUAL', principal.userId));
     return (await this.sql`select lot_hold_id::text as "lotHoldId", reason from inventory.lot_hold where subject_type = ${type} and subject_id = ${id} and released_dt is null`)[0];
   }
 
   async release(lotHoldId: string, body: Row, principal: AuthPrincipal) {
     const reason = String(body.reason ?? '').trim();
     if (!reason) throw new BadRequestException('Say why the hold is lifted, with the evidence.');
-    const r = await this.sql`update inventory.lot_hold set released_by = ${principal.userId}, released_dt = now(), release_reason = ${reason}
-                              where lot_hold_id = ${lotHoldId} and released_dt is null returning lot_hold_id::text as "lotHoldId"`;
-    if (!r[0]) throw new ConflictException('That hold is not active.');
-    return r[0];
+    // FA-2: the release and the fact that tells RAC OS commit together.
+    return this.sql.begin(async (tx) => {
+      const r = await tx`update inventory.lot_hold set released_by = ${principal.userId}, released_dt = now(), release_reason = ${reason}
+                          where lot_hold_id = ${lotHoldId} and released_dt is null
+                          returning lot_hold_id::text as "lotHoldId", subject_type as "type", subject_id::text as "subjectId", released_dt as "releasedDt"`;
+      if (!r[0]) throw new ConflictException('That hold is not active.');
+      await emitLotHoldReleased(drizzleExec(tx as unknown as Sql), { lotHoldId: String(r[0].lotHoldId), type: r[0].type as LotHoldSubject,
+        subjectId: String(r[0].subjectId), releasedAt: new Date(r[0].releasedDt as string).toISOString() });
+      return { lotHoldId: r[0].lotHoldId };
+    });
   }
 
   async recall(ref: string) {

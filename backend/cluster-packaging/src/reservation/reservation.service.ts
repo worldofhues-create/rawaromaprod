@@ -15,7 +15,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { desc, eq, getTableColumns, lt, sql } from 'drizzle-orm';
-import { assertNotMacerating, emitBridgeOutbound, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, assertNotMacerating, emitBridgeOutbound, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { PACKAGING_DB, packagingSchema, type PackagingDb } from '../packaging.tokens.js';
 import { num, paginate, type Page } from '../_helpers.js';
@@ -50,6 +50,8 @@ export class ReservationService {
       }
       // Lane pf-c (plan 8): a macerating batch cannot be reserved to an order.
       await assertNotMacerating(tx, { finishedGoodBatchId: body.finishedGoodBatchId }, 'be reserved');
+      // FA-2: nor a held one.
+      await assertNotHeld(tx, { finishedGoodBatchId: body.finishedGoodBatchId }, 'be reserved');
 
       const dispatched = (await tx.execute(sql`
         select coalesce(sum(dispatched_qty), 0)::text as total from sales.dispatch_items

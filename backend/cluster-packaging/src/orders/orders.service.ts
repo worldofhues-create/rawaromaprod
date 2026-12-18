@@ -19,7 +19,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
-import { assertOilCanCover, emitBridgeOutbound, recordOilPacked, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, assertOilCanCover, emitBridgeOutbound, recordOilPacked, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
 import { netQty, notTotalled, signOf, uuidv7, type QtyPart } from '@core/data-kernel';
 import { PACKAGING_DB, packagingSchema, type PackagingDb } from '../packaging.tokens.js';
 import { packagingEvents } from '../packaging.events.js';
@@ -80,6 +80,9 @@ export class OrdersService {
           `Cannot open a package order against oil batch ${body.oilBatchId}: status is ${oil[0].status ?? '(none)'} (must be RELEASED).`,
         );
       }
+
+      // FA-2: released is not enough. An oil batch QA has put on hold is not filled.
+      await assertNotHeld(tx, { oilBatchId: body.oilBatchId }, 'be filled into packs');
 
       /* STOCK-FIX-RP (STK-11): a package order promises oil, so it may not promise more than the batch
        * holds less what open orders already promised. Rehearsal: 14 x 50 g (700,000 mg) ordered and
@@ -500,9 +503,11 @@ export class OrdersService {
     const packageOrderId = body.packageOrderId;
     return this.db.transaction(async (tx) => {
       const locked = (await tx.execute(sql`
-        select status from packaging.package_order where package_order_id = ${packageOrderId} for update`
-      )) as unknown as Array<{ status: string | null }>;
+        select status, oil_batch_id::text as oil_batch_id from packaging.package_order where package_order_id = ${packageOrderId} for update`
+      )) as unknown as Array<{ status: string | null; oil_batch_id: string | null }>;
       if (!locked[0]) throw new NotFoundException(`package_order not found: ${packageOrderId}`);
+      // FA-2: a hold placed after the order opened stops the filling.
+      await assertNotHeld(tx, { oilBatchId: locked[0].oil_batch_id }, 'be filled');
       const current = String(locked[0].status ?? 'DRAFT').toUpperCase();
       if (current !== 'MATERIALS_ISSUED' && current !== 'IN_PROGRESS') {
         throw new ConflictException(

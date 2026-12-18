@@ -19,7 +19,7 @@
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { desc, eq, lt, sql } from 'drizzle-orm';
-import { lotRuleInForce, recordOutbox, FILL_LOT_SERVER_ASSIGNED, type AuthPrincipal, type BridgeEmitTx } from '@core/backend-kernel';
+import { assertNotHeld, lotRuleInForce, recordOutbox, FILL_LOT_SERVER_ASSIGNED, type AuthPrincipal, type BridgeEmitTx } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { PACKAGING_DB, packagingSchema, type PackagingDb } from '../packaging.tokens.js';
 import { packagingEvents } from '../packaging.events.js';
@@ -66,13 +66,15 @@ export class BatchService {
        * cannot physically exist. Require the order to be filling or filled. */
       const order = (
         await tx
-          .select({ status: packageOrder.status })
+          .select({ status: packageOrder.status, oilBatchId: packageOrder.oilBatchId })
           .from(packageOrder)
           .where(eq(packageOrder.packageOrderId, body.packageOrderId))
           .for('update')
           .limit(1)
       )[0];
       if (!order) throw new NotFoundException(`package_order not found: ${body.packageOrderId}`);
+      // FA-2: a held oil batch does not become finished goods.
+      await assertNotHeld(tx as unknown as BridgeEmitTx, { oilBatchId: order.oilBatchId ?? null }, 'become finished goods');
       const orderStatus = String(order.status ?? 'DRAFT').toUpperCase();
       if (!FG_PRODUCIBLE_ORDER_STATES.has(orderStatus)) {
         throw new ConflictException(

@@ -4019,3 +4019,8 @@ do $$ begin
       (supplier_lot_ref is not null or length(trim(coalesce(supplier_lot_ref_absent_reason, ''))) > 0)
       and (certificate_ref is not null or length(trim(coalesce(certificate_ref_absent_reason, ''))) > 0))) not valid;
 exception when duplicate_object then null; end $$;
+
+-- scripts/migrations/2026-12-19-fa2-finished-goods-hold.sql
+-- FA-2: a hold may name a finished-goods lot.
+alter table inventory.lot_hold drop constraint if exists lot_hold_subject_type_check;
+alter table inventory.lot_hold add constraint lot_hold_subject_type_check check (subject_type in ('RM_LOT', 'OIL_BATCH', 'FG_BATCH'));
