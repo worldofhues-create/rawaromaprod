@@ -152,3 +152,23 @@ export async function emitLotHoldReleased(
   });
   return true;
 }
+
+/**
+ * BR-2: `fg.lot.recall.started` for a recall review just opened, in its transaction. Names every
+ * finished-goods lot the recall reaches (from the recalled raw lot or oil batch, forward) and the oil
+ * batches between, so RAC OS can find the orders and customers that received them and send the
+ * recall notice through its own path. Sent even when it reaches no finished lot, so RAC OS records
+ * that the factory traced nothing to a customer rather than hearing nothing. The recall's reason
+ * stays here: batch numbers and the recall number only.
+ */
+export async function emitRecallStarted(
+  tx: BridgeEmitTx,
+  r: { recallReviewId: string; recallNo: string; fgBatchNumbers: string[]; oilBatchNumbers: string[]; startedAt: string },
+): Promise<void> {
+  await emitBridgeManualEvent(tx, FG_LOT_RECALL_STARTED, r.recallReviewId, {
+    recall_ref: r.recallNo,
+    batch_nos: [...new Set(r.fgBatchNumbers)].sort(),
+    qc_batch_nos: [...new Set(r.oilBatchNumbers)].sort(),
+    started_at: r.startedAt,
+  });
+}

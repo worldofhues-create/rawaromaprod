@@ -13,10 +13,11 @@
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, emitRecallStarted, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { raiseAlert } from '../floor-ops/floor-alerts.js';
-import { holdSubject, resolveRmLot } from '../prodfloor/lot-trace.service.js';
+import { holdSubject, recallReach, resolveRmLot } from '../prodfloor/lot-trace.service.js';
+import { drizzleExec } from '../floor-ops/floor-util.js';
 import { FactoryDeskService, siteOf } from './factory-desk.service.js';
 
 type Row = Record<string, unknown>;
@@ -124,14 +125,24 @@ export class FactoryDeskWritesService {
       if (open.length) throw new ConflictException(`Recall ${open[0]!.recall_no} is already open for lot ${subject.ref}.`);
       const [n] = await tx<{ n: string }[]>`select nextval('quality.recall_review_no_seq')::text as n`;
       const recallNo = `RCL-${n!.n.padStart(5, '0')}`;
-      await holdSubject(tx, subject.type, subject.id, `Recall ${recallNo}: ${reason}`, 'RECALL', p.userId);
+      await holdSubject(tx, subject.type, subject.id, `Recall ${recallNo}: ${reason}`, 'RECALL', p.userId, { recallRef: recallNo });
       const [hold] = await tx<Row[]>`select lot_hold_id::text as id from inventory.lot_hold where subject_type = ${subject.type} and subject_id = ${subject.id}::uuid and released_dt is null`;
+      /* BR-2: a recall stops what was made from the lot too, and RAC OS is told which finished lots it reaches.
+         Before, only the named lot was held: the oil batches made from a recalled raw lot went on being filled
+         and sold, and no customer who had received them was ever told. */
+      const reach = await recallReach(tx, subject.type, subject.id);
+      for (const o of reach.oil) {
+        if (subject.type === 'OIL_BATCH' && o.id === subject.id) continue;
+        await holdSubject(tx, 'OIL_BATCH', o.id, `Recall ${recallNo}: made with recalled lot ${subject.ref}`, 'RECALL', p.userId, { recallRef: recallNo });
+      }
       const [r] = await tx<Row[]>`
         insert into quality.recall_review (recall_review_id, recall_no, subject_type, subject_id, lot_ref, lot_hold_id, reason, started_by)
         values (${uuidv7()}::uuid, ${recallNo}, ${subject.type}, ${subject.id}::uuid, ${subject.ref}, ${hold?.id ? String(hold.id) : null}, ${reason}, ${p.userId})
         returning recall_review_id::text as "recallReviewId", recall_no as "recallNo", subject_type as "subjectType", lot_ref as "lot",
                   lot_hold_id::text as "lotHoldId", state, reason, started_by as "startedBy", started_dt::text as "startedDt"`;
-      return r!;
+      await emitRecallStarted(drizzleExec(tx as unknown as Sql), { recallReviewId: String(r!.recallReviewId), recallNo,
+        fgBatchNumbers: reach.fg.map((f) => f.number), oilBatchNumbers: reach.oil.map((o) => o.number), startedAt: new Date(String(r!.startedDt)).toISOString() });
+      return Object.assign(r!, { reaches: { oilBatches: reach.oil.map((o) => o.number), finishedLots: reach.fg.map((f) => f.number) } });
     });
   }
 

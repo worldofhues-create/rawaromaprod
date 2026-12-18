@@ -40,6 +40,39 @@ export async function holdSubject(tx: TransactionSql | Sql, type: LotHoldSubject
   return String(h.id);
 }
 
+/**
+ * BR-2: what a recall reaches forward from a raw lot or an oil batch: the oil batches made with it
+ * (issued, or by genealogy) and the finished-goods lots filled from them. The same walk the recall
+ * screen shows (LotTraceService.recall), so what is held and what RAC OS is told agree with what QA sees.
+ */
+export async function recallReach(tx: TransactionSql | Sql, type: 'RM_LOT' | 'OIL_BATCH', id: string):
+  Promise<{ oil: { id: string; number: string }[]; fg: { id: string; number: string }[] }> {
+  const oil = type === 'OIL_BATCH'
+    ? await tx<{ id: string; number: string }[]>`select oil_batch_id::text as id, batch_number as number from production.oil_batch_master where oil_batch_id = ${id}::uuid`
+    : await tx<{ id: string; number: string }[]>`
+        with used as (
+          select distinct ob.oil_batch_id from inventory.inventory_batch ib
+            join production.material_issue_item mii on mii.inventory_batch_id = ib.inventory_batch_id
+            join production.material_issue mi on mi.material_issue_id = mii.material_issue_id
+            join production.oil_batch_master ob on ob.production_order_id = mi.production_order_id
+           where ib.rm_batch_id = ${id}::uuid
+          union
+          select distinct g.oil_batch_id from inventory.batch_genealogy_history g where g.rm_batch_id = ${id}::uuid and g.oil_batch_id is not null)
+        select ob.oil_batch_id::text as id, ob.batch_number as number from used u join production.oil_batch_master ob on ob.oil_batch_id = u.oil_batch_id
+         order by ob.batch_number`;
+  const oilIds = oil.map((o) => o.id);
+  const fg = oilIds.length || type === 'RM_LOT' ? await tx<{ id: string; number: string }[]>`
+      select fg.finished_good_batch_id::text as id, fg.batch_number as number
+        from packaging.finished_good_batch_master fg join packaging.package_order po on po.package_order_id = fg.package_order_id
+       where po.oil_batch_id = any(${oilIds}::uuid[])
+      union
+      select fg.finished_good_batch_id::text, fg.batch_number
+        from inventory.batch_genealogy_history g join packaging.finished_good_batch_master fg on fg.finished_good_batch_id = g.finished_good_batch_id
+       where g.oil_batch_id = any(${oilIds}::uuid[]) or (${type === 'RM_LOT'}::boolean and g.rm_batch_id = ${id}::uuid)
+       order by 2` : [];
+  return { oil: [...oil], fg: [...fg].filter((f) => f.number) };
+}
+
 /** FA-2: a finished-goods lot by its id or its lot number (any case). */
 export async function resolveFgLot(sql: Sql, ref: unknown): Promise<string> {
   const v = scanCode(ref);

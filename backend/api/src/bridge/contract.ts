@@ -116,6 +116,10 @@ export const OUTBOUND_TO_ALEMBIC = [
   // lot-hold-gate.ts emitLotHeld / emitLotHoldReleased. Batch numbers only: no reason text, no material.
   'fg.lot.held',
   'fg.lot.hold_released',
+  // BR-2: a recall review started; the finished lots it reaches go to RAC OS, which finds the orders and
+  // customers that received them and sends the recall notice. Aggregate `recall_review` (the review's id).
+  // Payload: backend-kernel lot-hold-gate.ts emitRecallStarted. Batch numbers and the recall number only.
+  'fg.lot.recall.started',
 ] as const;
 export type OutboundToAlembic = (typeof OUTBOUND_TO_ALEMBIC)[number];
 

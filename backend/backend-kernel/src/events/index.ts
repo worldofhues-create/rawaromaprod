@@ -21,7 +21,7 @@ export {
   type BridgeEmitTx,
 } from './bridge-emit.js';
 export {
-  assertNotHeld, activeFinishedHold, emitLotHeld, emitLotHoldReleased, fgLotsOfSubject,
+  assertNotHeld, activeFinishedHold, emitLotHeld, emitLotHoldReleased, emitRecallStarted, fgLotsOfSubject,
   FG_LOT_HELD, FG_LOT_HOLD_RELEASED, FG_LOT_RECALL_STARTED, LOT_HOLD_AGGREGATE_TYPE, RECALL_AGGREGATE_TYPE,
   type LotHoldSubject, type ActiveHold,
 } from './lot-hold-gate.js'; /* FA-2, BR-2 */

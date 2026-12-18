@@ -156,8 +156,12 @@ export async function emitBridgeManualEvent(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const json = JSON.stringify(payload);
+  /* BR-2: `::text` first. Through a postgres.js transaction (drizzleExec) a parameter the server
+     describes as jsonb is serialised AGAIN by the client, and the payload was stored as a JSON string
+     holding the JSON: RAC OS's strict parsers then refuse it ("payload") and the event parks for
+     ever. Found on the recall path (factory-desk startRecall); a text parameter is sent as it is. */
   await tx.execute(sql`
     insert into bridge.outbox (type, aggregate_id, payload)
-    values (${type}, ${aggregateId}, ${json}::jsonb)
+    values (${type}, ${aggregateId}, ${json}::text::jsonb)
   `);
 }

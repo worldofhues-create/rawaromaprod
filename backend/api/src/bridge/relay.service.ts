@@ -193,6 +193,8 @@ export class BridgeRelayService implements OnModuleDestroy {
         : ev.type === 'production.batch.issued' ? 'material_issue'
         // FA-2: a hold on finished lots, and its release, are about the hold.
         : ev.type === 'fg.lot.held' || ev.type === 'fg.lot.hold_released' ? 'lot_hold'
+        // BR-2: a factory recall is about the recall review.
+        : ev.type === 'fg.lot.recall.started' ? 'recall_review'
         : 'production_requirement');
       const orgId = req?.orgId ?? metaOrg ?? (await this.fallbackOrgId());
 
