@@ -340,14 +340,14 @@
     return new Promise(function (resolve) {
       openDialog('Confirm it\'s you', function (body, close) {
         body.appendChild(h('p', { style: 'margin-bottom:12px;color:var(--ink-2)' }, [
-          'Confirm a new code in Raw Aromachem sign-in. You\'ll come straight back here; then repeat the action.',
+          'Confirm a new code in RAC OS sign-in. You\'ll come straight back here; then repeat the action.',
         ]));
         var actions = h('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
           // data-focus-skip: this click leaves for ALEMBIC, so focus.js must not go full screen on it.
           h('button', { class: 'btn p', 'data-focus-skip': '', onclick: function () {
             close(); resolve(); leavingForSignIn = !!ALEMBIC_CONSOLE_URL;
             if (ALEMBIC_CONSOLE_URL) location.assign(alembicSignInUrl('vault'));
-          } }, ['Open Raw Aromachem sign-in →']),
+          } }, ['Open RAC OS sign-in →']),
           h('button', { class: 'btn', onclick: function () { close(); resolve(); } }, ['Cancel']),
         ]);
         body.appendChild(actions);
@@ -372,7 +372,7 @@
     await offerReauthViaAlembic();
     sessionEndedNote = true;
     logout();
-    throw new VaultError('REAUTH_REQUIRED', 'Confirm a new code in Raw Aromachem sign-in, then open Vault again.', 0);
+    throw new VaultError('REAUTH_REQUIRED', 'Confirm a new code in RAC OS sign-in, then open Vault again.', 0);
   }
 
   /* ---------------------------------------------------------------------------------------
@@ -508,7 +508,7 @@
   function openVaultHowTo() {
     openDialog('Help', function (body) {
       body.appendChild(howToSection('Sessions', [
-        'Vault is separate from Factory. Reloading ends your session; open Vault from Raw Aromachem sign-in to sign in again.',
+        'Vault is separate from Factory. Reloading ends your session; open Vault from RAC OS sign-in to sign in again.',
         'You see only the formulas your role and grants allow.',
       ]));
       body.appendChild(howToSection('Versions', [
@@ -559,7 +559,7 @@
   function renderLogin() {
     root.innerHTML = '';
     var err = h('div', { class: 'err', role: 'alert' });
-    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('vault') || '#' }, ['Raw Aromachem sign-in →']);
+    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('vault') || '#' }, ['RAC OS sign-in →']);
     if (!ALEMBIC_CONSOLE_URL) {
       goBtn.setAttribute('aria-disabled', 'true');
       err.textContent = 'Sign-in is not switched on here yet. Ask your administrator.';
@@ -569,7 +569,7 @@
     var card = h('div', { class: 'login-card' }, [
       raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>'),
       h('h1', { class: 'mark' }, ['Vault']),
-      h('p', { class: 'sub' }, ['Raw Aromachem formula access.']),
+      h('p', { class: 'sub' }, ['Raw Aroma Chem formula access.']),
       ended,
       goBtn, err,
     ]);
@@ -775,7 +775,7 @@
     el.appendChild(h('nav', { 'aria-label': 'You are here' }, [ol]));
     var last = steps[steps.length - 1]; var t = document.getElementById('vault-title'); if (t && last) t.textContent = last.label;
     var hd = document.getElementById('vault-headline'); if (hd && last) hd.textContent = last.label;
-    document.title = (last ? last.label + ' · ' : '') + 'Vault · Raw Aromachem';
+    document.title = (last ? last.label + ' · ' : '') + 'Vault · RawProd';
   }
   function renderShell(activeView, contentEl, trail) {
     root.innerHTML = '';
@@ -822,7 +822,7 @@
       ]),
     ]);
     var label = (NAV.filter(function (n) { return n.id === activeView; })[0] || {}).label || 'Vault';
-    document.title = label + ' · Vault · Raw Aromachem';
+    document.title = label + ' · Vault · RawProd';
     ariaCtx = 'Vault · ' + label; if (ariaApi) ariaApi.setContext(ariaCtx);
     var bar = h('header', { class: 'vx-top' }, [
       h('button', { type: 'button', id: 'pv-nav-toggle', class: 'vx-menu', 'aria-label': 'Open the menu', 'aria-expanded': 'false', 'aria-controls': 'pv-rail', onclick: function () { setRail(!railOpen); } }, [raw(CI.menu)]),

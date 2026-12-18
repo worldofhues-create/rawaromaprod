@@ -82,7 +82,7 @@ test('a printed purchase order has the new heading and no record id', async ({ p
   await openNav(page, 'Purchase orders');
   await page.locator('#ra-search').fill(number);
   const [w] = await Promise.all([context.waitForEvent('page'), page.locator('#ra-results tbody tr').filter({ hasText: number }).first().getByRole('button', { name: 'Print', exact: true }).click()]);
-  await expect(w.locator('h1')).toHaveText('Raw Aromachem');
+  await expect(w.locator('h1')).toHaveText('Raw Aroma Chem');
   await expect(w.locator('body')).toContainText(number);
   await expect(w.locator('body')).not.toContainText(po.slice(0, 8));
   await expect(w.locator('body')).not.toContainText(po.slice(0, 8).toUpperCase());

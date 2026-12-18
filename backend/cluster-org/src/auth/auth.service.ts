@@ -244,7 +244,7 @@ export class AuthService {
     if (!this.passwordLoginAllowed()) {
       throw DomainError.forbidden(
         'AUTH_FORBIDDEN',
-        'Password sign-in is retired. Use Raw Aromachem sign-in.',
+        'Password sign-in is retired. Use RAC OS sign-in.',
       );
     }
     const { userMaster } = orgSchema;
@@ -622,7 +622,7 @@ export class AuthService {
     if (!this.passwordLoginAllowed()) {
       throw DomainError.forbidden(
         'AUTH_FORBIDDEN',
-        'Password sign-in is retired; there is no password to set. Use Raw Aromachem sign-in.',
+        'Password sign-in is retired; there is no password to set. Use RAC OS sign-in.',
       );
     }
     const { userMaster, userRoleMapping, roleMaster } = orgSchema;

@@ -43,7 +43,7 @@ test('Owner rail: every added screen is there, and its list route is one owner a
 test('staff wording: the display text changed, the identifiers did not', () => {
   for (const f of ['web/shell.js', 'web-platform/platform.js', 'web-vault/vault.js']) {
     const js = read(f);
-    assert.ok(js.includes('Raw Aromachem sign-in'), f);
+    assert.ok(js.includes('RAC OS sign-in'), f);
     assert.doesNotMatch(js, /Sign in via ALEMBIC [^*]*['<]|'Sign in via ALEMBIC/, f);
     assert.match(js, /Ask Ruh/, f);
     assert.match(js, /ALEMBIC_CONSOLE_URL/, `${f}: the config name stays`);

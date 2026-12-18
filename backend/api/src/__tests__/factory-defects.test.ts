@@ -77,10 +77,17 @@ test('no list column is a raw reference where a human number exists', () => {
   }
 });
 
-test('printed heading and wording read Raw Aromachem', () => {
-  for (const f of ['web/shell.js', 'web/ws-produce.js', 'web/ws-mfg.js', 'web/index.html', 'web-platform/index.html', 'web-vault/index.html', 'web-platform/platform.js', 'web-vault/vault.js']) {
-    assert.doesNotMatch(read(f).replace(/^\s*\*.*$/gm, ''), /RAW AROMA CHEM|Raw Aroma Chem/, f);
+// RB-FIX (owner, 9 Dec 2026): the company is written "Raw Aroma Chem" everywhere, titles included;
+// "Raw Aromachem" is the wrong old spelling, and the codename "Alembic" is never shown.
+test('printed heading and wording read Raw Aroma Chem, never the old spelling or the codename', () => {
+  for (const f of ['web/shell.js', 'web/ws-produce.js', 'web/ws-mfg.js', 'web/doc-format.js', 'web/index.html', 'web-platform/index.html', 'web-vault/index.html', 'web-platform/platform.js', 'web-vault/vault.js']) {
+    const text = read(f).replace(/^\s*\*.*$/gm, '');
+    assert.doesNotMatch(text, /Raw Aromachem|RawAromaChem|RAW AROMA CHEM/, f);
+    assert.doesNotMatch(text, /bar-brand">Alembic|class="bt">Alembic|'Alembic', h\('i'/, f);
   }
+  assert.match(read('web/shell.js'), /<span class="bar-brand">RawProd<i>·<\/i>Raw Aroma Chem<\/span>/);
+  assert.match(read('web-platform/platform.js'), /class: 'bar-brand' \}, \['RawProd', h\('i', \{\}, \['·'\]\), 'Raw Aroma Chem'\]/);
+  assert.match(read('web/index.html'), /<title>Factory · RawProd<\/title>/);
 });
 
 test('the phone keeps the Exit focus mode pill off the top of the screen', () => {

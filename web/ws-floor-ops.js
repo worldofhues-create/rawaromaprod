@@ -553,7 +553,7 @@
       e.preventDefault();
       var r = await call('/v1/logistics/shipments/' + cur.shipmentId + '/handover', 'POST', { handedTo: val('fo-lg-to') });
       if (r) {
-        toast('Handed over. Tracking goes to ALEMBIC with the AWB.', 'good');
+        toast('Handed over. Tracking goes to RAC OS with the AWB.', 'good');
         // SCAN-11: the SHIPPED label, printed at handover; reprintable from the card that stays on screen.
         FV.shipped = { labelKind: 'shipped', subjectRef: cur.awb || cur.shipmentNo, code: cur.awb || cur.shipmentNo, title: 'SHIPPED', station: stn(),
           lines: [['Order', cur.soNumber], ['Shipment', cur.shipmentNo], ['AWB', cur.awb], ['Cartons', cur.cartonCount], ['Handed to', val('fo-lg-to')]] };

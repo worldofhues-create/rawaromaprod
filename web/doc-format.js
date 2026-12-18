@@ -14,7 +14,7 @@
   var NOF = 'Not on file';
   /** The letterhead, from the house documents. Phone by owner decision (the greeting text); the two
    *  numbers on the MSDS conflict. Address comes only from the company record, never from here. */
-  var HOUSE = { name: 'Raw Aromachem', phone: '+91 86299 12883', email: 'rawaromachem@gmail.com', web: 'www.rawaromachem.com' };
+  var HOUSE = { name: 'Raw Aroma Chem', phone: '+91 86299 12883', email: 'rawaromachem@gmail.com', web: 'www.rawaromachem.com' };
 
   /** documentType → layout. Anything else keeps the plain record under the letterhead. */
   var KIND = {

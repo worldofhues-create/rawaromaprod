@@ -312,7 +312,7 @@
     try { if (/^#\/[a-z-]+/.test(location.hash)) localStorage.setItem(AFTER_SIGNIN, JSON.stringify({ h: location.hash, t: Date.now() })); } catch (e) {}
     root.innerHTML = '';
     var err = h('div', { class: 'err', role: 'alert' });
-    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('platform') || '#' }, ['Raw Aromachem sign-in →']);
+    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('platform') || '#' }, ['RAC OS sign-in →']);
     if (!ALEMBIC_CONSOLE_URL) {
       goBtn.setAttribute('aria-disabled', 'true');
       err.textContent = 'Sign-in is not switched on here yet. Ask your administrator.';
@@ -320,7 +320,7 @@
     var card = h('div', { class: 'login-card' }, [
       raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>'),
       h('h1', { class: 'mark' }, ['Platform']),
-      h('p', { class: 'sub' }, ['Raw Aromachem platform operations.']),
+      h('p', { class: 'sub' }, ['Raw Aroma Chem platform operations.']),
       goBtn, err,
     ]);
     root.appendChild(h('div', { class: 'login-wrap' }, [card]));
@@ -384,7 +384,7 @@
   function raw(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
   // BrandMark — the RAW logo (UX-D, release/ui/BRAND_ASSETS.md): reversed art on the ink rail.
   function brandMark(sub, onInk) {
-    return raw('<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-white.png" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-ink.png" alt=""></span>') + '<span class="bt">Alembic<small>' + sub + '</small></span></span>');
+    return raw('<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-white.png" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-ink.png" alt=""></span>') + '<span class="bt">RawProd<small>' + sub + '</small></span></span>');
   }
   // Rail state, as the reference's useRailToggle: collapsed by default (body.rail-off, the dock is
   // the navigation); on a phone the rail opens as a drawer (body.rail-open).
@@ -540,12 +540,12 @@
     /* Focus mode switch (focus.js), between the sound switch and Sign out. */
     if (window.RaFocus && rme) { var fo = rme.lastChild; if (RaFocus.mountToggle(rme, fo, 'rail-min', 'position:static;margin-left:' + (fo.style.marginLeft === '0px' ? '0' : 'auto'))) fo.style.marginLeft = '0'; }
     var label = (NAV.filter(function (n) { return n.id === activeView; })[0] || {}).label || 'Platform';
-    document.title = label + ' · Platform · Raw Aromachem';
+    document.title = label + ' · Platform · RawProd';
     ariaCtx = 'Platform · ' + label; if (ariaApi) ariaApi.setContext(ariaCtx);
     var bar = h('div', { class: 'bar' }, [
-      h('span', { class: 'bar-brand' }, ['Alembic', h('i', {}, ['·']), 'RawAromaChem']),
+      h('span', { class: 'bar-brand' }, ['RawProd', h('i', {}, ['·']), 'Raw Aroma Chem']),
       h('h1', {}, [label]),
-      h('span', { class: 'chip n', title: 'Only Raw Aromachem platform staff can open this console.' }, ['Staff only']),
+      h('span', { class: 'chip n', title: 'Only Raw Aroma Chem platform staff can open this console.' }, ['Staff only']),
       h('span', { style: 'flex:1' }),
       // Always-on Ruh: a quiet badge in the top bar (never a dock entry); the panel opens from it.
       window.RaRuh ? RaRuh.badge('gbtn') : null,

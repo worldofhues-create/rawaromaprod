@@ -166,7 +166,7 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       `\nWhat to do: ${cta}`,
       `Open the portal → ${this.portal}  (${screen})`,
       '',
-      '— Raw Aromachem notifications',
+      '— Raw Aroma Chem notifications',
     ].filter((l) => l !== null).join('\n');
   }
 

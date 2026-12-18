@@ -101,7 +101,7 @@
     V.innerHTML = '<div class="grid">' + banner +
       '<div class="stats c12">' + kpi('activity', String(count('SUGGEST')), 'Suggested') + kpi('lock', String(count('HOLD')), 'Held') + kpi('alert', String(count('BLOCKED')), 'Blocked') + kpi('shieldCheck', String(count('NONE')), 'Covered') + '</div>' +
       card('Suggested production', '<p class="t-cap" style="color:var(--ink-3)">' + esc(lead) + ' Nothing is made until a person approves it; approved suggestions join the floor queue below every customer order.</p>' +
-        '<div style="display:flex;flex-direction:column;gap:var(--s-snug)" id="sc-list">' + (rows || '<p>No ALEMBIC orders in the last 26 weeks, so nothing to suggest.</p>') + '</div>') +
+        '<div style="display:flex;flex-direction:column;gap:var(--s-snug)" id="sc-list">' + (rows || '<p>No RAC OS orders in the last 26 weeks, so nothing to suggest.</p>') + '</div>') +
       (canWrite ? card('Flag an order', '<form id="sc-flag" style="display:flex;flex-wrap:wrap;gap:var(--s-snug);align-items:flex-end">' +
         '<label style="display:flex;flex-direction:column;gap:4px;min-width:160px;flex:1">Order reference<input id="sc-ref" class="fld" autocomplete="off"></label>' +
         '<label style="display:flex;flex-direction:column;gap:4px">Flag<select id="sc-fl" class="fld"><option value="RECURRING">Recurring (keep in demand)</option><option value="EXCLUDE">Exclude from demand</option></select></label>' +
