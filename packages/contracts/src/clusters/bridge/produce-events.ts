@@ -333,7 +333,10 @@ export const EU_ALLERGEN_CAS_26: readonly string[] = [
   "127-51-5", "122-40-7", "101-85-9", "105-13-5", "100-51-6", "120-51-4", "103-41-3", "118-58-1",
   "80-54-6", "104-55-2", "104-54-1", "106-26-3", "106-22-9", "91-64-5", "97-53-0", "90028-67-4",
   "90028-68-5", "4602-84-0", "106-24-1", "101-86-0", "107-75-5", "31906-04-4", "97-54-1",
-  "138-86-3", "126-90-9", "111-12-6",
+  /* VA-1: Linalool is 78-70-6 (Regulation (EC) No 1223/2009 Annex III entry 84). 126-90-9 came from a sample
+     sheet; RAC OS corrected it (DOCS-RULE-2) and has since refused every allergen certificate from here as
+     "Linalool (78-70-6) has no entry", so no allergen document was ever issued from a vault calculation. */
+  "138-86-3", "78-70-6", "111-12-6",
 ];
 
 /** The 18 IFRA categories ALEMBIC requires a limit for. */
@@ -348,6 +351,9 @@ export interface CertificateCalculatedWire {
   readonly formula_version: number;
   readonly formula_version_ref: string;
   readonly calculated_at: string;
+  /** VA-1: the Vault's word that every input material's data named its source document when this was
+   *  calculated. false for a certificate calculated before that rule: RAC OS then waits for a person. */
+  readonly inputs_sourced: boolean;
   readonly values:
     | { readonly limits: Readonly<Record<string, string>> }
     | { readonly rows: ReadonlyArray<{ readonly cas: string; readonly natural: string; readonly synthetic: string; readonly total: string }> };
@@ -377,7 +383,7 @@ export class CertificateWireError extends Error {
  */
 export function toCertificateCalculatedWire(
   internal: ComplianceCertificatePayload,
-  opts: { factorySku: string; formulaVersion: number | null },
+  opts: { factorySku: string; formulaVersion: number | null; inputsSourced?: boolean },
 ): CertificateCalculatedWire {
   const problems: string[] = [];
   if (!isNonEmpty(opts.factorySku)) problems.push("the product has no SKU code");
@@ -413,6 +419,7 @@ export function toCertificateCalculatedWire(
     formula_version: fv as number,
     formula_version_ref: internal.formulaVersionRef,
     calculated_at: internal.calculatedAt,
+    inputs_sourced: opts.inputsSourced === true,
     values,
   };
 }

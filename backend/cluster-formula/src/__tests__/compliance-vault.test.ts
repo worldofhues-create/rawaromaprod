@@ -18,7 +18,7 @@
  */
 import { test, before, after as afterAll } from 'node:test';
 import assert from 'node:assert/strict';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { uuidv7 } from '@core/data-kernel';
 import { auditEvents, complianceCertificate } from '@ra/data-formula';
 import { ConfigService } from '../../../backend-kernel/src/config/config.service.js';
@@ -93,33 +93,34 @@ async function approvedFormula(lines: { materialId: string; percentage: number }
   return { formulaId: f.formulaId, formulaVersionId: v.formulaVersionId };
 }
 
+// VA-1: every row names the document it was read from.
 const ALLERGEN_CSV = () => [
-  'material_code,cas,natural_pct,synthetic_pct',
-  `${CODES[M.m1]},138-86-3,5,0`,
-  `${CODES[M.m1]},78-70-6,2,1`,
-  `${CODES[M.m2]},138-86-3,0,10`,
-  `${CODES[M.m2]},5392-40-5,0.01,0`,
-  `${CODES[M.m3]},,,`, // declares: no regulated allergens
+  'material_code,cas,natural_pct,synthetic_pct,source_ref',
+  `${CODES[M.m1]},138-86-3,5,0,Supplier allergen statement 2026-03`,
+  `${CODES[M.m1]},78-70-6,2,1,Supplier allergen statement 2026-03`,
+  `${CODES[M.m2]},138-86-3,0,10,Supplier allergen statement 2026-04`,
+  `${CODES[M.m2]},5392-40-5,0.01,0,Supplier allergen statement 2026-04`,
+  `${CODES[M.m3]},,,,Supplier allergen statement 2026-05`, // declares: no regulated allergens
 ].join('\n');
 
 const IFRA_CSV = () => [
-  'material_code,amendment,category,restriction_type,max_pct',
-  `${CODES[M.m1]},51,1,PROHIBITED,`,
-  `${CODES[M.m1]},51,4,RESTRICTED,2`,
-  `${CODES[M.m2]},51,4,RESTRICTED,6`,
-  `${CODES[M.m2]},51,5A,RESTRICTED,1.5`,
-  `${CODES[M.m2]},51,7A,RESTRICTED,0.5`,
-  `${CODES[M.m3]},51,,,`, // declares: not restricted under amendment 51
+  'material_code,amendment,category,restriction_type,max_pct,source_ref',
+  `${CODES[M.m1]},51,1,PROHIBITED,,Supplier IFRA certificate 2026-03`,
+  `${CODES[M.m1]},51,4,RESTRICTED,2,Supplier IFRA certificate 2026-03`,
+  `${CODES[M.m2]},51,4,RESTRICTED,6,Supplier IFRA certificate 2026-04`,
+  `${CODES[M.m2]},51,5A,RESTRICTED,1.5,Supplier IFRA certificate 2026-04`,
+  `${CODES[M.m2]},51,7A,RESTRICTED,0.5,Supplier IFRA certificate 2026-04`,
+  `${CODES[M.m3]},51,,,,Supplier IFRA certificate 2026-05`, // declares: not restricted under amendment 51
 ].join('\n');
 
 test('import preview: every bad row is named, and a file with any error commits nothing', async () => {
   const bad = [
-    'material_code,cas,natural_pct,synthetic_pct',
-    `NOPE-${RUN},138-86-3,1,0`, // unknown material
-    `${CODES[M.m4]},106-24-1,1,0`, // valid CAS but not on the regulated list
-    `${CODES[M.m4]},138-86-3,80,30`, // > 100 %
-    `${CODES[M.m4]},91-64-5,1,0`,
-    `${CODES[M.m4]},91-64-5,2,0`, // duplicate CAS
+    'material_code,cas,natural_pct,synthetic_pct,source_ref',
+    `NOPE-${RUN},138-86-3,1,0,S`, // unknown material
+    `${CODES[M.m4]},106-24-1,1,0,S`, // valid CAS but not on the regulated list
+    `${CODES[M.m4]},138-86-3,80,30,S`, // > 100 %
+    `${CODES[M.m4]},91-64-5,1,0,S`,
+    `${CODES[M.m4]},91-64-5,2,0,S`, // duplicate CAS
   ].join('\n');
   const preview = await compliance.importCsv('allergen', bad, true, regulatory);
   assert.equal(preview.committed, false);
@@ -132,11 +133,11 @@ test('import preview: every bad row is named, and a file with any error commits 
   assert.equal((await compliance.materialData(M.m4)).allergenComplete, false, 'nothing was written');
 
   const badIfra = [
-    'material_code,amendment,category,restriction_type,max_pct',
-    `${CODES[M.m4]},51,13,RESTRICTED,1`,
-    `${CODES[M.m4]},51,4,RESTRICTED,`,
-    `${CODES[M.m4]},51,5B,PROHIBITED,2`,
-    `${CODES[M.m4]},,6,PROHIBITED,`,
+    'material_code,amendment,category,restriction_type,max_pct,source_ref',
+    `${CODES[M.m4]},51,13,RESTRICTED,1,S`,
+    `${CODES[M.m4]},51,4,RESTRICTED,,S`,
+    `${CODES[M.m4]},51,5B,PROHIBITED,2,S`,
+    `${CODES[M.m4]},,6,PROHIBITED,,S`,
   ].join('\n');
   const ifraPreview = await compliance.importCsv('ifra', badIfra, false, regulatory);
   assert.equal(ifraPreview.errorCount, 4);
@@ -193,7 +194,9 @@ test('what the main box pulls: numbers + opaque ref + formula id only — never 
   assert.equal(pulled.length, 2);
   for (const c of pulled) {
     // Lane produce: + the version NUMBER (DOCS-001 prints "formula v3") — still never the version id.
-    assert.deepEqual(Object.keys(c).sort(), ['amendment', 'calculatedAt', 'certificateId', 'formulaId', 'formulaVersionNumber', 'formulaVersionRef', 'kind', 'seq', 'values']);
+    // VA-1: + whether every input named its source -- a flag, never which inputs.
+    assert.deepEqual(Object.keys(c).sort(), ['amendment', 'calculatedAt', 'certificateId', 'formulaId', 'formulaVersionNumber', 'formulaVersionRef', 'inputsSourced', 'kind', 'seq', 'values']);
+    assert.equal(c.inputsSourced, true);
     assert.equal(typeof c.formulaVersionNumber, 'number');
     // The timestamp is left out of the text searched: it is not formula content, and a calculation made at 21:23:37.5xx contains
     // "37.5" by the clock alone. The ship tool's whole-suite run failed on exactly that ("leaked 37.5"). Every other field is searched.
@@ -266,4 +269,38 @@ test('IFRA amendment changes → data declared for the old amendment counts as m
   } finally {
     await compliance.updateSettings({ ifraAmendment: '51' }, regulatory);
   }
+});
+
+test('VA-1: a "complete" or "not restricted" claim with no source is refused, and old unsourced data counts as missing', async () => {
+  // The CSV: a row with no source_ref is refused, and nothing is written.
+  const noSource = await compliance.importCsv('ifra', [
+    'material_code,amendment,category,restriction_type,max_pct,source_ref',
+    `${CODES[M.m4]},51,,,,`, // "not restricted", with no document behind it
+  ].join('\n'), true, regulatory);
+  assert.equal(noSource.committed, false);
+  assert.match(noSource.rows[0]!.error!, /source_ref is required/);
+  const oldTemplate = await compliance.importCsv('allergen', ['material_code,cas,natural_pct,synthetic_pct', `${CODES[M.m4]},,,`].join('\n'), true, regulatory)
+    .catch((e: Error) => e);
+  assert.ok(oldTemplate instanceof Error && /source_ref/.test(oldTemplate.message), 'a file without the source column is refused');
+  assert.equal((await compliance.materialData(M.m4)).ifraComplete, false, 'nothing was written');
+
+  // The form: ticking complete with no source is refused; the placeholder the import used to write is no source.
+  await assert.rejects(compliance.saveMaterialData(M.m4, { allergenComplete: true, ifraComplete: false, allergens: [], ifra: [] }, regulatory), /needs its source/);
+  await assert.rejects(compliance.saveMaterialData(M.m4, { allergenComplete: true, ifraComplete: false, allergens: [], ifra: [], sourceRef: 'csv import' }, regulatory), /needs its source/);
+
+  // Data written before the rule (complete, source 'csv import') is MISSING for the calculation: no certificate.
+  await db.execute(sql`insert into formula.rm_compliance_profile (rm_compliance_profile_id, material_id, allergen_complete, ifra_complete, ifra_amendment, source_ref, status)
+    values (${uuidv7()}, ${M.m4}, true, true, '51', 'csv import', 'ACTIVE')
+    on conflict (material_id) do update set allergen_complete = true, ifra_complete = true, ifra_amendment = '51', source_ref = 'csv import'`);
+  const f = await approvedFormula([{ materialId: M.m1, percentage: 50 }, { materialId: M.m4, percentage: 50 }]);
+  const outcome = await compliance.recalculateFormula(f.formulaId, 'test', regulatory.userId);
+  assert.deepEqual(outcome.results.map((r) => [r.kind, r.outcome]), [['ifra', 'MISSING_DATA'], ['allergen', 'MISSING_DATA']]);
+
+  // With its source named it calculates, and the certificate says its inputs were sourced.
+  await compliance.saveMaterialData(M.m4, { allergenComplete: true, ifraComplete: true, ifraAmendment: '51', allergens: [], ifra: [],
+    sourceRef: 'Supplier IFRA certificate and allergen statement 2026-06' }, regulatory);
+  const ok = await compliance.recalculateFormula(f.formulaId, 'test', regulatory.userId);
+  assert.deepEqual(ok.results.map((r) => [r.kind, r.outcome]), [['ifra', 'CERTIFIED'], ['allergen', 'CERTIFIED']]);
+  const certs = await db.select().from(complianceCertificate).where(eq(complianceCertificate.formulaId, f.formulaId));
+  assert.ok(certs.length === 2 && certs.every((c) => c.inputsSourced === true));
 });

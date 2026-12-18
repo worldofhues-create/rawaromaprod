@@ -35,7 +35,7 @@ export const EU_ALLERGENS_26: ReadonlyArray<{ readonly name: string; readonly ca
   { name: "Hydroxyisohexyl 3-Cyclohexene Carboxaldehyde (Lyral)", cas: "31906-04-4" },
   { name: "Isoeugenol", cas: "97-54-1" },
   { name: "Limonene", cas: "138-86-3" },
-  { name: "Linalool", cas: "126-90-9" },
+  { name: "Linalool", cas: "78-70-6" }, /* VA-1: RAC OS DOCS-RULE-2, Annex III entry 84 */
   { name: "Methyl 2-Octynoate", cas: "111-12-6" },
 ]);
 

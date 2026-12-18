@@ -56,7 +56,7 @@ after(async () => { await closeTestClient(); });
 function cert(seq: number, formulaId: string, kind: 'ifra' | 'allergen', values: unknown, ref = FVR(seq), version: number | null = 3): InternalCertificate {
   return {
     seq: base + seq, certificateId: randomUUID(), formulaId, formulaVersionRef: ref, formulaVersionNumber: version, kind,
-    amendment: kind === 'ifra' ? '51' : null, values, calculatedAt: new Date(Date.now() + seq).toISOString(),
+    amendment: kind === 'ifra' ? '51' : null, values, calculatedAt: new Date(Date.now() + seq).toISOString(), inputsSourced: true,
   };
 }
 
@@ -98,6 +98,7 @@ test('pull + emit: one event per certificate per product, the contract payload, 
     assert.ok(!JSON.stringify(p).includes(formulaId), 'the formula id must never cross the bridge');
     assert.deepEqual(p.product_ref, { factory_sku: `${code}-1KG` });
     assert.equal(p.formula_version, 3);
+    assert.equal(p.inputs_sourced, true, 'VA-1: the Vault said its inputs were sourced, and RAC OS is told so');
     // DOCS-001: aggregate = the product (the relay reports it as `product`).
     const pid = await testClient()`select product_id::text from packaging.product_master where product_code = ${code}`;
     assert.equal(row.aggregate_id, pid[0]!.product_id);
@@ -171,4 +172,14 @@ test('disabled without the Vault channel configured', async () => {
   const calls = vault.calls;
   assert.equal(await off.sync(), 'disabled');
   assert.equal(vault.calls, calls);
+});
+
+test('VA-1: a certificate the Vault calculated before the source rule crosses as inputs_sourced false, so RAC OS waits for a person', async () => {
+  const formulaId = randomUUID();
+  const code = await product(formulaId);
+  vault.certs.push({ ...cert(50, formulaId, 'ifra', IFRA), inputsSourced: false });
+  await sync.sync();
+  const rows = await emitted(code);
+  assert.equal(rows.length, 1);
+  assert.equal((rows[0]!.payload as Wire).inputs_sourced, false);
 });

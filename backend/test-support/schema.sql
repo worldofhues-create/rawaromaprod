@@ -4024,3 +4024,7 @@ exception when duplicate_object then null; end $$;
 -- FA-2: a hold may name a finished-goods lot.
 alter table inventory.lot_hold drop constraint if exists lot_hold_subject_type_check;
 alter table inventory.lot_hold add constraint lot_hold_subject_type_check check (subject_type in ('RM_LOT', 'OIL_BATCH', 'FG_BATCH'));
+
+-- scripts/migrations/2026-12-19-va1-sourced-inputs.sql
+-- VA-1: the main box keeps the Vault's word that a certificate's inputs were sourced.
+alter table bridge.compliance_certificate add column if not exists inputs_sourced boolean not null default false;

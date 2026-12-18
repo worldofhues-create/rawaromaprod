@@ -46,6 +46,7 @@ interface PendingEmission {
   calculated_at: Date | string;
   formula_version_ref: string;
   formula_version_number: number | null;
+  inputs_sourced: boolean;
 }
 
 /** Pure: the `compliance.certificate.calculated` payload for one product. Throws if the result
@@ -80,9 +81,10 @@ export function buildCertificateWire(
   internal: bridgeContracts.ComplianceCertificatePayload,
   skuCodes: string[],
   formulaVersionNumber: number | null,
+  inputsSourced = false,
 ): bridgeContracts.CertificateCalculatedWire {
   const wire = bridgeContracts.toCertificateCalculatedWire(internal, {
-    factorySku: skuCodes[0] ?? '', formulaVersion: formulaVersionNumber,
+    factorySku: skuCodes[0] ?? '', formulaVersion: formulaVersionNumber, inputsSourced,
   });
   bridgeContracts.assertNoFormulaContent(wire);
   return wire;
@@ -161,10 +163,10 @@ export class ComplianceCertificateSyncService implements OnModuleInit, OnModuleD
         for (const c of page) {
           await tx.execute(sql`
             insert into bridge.compliance_certificate
-              (certificate_id, vault_seq, formula_id, formula_version_ref, formula_version_number, kind, amendment, cert_values, calculated_at)
+              (certificate_id, vault_seq, formula_id, formula_version_ref, formula_version_number, kind, amendment, cert_values, calculated_at, inputs_sourced)
             values (${c.certificateId}::uuid, ${c.seq}, ${c.formulaId}::uuid, ${c.formulaVersionRef},
                     ${c.formulaVersionNumber ?? null}::int, ${c.kind},
-                    ${c.amendment}, ${JSON.stringify(c.values)}::jsonb, ${c.calculatedAt}::timestamptz)
+                    ${c.amendment}, ${JSON.stringify(c.values)}::text::jsonb, ${c.calculatedAt}::timestamptz, ${c.inputsSourced === true})
             on conflict (certificate_id) do update
               set formula_version_number = coalesce(bridge.compliance_certificate.formula_version_number, excluded.formula_version_number)
           `);
@@ -186,12 +188,12 @@ export class ComplianceCertificateSyncService implements OnModuleInit, OnModuleD
     const due = (await this.db.execute(sql`
       with latest as (
         select distinct on (formula_id, kind) certificate_id, formula_id, kind, amendment, cert_values,
-               calculated_at, formula_version_ref, formula_version_number
+               calculated_at, formula_version_ref, formula_version_number, inputs_sourced
           from bridge.compliance_certificate
          order by formula_id, kind, vault_seq desc
       )
       select l.certificate_id::text as certificate_id, p.product_id::text as product_id, p.product_code,
-             l.kind, l.amendment, l.cert_values, l.calculated_at, l.formula_version_ref, l.formula_version_number
+             l.kind, l.amendment, l.cert_values, l.calculated_at, l.formula_version_ref, l.formula_version_number, l.inputs_sourced
         from latest l
         join packaging.product_master p on p.formula_id = l.formula_id and p.product_code is not null
        where not exists (
@@ -213,7 +215,7 @@ export class ComplianceCertificateSyncService implements OnModuleInit, OnModuleD
           calculatedAt: d.calculated_at, formulaVersionRef: d.formula_version_ref,
         });
         // Lane produce: DOCS-001 is what ALEMBIC parses (docs/bridge/COMPLIANCE_FACTS.md).
-        payload = buildCertificateWire(internal, skuCodes, d.formula_version_number);
+        payload = buildCertificateWire(internal, skuCodes, d.formula_version_number, d.inputs_sourced === true); /* VA-1 */
       } catch (err) {
         // Never emitted, never marked emitted: it stays visible here until the Vault supersedes it.
         this.logger.error(`certificate ${d.certificate_id} for product ${d.product_code} not emitted: ${(err as Error).message}`);

@@ -81,6 +81,18 @@ export interface MaterialDataInput {
   ifra: { category: string; restrictionType: IfraRestrictionType; maxPct: number | null; amendment: string }[];
 }
 
+/**
+ * VA-1: a "complete" (or "no allergens" / "not restricted") declaration stands only on a named source:
+ * the document it was read from (the supplier's IFRA certificate and its date, an allergen statement).
+ * Before, the flag alone was enough and the CSV import wrote the literal 'csv import' as the source, so
+ * one unsourced tick became a customer's IFRA and allergen document. Data without a source counts as
+ * MISSING for the calculation, and the certificate says its inputs were sourced (`inputsSourced`).
+ */
+export const PLACEHOLDER_SOURCE = 'csv import';
+export const isSourced = (ref: unknown): ref is string =>
+  typeof ref === 'string' && ref.trim() !== '' && ref.trim().toLowerCase() !== PLACEHOLDER_SOURCE && ref.trim().length <= 300;
+const NEEDS_SOURCE = 'Data marked complete (including "no allergens" or "not restricted") needs its source: name the document it was read from, e.g. the supplier\'s IFRA certificate and its date';
+
 export interface ImportRowResult {
   line: number;
   materialCode?: string;
@@ -109,6 +121,8 @@ export interface InternalCertificate {
   amendment: string | null;
   values: unknown;
   calculatedAt: string;
+  /** VA-1: every material's data behind this certificate named its source when it was calculated. */
+  inputsSourced: boolean;
 }
 
 export interface FormulaCalcOutcome {
@@ -212,10 +226,13 @@ export class ComplianceService {
   async saveMaterialData(materialId: string, input: MaterialDataInput, principal: AuthPrincipal) {
     if (!(await this.material(materialId))) throw new NotFoundException(`material not in the Vault's catalogue: ${materialId}`);
     const refs = new Set((await this.allergenReferences()).map((r) => r.cas));
+    const held = (await this.db.select({ sourceRef: rmComplianceProfile.sourceRef }).from(rmComplianceProfile).where(eq(rmComplianceProfile.materialId, materialId)).limit(1))[0];
+    const source = input.sourceRef?.trim() || held?.sourceRef || null;
     const errors = [
       ...validateAllergenRows(input.allergens, refs),
       ...validateIfraRows(input.ifra),
       ...(input.ifraComplete && !input.ifraAmendment?.trim() ? ['IFRA data marked complete needs the amendment it is for'] : []),
+      ...((input.allergenComplete || input.ifraComplete) && !isSourced(source) ? [NEEDS_SOURCE] : []),
     ];
     if (errors.length > 0) throw new BadRequestException(errors.join('; '));
     await this.db.transaction(async (tx) => {
@@ -233,8 +250,8 @@ export class ComplianceService {
     const table = parseCsv(csv);
     if (table.rows.length > MAX_IMPORT_ROWS) throw new BadRequestException(`at most ${MAX_IMPORT_ROWS} rows per import`);
     const need: Record<ImportKind, string[]> = {
-      allergen: ['material_code', 'cas', 'natural_pct', 'synthetic_pct'],
-      ifra: ['material_code', 'amendment', 'category', 'restriction_type', 'max_pct'],
+      allergen: ['material_code', 'cas', 'natural_pct', 'synthetic_pct', 'source_ref'],
+      ifra: ['material_code', 'amendment', 'category', 'restriction_type', 'max_pct', 'source_ref'],
       allergen_ref: ['cas', 'name'],
     };
     const missingCols = need[kind].filter((c) => !table.header.includes(c));
@@ -243,7 +260,7 @@ export class ComplianceService {
     if (kind === 'allergen_ref') return this.importAllergenRefs(table.rows, commit, principal);
 
     const rows: ImportRowResult[] = [];
-    const byMaterial = new Map<string, { ref: MaterialRef; allergens: MaterialDataInput['allergens']; ifra: MaterialDataInput['ifra']; declaredNone: boolean; noneAmendment?: string; lines: number[] }>();
+    const byMaterial = new Map<string, { ref: MaterialRef; allergens: MaterialDataInput['allergens']; ifra: MaterialDataInput['ifra']; declaredNone: boolean; noneAmendment?: string; lines: number[]; sources: Set<string> }>();
     const refs = new Set((await this.allergenReferences()).map((r) => r.cas));
     for (const { line, cells } of table.rows) {
       const code = cells.material_code ?? '';
@@ -251,9 +268,12 @@ export class ComplianceService {
       const row: ImportRowResult = { line, materialCode: code, materialName: ref?.materialName ?? null, summary: '' };
       rows.push(row);
       if (!ref) { row.error = code ? `material code "${code}" is not in the material master` : 'material_code is required'; continue; }
-      const entry = byMaterial.get(ref.materialId) ?? { ref, allergens: [], ifra: [], declaredNone: false, lines: [] };
+      const entry = byMaterial.get(ref.materialId) ?? { ref, allergens: [], ifra: [], declaredNone: false, lines: [], sources: new Set<string>() };
       byMaterial.set(ref.materialId, entry);
       entry.lines.push(line);
+      /* VA-1: every row names the document it was read from; an import is a declaration of completeness. */
+      if (!isSourced(cells.source_ref)) { row.error = 'source_ref is required: the document this row was read from (e.g. the supplier\'s IFRA certificate and its date)'; continue; }
+      entry.sources.add(cells.source_ref!.trim());
       if (kind === 'allergen') {
         const cas = cells.cas ?? '';
         if (!cas) {
@@ -292,6 +312,7 @@ export class ComplianceService {
     for (const entry of byMaterial.values()) {
       const lineRows = rows.filter((r) => entry.lines.includes(r.line) && !r.error);
       const fail = (msg: string) => lineRows.forEach((r) => { r.error = msg; });
+      if (entry.sources.size > 1) fail('all of a material\'s rows in one import must name the same source_ref');
       if (kind === 'allergen' && entry.declaredNone && entry.allergens.length > 0) fail('this material both declares "no allergens" and lists allergens');
       if (kind === 'ifra') {
         const amendments = new Set([...entry.ifra.map((r) => r.amendment), ...(entry.noneAmendment ? [entry.noneAmendment] : [])]);
@@ -305,10 +326,11 @@ export class ComplianceService {
 
     await this.db.transaction(async (tx) => {
       for (const [materialId, entry] of byMaterial) {
-        if (kind === 'allergen') await this.replaceAllergens(tx, materialId, entry.allergens, true, principal, 'csv import');
+        const source = [...entry.sources][0]!;
+        if (kind === 'allergen') await this.replaceAllergens(tx, materialId, entry.allergens, true, principal, source);
         else {
           const amendment = entry.ifra[0]?.amendment ?? entry.noneAmendment ?? null;
-          await this.replaceIfra(tx, materialId, entry.ifra, true, amendment, principal, 'csv import');
+          await this.replaceIfra(tx, materialId, entry.ifra, true, amendment, principal, source);
         }
       }
     });
@@ -382,7 +404,9 @@ export class ComplianceService {
       let outcome: FormulaCalcOutcome['results'][number]['outcome'];
       let certificateId: string | null = null;
       if (res.ok) {
-        const digest = createHash('sha256').update(JSON.stringify({ amendment, values: res.values })).digest('hex');
+        /* VA-1: `sourced` is in the digest so the first recalculation after the source rule re-issues every
+           certificate as sourced; an older one says nothing about its inputs and RAC OS will not issue it by rule. */
+        const digest = createHash('sha256').update(JSON.stringify({ amendment, values: res.values, sourced: 1 })).digest('hex');
         const latest = (await this.db.select().from(complianceCertificate)
           .where(and(eq(complianceCertificate.formulaId, formulaId), eq(complianceCertificate.kind, kind)))
           .orderBy(desc(complianceCertificate.seq)).limit(1))[0];
@@ -393,7 +417,7 @@ export class ComplianceService {
           await this.db.insert(complianceCertificate).values({
             certificateId, formulaId, formulaVersionId: current.formulaVersionId, formulaVersionRef: ref, kind,
             amendment, certValues: res.values, valuesDigest: digest, calculatedAt: new Date(), calcTrigger: trigger.slice(0, 40),
-            createdBy: actorId,
+            createdBy: actorId, inputsSourced: true,
           });
           outcome = 'CERTIFIED';
         }
@@ -512,6 +536,7 @@ export class ComplianceService {
       seq: Number(r.seq), certificateId: r.certificateId, formulaId: r.formulaId, formulaVersionRef: r.formulaVersionRef,
       formulaVersionNumber: versionNumber ?? null,
       kind: r.kind as CertificateKindName, amendment: r.amendment, values: r.certValues, calculatedAt: r.calculatedAt.toISOString(),
+      inputsSourced: r.inputsSourced === true,
     }));
   }
 
@@ -541,8 +566,9 @@ export class ComplianceService {
     for (const p of profiles) {
       out.set(p.materialId, {
         materialId: p.materialId,
-        allergenComplete: p.allergenComplete,
-        ifraComplete: p.ifraComplete,
+        /* VA-1: a completeness declaration with no named source is not data: the material counts as missing. */
+        allergenComplete: p.allergenComplete && isSourced(p.sourceRef),
+        ifraComplete: p.ifraComplete && isSourced(p.sourceRef),
         ifraAmendment: p.ifraAmendment,
         allergens: allergens.filter((a) => a.materialId === p.materialId).map((a) => ({ cas: a.cas, naturalPct: toNum(a.naturalPct), syntheticPct: toNum(a.syntheticPct) })),
         ifra: ifra.filter((r) => r.materialId === p.materialId).map((r) => ({

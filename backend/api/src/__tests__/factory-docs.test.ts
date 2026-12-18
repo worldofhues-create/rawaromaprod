@@ -305,7 +305,7 @@ test('a fixture formula through the Vault calculation, the sync and the relay: A
     { materialId: mat.a, percentage: PCTS[0]! }, { materialId: mat.b, percentage: PCTS[1]! }, { materialId: mat.c, percentage: PCTS[2]! },
   ];
   const data = new Map<string, MaterialComplianceData>([
-    [mat.a, { materialId: mat.a, allergenComplete: true, allergens: [{ cas: '126-90-9', naturalPct: 12.5, syntheticPct: 0 }],
+    [mat.a, { materialId: mat.a, allergenComplete: true, allergens: [{ cas: '78-70-6', naturalPct: 12.5, syntheticPct: 0 }],
       ifraComplete: true, ifraAmendment: '51', ifra: [{ category: '4', restrictionType: 'RESTRICTED', maxPct: 1.7, amendment: '51' }] }],
     [mat.b, { materialId: mat.b, allergenComplete: true, allergens: [{ cas: '138-86-3', naturalPct: 0, syntheticPct: 3.25 }],
       ifraComplete: true, ifraAmendment: '51', ifra: [{ category: '1', restrictionType: 'PROHIBITED', maxPct: null, amendment: '51' }] }],
@@ -327,9 +327,9 @@ test('a fixture formula through the Vault calculation, the sync and the relay: A
   const ref = `fvr_${randomBytes(16).toString('hex')}`;
   const certs: InternalCertificate[] = [
     { seq: base + 1, certificateId: randomUUID(), formulaId, formulaVersionRef: ref, formulaVersionNumber: 4, kind: 'ifra', amendment: '51',
-      values: ifra.values, calculatedAt: new Date().toISOString() },
+      values: ifra.values, calculatedAt: new Date().toISOString(), inputsSourced: true },
     { seq: base + 2, certificateId: randomUUID(), formulaId, formulaVersionRef: ref, formulaVersionNumber: 4, kind: 'allergen', amendment: null,
-      values: allergen.values, calculatedAt: new Date().toISOString() },
+      values: allergen.values, calculatedAt: new Date().toISOString(), inputsSourced: true },
   ];
   const vault = { complianceCertificates: async (after: number, limit: number) => certs.filter((c) => c.seq > after).slice(0, limit) };
   const sync = new ComplianceCertificateSyncService(bridgeDb(), vault as never, new ConfigService({

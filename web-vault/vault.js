@@ -1488,7 +1488,7 @@
       var aDone = h('input', { type: 'checkbox' }); aDone.checked = !!m.allergenComplete;
       var iDone = h('input', { type: 'checkbox' }); iDone.checked = !!m.ifraComplete;
       var amend = h('input', { class: 'fld', style: 'width:8em', value: m.ifraAmendment || '' });
-      var src = h('input', { class: 'fld', style: 'width:100%', value: m.sourceRef || '', placeholder: 'e.g. supplier IFRA certificate / allergen declaration ref' });
+      var src = h('input', { class: 'fld', style: 'width:100%', value: m.sourceRef || '', placeholder: 'Required to mark data complete: e.g. supplier IFRA certificate / allergen declaration ref and date' });
       body.appendChild(h('h3', {}, ['Regulated allergens in this material']));
       body.appendChild(aRows);
       if (canWrite) body.appendChild(h('button', { class: 'btn sm', style: 'margin-top:6px', onclick: function () { if (!refs.length) { toast('Import the regulated allergen list first.', true); return; } addA(null); } }, ['+ Allergen']));
@@ -1517,8 +1517,8 @@
   }
 
   var IMPORT_HELP = {
-    allergen: 'material_code,cas,natural_pct,synthetic_pct — one row per allergen per material; a row with an empty CAS declares that material contains none of the listed allergens. Replaces each listed material\'s allergen data.',
-    ifra: 'material_code,amendment,category,restriction_type,max_pct — restriction_type RESTRICTED (with max_pct), PROHIBITED or SPECIFICATION; a row with an empty category declares the material not restricted. Replaces each listed material\'s IFRA data.',
+    allergen: 'material_code,cas,natural_pct,synthetic_pct,source_ref — one row per allergen per material; a row with an empty CAS declares that material contains none of the listed allergens. source_ref names the document each row was read from (the supplier\'s allergen statement and its date): a row without one is refused. Replaces each listed material\'s allergen data.',
+    ifra: 'material_code,amendment,category,restriction_type,max_pct,source_ref — restriction_type RESTRICTED (with max_pct), PROHIBITED or SPECIFICATION; a row with an empty category declares the material not restricted. source_ref names the document each row was read from (the supplier\'s IFRA certificate and its date): a row without one is refused. Replaces each listed material\'s IFRA data.',
     allergen_ref: 'cas,name,sort_order — the regulated allergen list certificates report against (adds or renames; never deletes).',
   };
   function importCardEl() {

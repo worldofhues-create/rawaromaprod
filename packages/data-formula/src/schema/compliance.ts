@@ -119,6 +119,8 @@ export const complianceCertificate = formula.table(
     calculatedAt: timestamp("calculated_at", { withTimezone: true }).notNull().defaultNow(),
     calcTrigger: varchar("calc_trigger", { length: 40 }),
     createdBy: varchar("created_by", { length: 255 }),
+    // VA-1: every input material's data named its source when this was calculated (false for older rows).
+    inputsSourced: boolean("inputs_sourced").notNull().default(false),
   },
   (t) => [
     uniqueIndex("compliance_certificate_seq_uq").on(t.seq),

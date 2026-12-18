@@ -17,7 +17,7 @@
  *                                    certificate on the next sweep.
  *   vault_sync_cursor                the last Vault seq pulled (one row, id 'default').
  */
-import { bigint, index, integer, jsonb, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { bigint, boolean, index, integer, jsonb, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 import { dictPk } from "@core/data-kernel";
 import { bridge } from "./_schema.js";
 
@@ -36,6 +36,8 @@ export const complianceCertificate = bridge.table(
     certValues: jsonb("cert_values").notNull(),
     calculatedAt: timestamp("calculated_at", { withTimezone: true }).notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+    // VA-1: the Vault's word that every input's data named its source (false for a certificate pulled before).
+    inputsSourced: boolean("inputs_sourced").notNull().default(false),
   },
   (t) => [
     uniqueIndex("bridge_compliance_certificate_seq_uq").on(t.vaultSeq),
