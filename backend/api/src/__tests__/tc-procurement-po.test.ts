@@ -239,15 +239,15 @@ test('E082: a quantity mismatch is held, not absorbed: short at close is rejecte
   const recv = new ReceivingService(sql(), new PolicyService(sql()));
   // PO-wide rule (20 % short rejects): 4 + 10 of 20 is 30 % short, so the short line is rejected
   const r = await recv.submit({ gateEntryId: gate.gateEntryId, finalDelivery: true, lines: [
-    { poItemId: p.items[0], receivedBase: 4 * KG, checks: OK },
-    { poItemId: p.items[1], receivedBase: 10 * KG, checks: OK },
+    { poItemId: p.items[0], receivedBase: 4 * KG, checks: OK, supplierLotRef: 'SUP-1', certificateRef: 'COA-1' },
+    { poItemId: p.items[1], receivedBase: 10 * KG, checks: OK, supplierLotRef: 'SUP-1', certificateRef: 'COA-1' },
   ] }, receiver);
   assert.deepEqual(r.lines.map((l) => l.decision), ['REJECT_LINE', 'ACCEPT']);
   assert.ok(r.debitNote, 'the short line is priced on a debit note');
   // 12 of 10 is 20 % over the 5 % tolerance: the extra 2 kg is held for purchase, not taken into stock
   const x = await receivingFixture([{ qty: 10, rate: 100 }]);
   const gx = (await new GateService(inventoryDb()).createGateEntry({ purchaseOrderId: x.poId, vendorId: x.vendor, documents: [] } as never, principal())).gateEntry;
-  const rx = await recv.submit({ gateEntryId: gx.gateEntryId, finalDelivery: true, lines: [{ poItemId: x.items[0], receivedBase: 12 * KG, checks: OK }] }, receiver);
+  const rx = await recv.submit({ gateEntryId: gx.gateEntryId, finalDelivery: true, lines: [{ poItemId: x.items[0], receivedBase: 12 * KG, checks: OK, supplierLotRef: 'SUP-1', certificateRef: 'COA-1' }] }, receiver);
   assert.deepEqual([rx.lines[0]!.decision, rx.lines[0]!.excessHeldBase, rx.lines[0]!.acceptedBase], ['EXCESS_HELD', 2 * KG, 10 * KG]);
   // the GRN records the variance per line and the supplier notice is on file for each mismatch
   const vars = await sql()`select variance_type from inventory.grn_items where grn_id in (${r.grnId}, ${rx.grnId}) and variance_type <> 'MATCHED' order by received_qty`;

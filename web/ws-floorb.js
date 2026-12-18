@@ -175,6 +175,11 @@
         row(field(l.unit === 'unit' ? 'Received (units)' : 'Received (g)', '<input class="fld" data-rec="' + i + '" inputmode="decimal" style="width:140px">') +
           field(l.unit === 'unit' ? 'Damaged (units)' : 'Damaged (g)', '<input class="fld" data-dmg="' + i + '" inputmode="decimal" value="0" style="width:140px">') +
           field('Expiry', '<input class="fld" type="date" data-exp="' + i + '">')) +
+        // FA-1: the supplier's lot and the CoA number as printed, or why there is none. Never invented.
+        row(field('Supplier lot no. (on the drum)', '<input class="fld" data-slot="' + i + '" maxlength="100" autocomplete="off" style="width:200px">' +
+            '<input class="fld" data-slotwhy="' + i + '" placeholder="None printed? Say why" style="width:200px;margin-top:4px">') +
+          field('CoA no.', '<input class="fld" data-coa="' + i + '" maxlength="100" autocomplete="off" style="width:200px">' +
+            '<input class="fld" data-coawhy="' + i + '" placeholder="No number? Say why" style="width:200px;margin-top:4px">')) +
         '<div style="display:flex;flex-wrap:wrap;gap:var(--s-snug)">' + checks + '</div></div>';
     }).join('');
     host.innerHTML = card('Rule for ' + esc(d.purchaseOrder.poNumber || ''), '<p>' + ruleText + '</p><p class="t-cap">Deliveries so far: ' + d.deliveriesSoFar + '</p>' +
@@ -205,7 +210,13 @@
           if (!ok && !why) { errEl.textContent = 'Line ' + (i + 1) + ': give a reason for "' + CHECKS[c][1] + '".'; return; }
           checks[k] = ok ? { ok: true } : { ok: false, reason: why };
         }
-        body.lines.push({ poItemId: l.poItemId, receivedBase: rec, damagedBase: dmg, checks: checks, expiryDate: host.querySelector('[data-exp="' + i + '"]').value || undefined });
+        var slot = host.querySelector('[data-slot="' + i + '"]').value.trim(), slotWhy = host.querySelector('[data-slotwhy="' + i + '"]').value.trim();
+        var coa = host.querySelector('[data-coa="' + i + '"]').value.trim(), coaWhy = host.querySelector('[data-coawhy="' + i + '"]').value.trim();
+        if (rec > 0 && !slot && !slotWhy) { errEl.textContent = 'Line ' + (i + 1) + ': type the supplier\'s lot number from the drum, or say why there is none.'; return; }
+        if (rec > 0 && !coa && !coaWhy && checks.coaPresent.ok) { errEl.textContent = 'Line ' + (i + 1) + ': type the CoA number, or say why there is none.'; return; }
+        body.lines.push({ poItemId: l.poItemId, receivedBase: rec, damagedBase: dmg, checks: checks, expiryDate: host.querySelector('[data-exp="' + i + '"]').value || undefined,
+          supplierLotRef: slot || undefined, supplierLotRefNotGiven: slot ? undefined : (slotWhy || undefined),
+          certificateRef: coa || undefined, certificateRefNotGiven: coa ? undefined : (coaWhy || undefined) });
       }
       if (!body.lines.length) { errEl.textContent = 'Enter what arrived on at least one line.'; return; }
       var b = $('fb-rsave'); b.disabled = true; b.textContent = 'Submitting…';

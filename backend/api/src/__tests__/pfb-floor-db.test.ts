@@ -24,6 +24,7 @@ const FIN2 = '00000000-0000-7000-8000-0000000000c3';
 const QC1 = '00000000-0000-7000-8000-0000000000c4';
 const QC2 = '00000000-0000-7000-8000-0000000000c5';
 const KG = 1_000_000;
+const LOT = { supplierLotRef: 'SUP-1', certificateRef: 'COA-1' };
 const OK = { countWeight: { ok: true }, sealIntact: { ok: true }, labelMatches: { ok: true }, coaPresent: { ok: true }, expiryOk: { ok: true }, noDamage: { ok: true } };
 
 before(async () => {
@@ -65,7 +66,7 @@ test('gate: no PO, a draft PO or the wrong vendor is held; the audit refuses a h
   assert.equal((await truck(d.poId, d.vendor)).status, 'HELD');
   const ok = await po([{ qty: 1, rate: 1 }]);
   assert.equal((await truck(ok.poId, randomUUID())).status, 'HELD');
-  await assert.rejects(() => recv.submit({ gateEntryId: g.gateEntryId, lines: [{ poItemId: ok.items[0], receivedBase: 1, checks: OK }] }, receiver), /held at the gate/);
+  await assert.rejects(() => recv.submit({ gateEntryId: g.gateEntryId, lines: [{ poItemId: ok.items[0], receivedBase: 1, checks: OK, ...LOT }] }, receiver), /held at the gate/);
   // resolve by naming the PO (vendor recorded on the truck must match)
   const g2 = await truck(null, ok.vendor);
   const r = await recv.resolveHold(g2.gateEntryId, { purchaseOrderId: ok.poId, reason: 'PO found' }, principal({ userId: BUYER }));
@@ -80,8 +81,8 @@ test('receiving: PO preview shows the rule; a 30%-short close rejects the short 
   assert.equal(pv.lines[0]!.orderedBase, 10 * KG);
   const g = await truck(p.poId, p.vendor);
   const r = await recv.submit({ gateEntryId: g.gateEntryId, finalDelivery: true, lines: [
-    { poItemId: p.items[0], receivedBase: 4 * KG, checks: OK },
-    { poItemId: p.items[1], receivedBase: 10 * KG, checks: OK },
+    { poItemId: p.items[0], receivedBase: 4 * KG, checks: OK, ...LOT },
+    { poItemId: p.items[1], receivedBase: 10 * KG, checks: OK, ...LOT },
   ] }, receiver);
   assert.equal(r.lines[0]!.decision, 'REJECT_LINE');
   assert.equal(r.lines[1]!.decision, 'ACCEPT');
@@ -90,20 +91,53 @@ test('receiving: PO preview shows the rule; a 30%-short close rejects the short 
   assert.equal(r.debitNote!.amountPaise, '1000000');
   const gi = await sql()`select accepted_qty::float8 as a, rejected_qty::float8 as r from inventory.grn_items where grn_id = ${r.grnId} order by received_qty`;
   assert.deepEqual(gi.map((x) => [x.a, x.r]), [[0, 4], [10, 0]]);
-  await assert.rejects(() => recv.submit({ gateEntryId: g.gateEntryId, lines: [{ poItemId: p.items[1], receivedBase: 1, checks: OK }] }, receiver), /already been audited/);
+  await assert.rejects(() => recv.submit({ gateEntryId: g.gateEntryId, lines: [{ poItemId: p.items[1], receivedBase: 1, checks: OK, ...LOT }] }, receiver), /already been audited/);
 });
 
 test('receiving: two deliveries are judged cumulatively at PO close; an override is admin/owner only', async () => {
   const p = await po([{ qty: 10, rate: 100 }]);
-  const a = await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [{ poItemId: p.items[0], receivedBase: 5 * KG, checks: OK }] }, receiver);
+  const a = await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [{ poItemId: p.items[0], receivedBase: 5 * KG, checks: OK, ...LOT }] }, receiver);
   assert.equal(a.lines[0]!.decision, 'PENDING_BALANCE');
   assert.equal(a.debitNote, null);
-  const b = await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, finalDelivery: true, lines: [{ poItemId: p.items[0], receivedBase: 4 * KG, checks: OK }] }, receiver);
+  const b = await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, finalDelivery: true, lines: [{ poItemId: p.items[0], receivedBase: 4 * KG, checks: OK, ...LOT }] }, receiver);
   assert.equal(b.deliveryNo, 2);
   assert.equal(b.lines[0]!.decision, 'ACCEPT_SHORT');
   assert.equal(b.debitNote!.amountPaise, '10000'); // 1 kg short x Rs 100
   const g = await truck(p.poId, p.vendor);
-  await assert.rejects(() => recv.submit({ gateEntryId: g.gateEntryId, lines: [{ poItemId: p.items[0], receivedBase: 2, checks: OK, override: { acceptedBase: 1, rejectedBase: 1, reason: 'x' } }] }, receiver), /admin or the owner/);
+  await assert.rejects(() => recv.submit({ gateEntryId: g.gateEntryId, lines: [{ poItemId: p.items[0], receivedBase: 2, checks: OK, ...LOT, override: { acceptedBase: 1, rejectedBase: 1, reason: 'x' } }] }, receiver), /admin or the owner/);
+});
+
+// FA-1: the kiosk dropped the supplier's lot number and the CoA reference, so a recall could not
+// go back to the supplier's own batch. Both now reach the GRN line and the raw lot; a delivery
+// with neither says so in words (null + the reason), never an invented reference.
+test('FA-1 receiving: the supplier lot and CoA reference reach the GRN and the raw lot; "not given" is recorded with its reason, never invented', async () => {
+  const p = await po([{ qty: 10, rate: 100 }, { qty: 10, rate: 100 }]);
+  // nothing said about the supplier lot: refused in words, nothing saved
+  await assert.rejects(async () => recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [
+    { poItemId: p.items[0], receivedBase: 10 * KG, checks: OK },
+  ] }, receiver), /supplier's lot number/);
+  // CoA ticked present but no reference and no reason: refused
+  await assert.rejects(async () => recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [
+    { poItemId: p.items[0], receivedBase: 10 * KG, checks: OK, supplierLotRef: 'SUP-77' },
+  ] }, receiver), /certificate of analysis/);
+  const noCoa = { ...OK, coaPresent: { ok: false, reason: 'No CoA with the drum; vendor to mail it' } };
+  const r = await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [
+    { poItemId: p.items[0], receivedBase: 10 * KG, checks: OK, supplierLotRef: ' SUP-77 ', certificateRef: 'COA-2026-118' },
+    { poItemId: p.items[1], receivedBase: 10 * KG, checks: noCoa, supplierLotRefNotGiven: 'Drum label has no lot number' },
+  ] }, receiver);
+  const lots = await sql()`select b.supplier_lot_ref, b.certificate_ref, gi.supplier_lot_ref as gi_lot, gi.certificate_ref as gi_coa
+                             from inventory.rm_batch_master b join inventory.grn_items gi on gi.grn_item_id = b.grn_item_id
+                            where gi.grn_id = ${r.grnId as string} order by gi.purchase_order_item_id = ${p.items[0]!} desc`;
+  assert.deepEqual(lots.map((x) => [x.supplier_lot_ref, x.certificate_ref, x.gi_lot, x.gi_coa]), [
+    ['SUP-77', 'COA-2026-118', 'SUP-77', 'COA-2026-118'],
+    [null, null, null, null],
+  ]);
+  const al = await sql()`select supplier_lot_ref, supplier_lot_ref_absent_reason, certificate_ref, certificate_ref_absent_reason
+                           from inventory.receiving_audit_line where receiving_audit_id = ${r.receivingAuditId as string} order by purchase_order_item_id = ${p.items[0]!} desc`;
+  assert.deepEqual(al.map((x) => [x.supplier_lot_ref, x.supplier_lot_ref_absent_reason, x.certificate_ref, x.certificate_ref_absent_reason]), [
+    ['SUP-77', null, 'COA-2026-118', null],
+    [null, 'Drum label has no lot number', null, 'No CoA with the drum; vendor to mail it'],
+  ]);
 });
 
 test('payment: terms hold until a rule exists; maker-checker, UTR and overpayment are enforced', async () => {
@@ -133,7 +167,7 @@ test('payment: terms hold until a rule exists; maker-checker, UTR and overpaymen
   await assert.rejects(() => pay.request({ purchaseOrderId: p.poId, kind: 'BALANCE', amountPaise: 1 }, fin1), /more than is due/);
   await assert.rejects(() => pay.request({ purchaseOrderId: p.poId, kind: 'ADVANCE', amountPaise: 1 }, fin1), /more than is due/);
   // accept 9 kg (10% short) -> Rs 9,000 accepted, Rs 3,000 paid: balance up to Rs 6,000
-  await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, finalDelivery: true, lines: [{ poItemId: p.items[0], receivedBase: 9 * KG, checks: OK }] }, receiver);
+  await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, finalDelivery: true, lines: [{ poItemId: p.items[0], receivedBase: 9 * KG, checks: OK, ...LOT }] }, receiver);
   assert.equal((await pay.summary(p.poId)).releasablePaise.BALANCE, 600000);
   const b = await pay.request({ purchaseOrderId: p.poId, kind: 'BALANCE', amountPaise: 600000 }, fin1);
   await pay.approve(String(b!.releaseId), fin2);

@@ -20,7 +20,7 @@ import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import * as inventorySchema from '@ra/data-inventory';
 import { GrnService } from '@ra/cluster-inventory';
 import { PolicyService, evaluateOrHold, shortfallFrom } from './policy-port.js';
-import { decideReceiving, debitNoteLines, toBaseUnits, type AuditLineInput } from './receiving-rule.js';
+import { decideReceiving, debitNoteLines, receiptRefs, toBaseUnits, type AuditLineInput, type ReceiptRefs } from './receiving-rule.js';
 
 /** PO statuses a delivery may be received against. Anything else (DRAFT, CANCELLED, AMENDED, CLOSED,
  *  PENDING_*) is held at the gate. */
@@ -130,6 +130,11 @@ export class ReceivingService {
         };
       });
       if (new Set(auditIn.map((l) => l.poItemId)).size !== auditIn.length) throw new BadRequestException('A PO line appears twice in one delivery.');
+      // FA-1: the supplier's lot and the CoA reference, or the words for why there is none, on every
+      // line that received anything (receipt-refs in receiving-rule.ts). Checked before anything is written.
+      const refs: ReceiptRefs[] = input.map((l, i) => (Number(auditIn[i]!.receivedBase) > 0
+        ? receiptRefs(l, auditIn[i]!.checks, i + 1)
+        : { supplierLotRef: null, supplierLotRefAbsentReason: null, certificateRef: null, certificateRefAbsentReason: null }));
       const { rule, d } = await this.shortfall({ vendor: po.vendor, record_type: 'purchase_order', record_id: poId });
       const decided = decideReceiving(auditIn, rule, { finalDelivery });
       const deliveryNo = Number((await run('select count(*)::int as n from inventory.receiving_audit where purchase_order_id = $1', [poId]))[0]!.n) + 1;
@@ -144,6 +149,8 @@ export class ReceivingService {
             receivedQty: auditIn[i]!.receivedBase / f, acceptedQty: r.acceptedBase / f, rejectedQty: (r.rejectedBase + r.excessHeldBase) / f,
             damagedQty: auditIn[i]!.damagedBase / f, varianceReason: r.explain,
             manufacturingDate: (src.manufacturingDate as string) ?? null, expiryDate: (src.expiryDate as string) ?? null, containers: [],
+            // FA-1: the raw lot traces to the supplier's batch and its certificate (null when the delivery gave none).
+            supplierLotRef: refs[i]!.supplierLotRef, certificateRef: refs[i]!.certificateRef,
           };
         }),
       } as never, principal);
@@ -156,11 +163,13 @@ export class ReceivingService {
       for (let i = 0; i < decided.lines.length; i++) {
         const r = decided.lines[i]!, a = auditIn[i]!;
         await run(
-          `insert into inventory.receiving_audit_line (receiving_audit_id, purchase_order_item_id, material_id, base_unit, ordered_base, received_base, damaged_base, cumulative_received_base, checks, decision, accepted_base, rejected_base, excess_held_base, short_base, overridden, override_reason, overridden_by, explain)
-           values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+          `insert into inventory.receiving_audit_line (receiving_audit_id, purchase_order_item_id, material_id, base_unit, ordered_base, received_base, damaged_base, cumulative_received_base, checks, decision, accepted_base, rejected_base, excess_held_base, short_base, overridden, override_reason, overridden_by, explain,
+                                                       supplier_lot_ref, supplier_lot_ref_absent_reason, certificate_ref, certificate_ref_absent_reason)
+           values ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22)`,
           [audit.id, r.poItemId, byId.get(r.poItemId)!.materialId, r.unit, a.orderedBase, a.receivedBase, a.damagedBase, r.cumulativeReceivedBase,
             JSON.stringify(a.checks), r.decision, r.acceptedBase, r.rejectedBase, r.excessHeldBase, r.shortBase, r.overridden, r.overrideReason,
-            r.overridden ? principal.userId : null, r.explain],
+            r.overridden ? principal.userId : null, r.explain,
+            refs[i]!.supplierLotRef, refs[i]!.supplierLotRefAbsentReason, refs[i]!.certificateRef, refs[i]!.certificateRefAbsentReason],
         );
       }
       const dn = debitNoteLines(decided.lines, rates, { finalDelivery });
@@ -178,7 +187,7 @@ export class ReceivingService {
       return {
         receivingAuditId: audit.id, deliveryNo, finalDelivery, grnId: grn.grn.grnId, grnNumber: grn.grn.grnNumber,
         rule, policy: { ruleId: d.ruleId, version: d.version, explain: d.explain }, poShortBps: decided.poShortBps,
-        lines: decided.lines, debitNote,
+        lines: decided.lines.map((l, i) => ({ ...l, ...refs[i]! })), debitNote,
         rmBatches: grn.batches.map((b) => ({ rmBatchId: b.rmBatchId, batchNumber: b.batchNumber })),
       };
     });

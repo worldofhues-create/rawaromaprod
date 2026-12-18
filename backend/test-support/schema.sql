@@ -4006,3 +4006,16 @@ insert into platform.policy_version (policy_key, version, body, reason, created_
   ('planning.auto_produce', 1, '{"rules":[],"hasDefault":true,"defaultValue":false}',
    'Ships off (AUTO-PRODUCE, 10 Dec 2026): a person plans every requirement until an admin publishes rules naming products or classes', 'system')
 on conflict (policy_key, version) do nothing;
+
+-- scripts/migrations/2026-12-19-fa1-receipt-supplier-lot.sql
+-- FA-1: the supplier lot and CoA reference per receiving audit line, or why the delivery gave none.
+alter table inventory.receiving_audit_line add column if not exists supplier_lot_ref varchar(100);
+alter table inventory.receiving_audit_line add column if not exists supplier_lot_ref_absent_reason text;
+alter table inventory.receiving_audit_line add column if not exists certificate_ref varchar(100);
+alter table inventory.receiving_audit_line add column if not exists certificate_ref_absent_reason text;
+do $$ begin
+  alter table inventory.receiving_audit_line add constraint receiving_audit_line_origin_chk check (
+    received_base = 0 or (
+      (supplier_lot_ref is not null or length(trim(coalesce(supplier_lot_ref_absent_reason, ''))) > 0)
+      and (certificate_ref is not null or length(trim(coalesce(certificate_ref_absent_reason, ''))) > 0))) not valid;
+exception when duplicate_object then null; end $$;

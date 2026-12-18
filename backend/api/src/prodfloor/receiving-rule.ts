@@ -203,3 +203,38 @@ export function debitNoteLines(
   }
   return out;
 }
+
+/**
+ * FA-1 — what the drum and its paperwork say about where the material came from, per audit line.
+ *
+ * The supplier's lot number is how a recall goes back to the supplier's own batch, and the CoA
+ * reference is the evidence that batch was tested. The kiosk used to drop both, so every lot it
+ * received traced to nothing. Each line that received anything now carries either the reference
+ * as printed, or the words saying why there is none ("not given"): a reference is never invented,
+ * and silence is not an answer. A CoA ticked NOT present uses that tick's reason as the "not
+ * given" words; a CoA ticked present must have its reference number typed or a reason.
+ */
+export interface ReceiptRefs {
+  supplierLotRef: string | null;
+  supplierLotRefAbsentReason: string | null;
+  certificateRef: string | null;
+  certificateRefAbsentReason: string | null;
+}
+const ref = (v: unknown): string | null => {
+  const t = typeof v === 'string' ? v.trim() : '';
+  return t ? t : null;
+};
+export function receiptRefs(line: Record<string, unknown>, checks: Partial<Checklist> | undefined, lineNo: number): ReceiptRefs {
+  const lot = ref(line.supplierLotRef), lotWhy = ref(line.supplierLotRefNotGiven);
+  const coa = ref(line.certificateRef);
+  const coaTick = checks?.coaPresent;
+  const coaWhy = ref(line.certificateRefNotGiven) ?? (coaTick && coaTick.ok === false ? ref(coaTick.reason) : null);
+  if (lot && lot.length > 100) throw new BadRequestException(`Line ${lineNo}: the supplier's lot number is longer than 100 characters.`);
+  if (coa && coa.length > 100) throw new BadRequestException(`Line ${lineNo}: the certificate of analysis reference is longer than 100 characters.`);
+  if (!lot && !lotWhy) throw new BadRequestException(`Line ${lineNo}: type the supplier's lot number as printed on the drum, or say why there is none.`);
+  if (!coa && !coaWhy) throw new BadRequestException(`Line ${lineNo}: type the certificate of analysis reference, or say why there is none.`);
+  return {
+    supplierLotRef: lot, supplierLotRefAbsentReason: lot ? null : lotWhy,
+    certificateRef: coa, certificateRefAbsentReason: coa ? null : coaWhy,
+  };
+}
