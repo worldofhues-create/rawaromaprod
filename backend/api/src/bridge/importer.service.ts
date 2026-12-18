@@ -190,6 +190,27 @@ export class ImporterService {
         return { status: 200, body: { outcome: 'applied' } };
       }
 
+      // REV-1 (+MAS-2): RAC OS ended a staff account. The account bound to that RAC OS identity -- or, if it was
+      // never bound, the one with that email and no binding -- is made inactive, so refresh() and the assertion
+      // sign-in refuse it. An account bound to a DIFFERENT identity is never touched; nothing here re-activates.
+      if (env.type === 'staff.access.revoked') {
+        const p = env.payload as Record<string, unknown>;
+        const staffId = String(p.staff_id);
+        const email = String(p.email).toLowerCase();
+        const hit = await tx.execute(sql`
+          update iam.user_master set is_active = false, status = 'SUSPENDED', updated_by = 'system:rac-os-revoked'
+           where account_kind = 'HUMAN'
+             and (alembic_subject = ${staffId} or (alembic_subject is null and lower(email) = ${email}))
+          returning user_id::text as user_id`) as unknown as Array<{ user_id: string }>;
+        await tx.insert(auditEvents).values({
+          actorId: null, action: 'bridge.staff_access_revoked', entityType: 'bridge_inbound_event', entityId: env.eventId,
+          after: { staffId, hold: p.hold, revokedAt: p.revoked_at, userIds: [...hit].map((r) => r.user_id) },
+          occurredAt: new Date(),
+        });
+        await tx.update(inboundEvent).set({ processedAt: new Date() }).where(eq(inboundEvent.eventId, env.eventId));
+        return { status: 200, body: { outcome: 'applied' } };
+      }
+
       return this.decideAndApply(tx, env);
     });
   }

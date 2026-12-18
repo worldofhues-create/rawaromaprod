@@ -29,9 +29,13 @@ export const INBOUND_FROM_ALEMBIC = [
   // RawProd stores the fact that it exists and shows it in the dispatch pack; it never fetches or edits it.
   // Payload: { document_number, kind, version, status, issued_at, batch_number?, sku?, order_ref?, sha256, url? }.
   'compliance.documents.available',
+  // REV-1 (+MAS-2): RAC OS suspended or deactivated a staff account (aggregate `staff_access`, its RAC OS staff id,
+  // which is the assertion `sub` a bound account holds in alembic_subject). RawProd makes that account inactive.
+  // Payload: { staff_id, email, hold: 'suspended'|'deactivated', revoked_at }.
+  'staff.access.revoked',
 ] as const;
 /** C25f: inbound events that are not about a production requirement; the importer applies them on their own. */
-export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised', 'compliance.documents.available'] as const;
+export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised', 'compliance.documents.available', 'staff.access.revoked'] as const;
 /** COMPLIANCE-DOCS-IN: the kinds RAC OS issues (its DOCUMENT_KINDS), and the ones that belong to one batch. */
 export const COMPLIANCE_DOCUMENT_KINDS = ['coa', 'ifra', 'allergen', 'msds', 'gcms'] as const;
 export const COMPLIANCE_BATCH_KINDS = ['coa', 'gcms'] as const;
@@ -435,6 +439,12 @@ export function validateInboundPayload(type: string, payload: Record<string, unk
       if ((COMPLIANCE_BATCH_KINDS as readonly string[]).includes(String(payload.kind)) && !has('batch_number')) problems.push('batch_number:missing');
       break;
     }
+    case 'staff.access.revoked': // REV-1
+      need('staff_id', (v) => typeof v === 'string' && UUID_RE.test(v));
+      need('email', (v) => typeof v === 'string' && v.length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
+      need('hold', (v) => v === 'suspended' || v === 'deactivated');
+      need('revoked_at', isIsoInstant);
+      break;
     case 'ProductionRequirementFulfilled':
       need('received_qty', isPositiveQty);
       need('uom', (v) => isNonEmptyString(v, 20));

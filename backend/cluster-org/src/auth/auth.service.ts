@@ -562,6 +562,7 @@ export class AuthService {
           userName: userMaster.userName,
           email: userMaster.email,
           isActive: userMaster.isActive,
+          status: userMaster.status,
           accountKind: userMaster.accountKind,
         })
         .from(userMaster)
@@ -571,7 +572,13 @@ export class AuthService {
     if (!row) throw DomainError.unauthorized("AUTH_TOKEN_INVALID", "User not found");
     // Lane vaultsetup: no service account ever holds a refresh token; refuse one regardless.
     if (row.accountKind === 'SERVICE') throw DomainError.unauthorized("AUTH_TOKEN_INVALID", "Service accounts do not hold sessions");
-    if (row.isActive === false) throw DomainError.forbidden("AUTH_FORBIDDEN", "Account inactive");
+    // REV-1: the same suspension signals the assertion sign-in refuses (S3 item 12): `is_active = false`, or a
+    // `status` other than ACTIVE. Reading only the boolean let a row suspended through `status` -- which RAC OS's
+    // staff.access.revoked also writes -- keep renewing its session.
+    const statusUpper = row.status ? row.status.toUpperCase() : null;
+    if (row.isActive === false || (statusUpper !== null && statusUpper !== 'ACTIVE')) {
+      throw DomainError.forbidden("AUTH_FORBIDDEN", "Account inactive");
+    }
     const roles = await this.rolesFor(row.userId);
     const perms = await this.permissionsFor(row.userId);
 

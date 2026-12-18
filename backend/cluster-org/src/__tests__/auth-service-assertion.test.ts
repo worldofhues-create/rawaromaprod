@@ -714,3 +714,20 @@ test('all.auth off refuses a Factory sign-in and a refresh in words; the Platfor
   assert.ok(back.accessToken);
   await assert.rejects(svc.refresh('any-refresh-token'), (e: unknown) => e instanceof DomainError && e.status === 401, 'on again: a refresh reaches the token check');
 });
+
+// REV-1 (+MAS-2): a leaver kept renewing. refresh() read only `is_active`; a row suspended through `status`
+// (the dictionary-wide lifecycle column, which RAC OS's staff.access.revoked also writes) still refreshed, and
+// the refresh token lived 30 days by default.
+test('REV-1: refresh refuses an account suspended through status alone, and the refresh lifetime defaults to the RAC OS session (8 h)', async () => {
+  const svc = makeService();
+  const email = `rev1-${sid()}@rawaroma.local`;
+  const userId = await makeActiveUser({ email, roleCode: `rev1-${sid()}` });
+  const result = await svc.loginWithAssertion(signAssertion(claimsFor(email)));
+  assert.ok(result.refreshToken);
+  await db.update(userMaster).set({ status: 'SUSPENDED' }).where(eq(userMaster.userId, userId));
+  await assert.rejects(() => svc.refresh(result.refreshToken), (err: any) => {
+    assert.equal(err.code, 'AUTH_FORBIDDEN');
+    return true;
+  });
+  assert.equal(testConfig().get('JWT_REFRESH_TTL'), 8 * 60 * 60);
+});

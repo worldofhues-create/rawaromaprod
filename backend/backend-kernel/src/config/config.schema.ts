@@ -34,7 +34,8 @@ export const configSchema = z.object({
   /** JWT signing — symmetric HS256 secret (rotate via env; asymmetric is a drop-in later). */
   JWT_SECRET: z.string().min(32),
   JWT_ACCESS_TTL: z.coerce.number().int().positive().default(900), // 15 min
-  JWT_REFRESH_TTL: z.coerce.number().int().positive().default(60 * 60 * 24 * 30), // 30 days
+  // REV-1: the RAC OS staff session length (8 h). At 30 days a leaver kept renewing Factory and Vault access long after RAC OS ended them.
+  JWT_REFRESH_TTL: z.coerce.number().int().positive().default(60 * 60 * 8), // 8 h
   JWT_ISSUER: z.string().default('core'),
 
   /** Outbox drain cadence (ms). */

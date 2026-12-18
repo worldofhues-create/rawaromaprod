@@ -21,6 +21,8 @@ const ALEMBIC_OUTBOUND_EVENT_TYPES = [
   // (returnAuthorisedPayload, documentsAvailablePayload; its contract-guard-rawprod.test.ts ports our validators).
   // Not yet on ALEMBIC's release branch: until it is, nothing arrives and nothing changes here.
   'customer.return.authorised', 'compliance.documents.available',
+  // REV-1 (+MAS-2): alembic lane/p0-bridge packages/domain/src/bridge/envelope.ts OUTBOUND_EVENT_TYPES, migration 1972.
+  'staff.access.revoked',
 ];
 /* Receive-first, the inbound mirror of the "ALEMBIC accepts first, then RawProd sends" rule below: a type
  * RawProd ACCEPTS before ALEMBIC sends it changes nothing (nothing arrives), and lets ALEMBIC ship its sender
