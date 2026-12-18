@@ -11,7 +11,7 @@
  * `ProductionRequirementRejectedMapping`, never a silent accept.
  */
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { PG_CLIENT, recordProduceAlert } from '@core/backend-kernel';
 import { bridge as bridgeContracts } from '@core/contracts';
 import { PRODUCE_ALERT_ROLES } from '@ra/cluster-production';
@@ -54,6 +54,11 @@ function holdColumns(h: ReturnType<typeof requirementHoldOf>): { customerHoldRea
   if (h === undefined) return {};
   return h === null ? { customerHoldReason: null, customerHoldSince: null } : { customerHoldReason: h.reasonCode, customerHoldSince: h.since };
 }
+
+/** BR-1: the requirement aggregate's event types -- the ones decided by version and parked when early. */
+const REQUIREMENT_TYPES: ReadonlySet<string> = new Set([
+  'ProductionRequirementCreated', 'ProductionRequirementChanged', 'ProductionRequirementCancelled', 'ProductionRequirementFulfilled',
+]);
 
 @Injectable()
 export class ImporterService {
@@ -128,6 +133,12 @@ export class ImporterService {
       }).onConflictDoNothing({ target: inboundEvent.eventId }).returning({ eventId: inboundEvent.eventId });
 
       if (inserted.length === 0) {
+        // BR-1: a re-send of an event we PARKED is decided again, never `already_seen`. RAC OS takes
+        // already_seen as delivered, so answering it for a parked event lost that event for good.
+        const stored = (await tx.select().from(inboundEvent).where(eq(inboundEvent.eventId, env.eventId)).limit(1).for('update'))[0];
+        if (stored && stored.parkedReason !== null && stored.processedAt === null && REQUIREMENT_TYPES.has(env.type)) {
+          return this.decideAndApply(tx, env);
+        }
         return { status: 200, body: { outcome: 'already_seen' } };
       }
 
@@ -179,41 +190,74 @@ export class ImporterService {
         return { status: 200, body: { outcome: 'applied' } };
       }
 
-      const existing = (await tx.select().from(productionRequirement)
-        .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1).for('update'))[0];
-
-      const decision = decideInbound({
-        alreadyRecorded: false,
-        incomingVersion: env.version,
-        lastAppliedVersion: existing ? Number(existing.lastAppliedVersion) : 0,
-        currentStatus: (existing?.lifecycleStatus as LocalStatus | undefined) ?? null,
-        eventType: env.type,
-      });
-
-      if (decision.action === 'unknown_aggregate') {
-        await this.park(tx, env.eventId, 'unknown_aggregate');
-        return { status: 200, body: { outcome: 'parked_unknown_aggregate' } };
-      }
-      if (decision.action === 'park') {
-        await this.park(tx, env.eventId, decision.parkedReason);
-        return { status: 200, body: { outcome: 'parked_out_of_order' } };
-      }
-
-      if (env.type === 'ProductionRequirementCreated') {
-        await this.applyCreated(tx, env);
-      } else if (env.type === 'ProductionRequirementChanged') {
-        await this.applyChanged(tx, env);
-      } else if (env.type === 'ProductionRequirementCancelled') {
-        await this.applyCancelled(tx, env);
-      } else if (env.type === 'ProductionRequirementFulfilled') {
-        await this.applyFulfilled(tx, env);
-      }
-
-      await tx.update(inboundEvent).set({ processedAt: new Date() })
-        .where(eq(inboundEvent.eventId, env.eventId));
-
-      return { status: 200, body: { outcome: 'applied' } };
+      return this.decideAndApply(tx, env);
     });
+  }
+
+  /** Decide one requirement event against the requirement's current state, and apply or park it.
+   *  BR-1: after an event applies, that requirement's parked events are re-applied in version order,
+   *  so a Cancelled v2 that arrived before its Created v1 is not stranded once v1 lands. */
+  private async decideAndApply(tx: Tx, env: BridgeEnvelope): Promise<ImportResult> {
+    const result = await this.decideAndApplyOne(tx, env);
+    if (result.body.outcome === 'applied') await this.applyParkedSuccessors(tx, env);
+    return result;
+  }
+
+  private async applyParkedSuccessors(tx: Tx, trigger: BridgeEnvelope): Promise<void> {
+    for (;;) {
+      const parked = await tx.select().from(inboundEvent)
+        .where(and(eq(inboundEvent.aggregateId, trigger.aggregate.id), isNotNull(inboundEvent.parkedReason), isNull(inboundEvent.processedAt)))
+        .orderBy(asc(inboundEvent.version)).for('update');
+      let progressed = false;
+      for (const row of parked) {
+        if (!REQUIREMENT_TYPES.has(row.type)) continue;
+        const env: BridgeEnvelope = {
+          eventId: row.eventId, version: row.version, type: row.type, orgId: trigger.orgId,
+          correlationId: row.correlationId, causationId: row.causationId, occurredAt: row.occurredAt.toISOString(),
+          source: 'alembic', aggregate: { type: trigger.aggregate.type, id: row.aggregateId },
+          payload: row.payload as Record<string, unknown>,
+        };
+        if ((await this.decideAndApplyOne(tx, env)).body.outcome === 'applied') { progressed = true; break; }
+      }
+      if (!progressed) return;
+    }
+  }
+
+  private async decideAndApplyOne(tx: Tx, env: BridgeEnvelope): Promise<ImportResult> {
+    const existing = (await tx.select().from(productionRequirement)
+      .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1).for('update'))[0];
+
+    const decision = decideInbound({
+      alreadyRecorded: false,
+      incomingVersion: env.version,
+      lastAppliedVersion: existing ? Number(existing.lastAppliedVersion) : 0,
+      currentStatus: (existing?.lifecycleStatus as LocalStatus | undefined) ?? null,
+      eventType: env.type,
+    });
+
+    if (decision.action === 'unknown_aggregate') {
+      await this.park(tx, env.eventId, 'unknown_aggregate');
+      return { status: 200, body: { outcome: 'parked_unknown_aggregate' } };
+    }
+    if (decision.action === 'park') {
+      await this.park(tx, env.eventId, decision.parkedReason);
+      return { status: 200, body: { outcome: 'parked_out_of_order' } };
+    }
+
+    if (env.type === 'ProductionRequirementCreated') {
+      await this.applyCreated(tx, env);
+    } else if (env.type === 'ProductionRequirementChanged') {
+      await this.applyChanged(tx, env);
+    } else if (env.type === 'ProductionRequirementCancelled') {
+      await this.applyCancelled(tx, env);
+    } else if (env.type === 'ProductionRequirementFulfilled') {
+      await this.applyFulfilled(tx, env);
+    }
+
+    await tx.update(inboundEvent).set({ processedAt: new Date(), parkedReason: null })
+      .where(eq(inboundEvent.eventId, env.eventId));
+
+    return { status: 200, body: { outcome: 'applied' } };
   }
 
   private async park(tx: Tx, eventId: string, reason: 'out_of_order' | 'unknown_aggregate'): Promise<void> {

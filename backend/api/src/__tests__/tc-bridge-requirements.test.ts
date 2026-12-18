@@ -195,9 +195,10 @@ test('E259: an event stamped by a clock far from the factory\'s is applied by ve
   assert.equal((await send(v3)).body.outcome, 'parked_out_of_order');
   const v2 = changed(2, new Date(Date.now() - skewMs), '20');
   assert.equal((await send(v2)).body.outcome, 'applied');
+  // BR-1: v2 fills the gap, so the parked v3 re-applies after it (it used to stay parked for good).
   const row = await reqRow(ahead.aggregate.id);
-  assert.equal(row!.v, 2);
-  assert.equal(Number(row!.qty), 20, 'state follows the version, not the timestamp');
+  assert.equal(row!.v, 3);
+  assert.equal(Number(row!.qty), 30, 'state follows the version, not the timestamp: v2 then v3');
 
   const near = created({ occurredAt: new Date(Date.now() - 5_000).toISOString() });
   await send(near);
