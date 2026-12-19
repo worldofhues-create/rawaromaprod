@@ -17,8 +17,6 @@ import { PG_CLIENT } from '../db/drizzle.tokens.js';
 
 @Controller('health')
 export class HealthController {
-  private beatTable = false;
-
   constructor(@Inject(PG_CLIENT) private readonly sql: Sql) {}
 
   @Public()
@@ -32,26 +30,30 @@ export class HealthController {
       deps.database = 'down';
     }
     const status = Object.values(deps).every((s) => s === 'up') ? 'ok' : 'degraded';
-    const worker = deps.database === 'up' ? await this.workerBeat() : null;
+    const worker = deps.database === 'up' ? await workerBeat(this.sql) : null;
     return { status, deps, at: new Date().toISOString(), ...(worker ? { worker } : {}) };
   }
+}
 
-  /** SYS-6b: the worker's last stamp and its age, or null when there is none to read. Never throws. */
-  private async workerBeat(): Promise<HealthReport['worker'] | null> {
-    try {
-      // Asked first, so a box without the table (the Vault) never logs a failed query on every poll.
-      if (!this.beatTable) {
-        const [t] = await this.sql<{ ok: boolean }[]>`select to_regclass('platform.worker_heartbeat') is not null as ok`;
-        if (!t?.ok) return null;
-        this.beatTable = true;
-      }
-      const [r] = await this.sql<{ beat_at: Date | null; age_s: number | null }[]>`
-        select max(beat_at) as beat_at, extract(epoch from now() - max(beat_at))::int as age_s from platform.worker_heartbeat`;
-      if (!r?.beat_at) return null;
-      return { last_loop_at: new Date(r.beat_at).toISOString(), age_s: Math.max(0, Number(r.age_s ?? 0)) };
-    } catch {
-      return null;
+/* SYS-6b: a module function, not a method. route-inventory reads every method of a controller as a route,
+   and a helper with no access decorator would read as a route the guard denies. */
+let beatTable = false;
+
+/** SYS-6b: the worker's last stamp and its age, or null when there is none to read. Never throws. */
+async function workerBeat(sql: Sql): Promise<HealthReport['worker'] | null> {
+  try {
+    // Asked first, so a box without the table (the Vault) never logs a failed query on every poll.
+    if (!beatTable) {
+      const [t] = await sql<{ ok: boolean }[]>`select to_regclass('platform.worker_heartbeat') is not null as ok`;
+      if (!t?.ok) return null;
+      beatTable = true;
     }
+    const [r] = await sql<{ beat_at: Date | null; age_s: number | null }[]>`
+      select max(beat_at) as beat_at, extract(epoch from now() - max(beat_at))::int as age_s from platform.worker_heartbeat`;
+    if (!r?.beat_at) return null;
+    return { last_loop_at: new Date(r.beat_at).toISOString(), age_s: Math.max(0, Number(r.age_s ?? 0)) };
+  } catch {
+    return null;
   }
 }
 
