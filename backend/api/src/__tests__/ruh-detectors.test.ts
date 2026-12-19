@@ -189,10 +189,11 @@ test('materials: run-out prediction from on-hand ÷ recent daily issue; short fo
 });
 
 test('bridge: not connected; failing (parked or stale); catalogue stale; Ruh queue stuck', () => {
-  assert.equal(detectBridge({ connector: { configured: false, enabled: false }, outbound: { waiting: 0, parked: 0, oldestWaitingAt: null }, catalogue: { items: 0, lastSyncedAt: null }, ruhQueue: { waiting: 0, parked: 0, oldestWaitingAt: null } }, S, NOW)[0]!.kind, 'bridge.not_connected');
+  assert.equal(detectBridge({ connector: { configured: false, enabled: false }, outbound: { waiting: 0, parked: 0, oldestWaitingAt: null }, inbound: { parked: 0, oldestParkedAt: null }, catalogue: { items: 0, lastSyncedAt: null }, ruhQueue: { waiting: 0, parked: 0, oldestWaitingAt: null } }, S, NOW)[0]!.kind, 'bridge.not_connected');
   const out = detectBridge({
     connector: { configured: true, enabled: true },
     outbound: { waiting: 3, parked: 0, oldestWaitingAt: new Date(NOW.getTime() - 45 * 60_000).toISOString() },
+    inbound: { parked: 0, oldestParkedAt: null },
     catalogue: { items: 10, lastSyncedAt: day(-5) },
     ruhQueue: { waiting: 2, parked: 1, oldestWaitingAt: new Date(NOW.getTime() - 5 * 60_000).toISOString() },
   }, S, NOW);

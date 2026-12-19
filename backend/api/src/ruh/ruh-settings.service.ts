@@ -47,6 +47,8 @@ export const RUH_SETTINGS = z.object({
   'production.throughputWindowDays': z.number().int().min(1).max(365).default(14),
   /** Outbound events to ALEMBIC waiting longer than this mean the bridge is failing. */
   'bridge.staleMinutes': z.number().int().min(1).max(10_080).default(30),
+  /** PL-1: an event FROM ALEMBIC parked (its predecessor never arrived) longer than this alerts every admin. */
+  'bridge.inboundParkedMinutes': z.number().int().min(1).max(10_080).default(60),
   /** ALEMBIC's catalogue not refreshed for this long. */
   'catalogue.staleHours': hours.default(48),
   /** A COA value this close to a spec limit (share of the spec range) is "at the edge". */

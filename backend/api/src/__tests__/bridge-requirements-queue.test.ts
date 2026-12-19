@@ -138,7 +138,7 @@ test('requirements queue: the default is unchanged -- 50 rows, capped at 200, ne
 });
 
 test('requirements queue route: the standard cursor page, lifted into data + meta.cursor by the envelope', async () => {
-  const controller = new BridgeController(null as never, null as never, svc, null as never);
+  const controller = new BridgeController(null as never, null as never, svc, null as never, null as never);
   const order = `Q-${tag}-ROUTE`;
   await queue(order, '2097-01-01T00:00:00Z', 3);
   const query = requirementsQuery.parse({ orderRef: order, limit: '2' });

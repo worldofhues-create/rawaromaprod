@@ -279,6 +279,7 @@
     ['stock.consumptionWindowDays', 'Use rate worked out over (days)', 'number'],
     ['production.throughputWindowDays', 'Production rate worked out over (days)', 'number'],
     ['bridge.staleMinutes', 'Updates to the sales system waiting too long (minutes)', 'number'],
+    ['bridge.inboundParkedMinutes', 'Updates from the sales system held back too long (minutes)', 'number'],
     ['catalogue.staleHours', 'Catalogue not refreshed for (hours)', 'number'],
     ['guard.coaEdgeMarginPct', 'COA result "at the edge" within (% of the spec range)', 'number'],
     ['guard.bulkApproveMinVersions', 'Ask for a reason when approving at least (recipes at once)', 'number'],

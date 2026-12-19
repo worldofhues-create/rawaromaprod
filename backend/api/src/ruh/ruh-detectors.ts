@@ -100,6 +100,8 @@ export interface MaterialFacts {
 export interface BridgeFacts {
   connector: { configured: boolean; enabled: boolean };
   outbound: { waiting: number; parked: number; oldestWaitingAt: string | null };
+  /** PL-1: events from ALEMBIC parked and not since applied, and when the oldest arrived. */
+  inbound: { parked: number; oldestParkedAt: string | null };
   catalogue: { items: number; lastSyncedAt: string | null };
   ruhQueue: { waiting: number; parked: number; oldestWaitingAt: string | null };
 }
@@ -113,13 +115,15 @@ export const DETECTOR_KINDS = {
   vault: ['vault.recipes_awaiting_approval', 'vault.recipes_needed', 'vault.compliance_warnings', 'vault.formula_needed', 'vault.ruh_grant_pending'],
   shelf: ['shelf.tasks_overdue', 'shelf.bin_full', 'inventory.quarantine', 'shelf.pick_light_parked'],
   materials: ['masterdata.no_floor_code', 'inventory.low_stock', 'inventory.not_totalled'],
-  bridge: ['bridge.failing', 'bridge.not_connected', 'bridge.catalogue_stale', 'ruh.signals_stuck'],
+  bridge: ['bridge.failing', 'bridge.inbound_parked', 'bridge.not_connected', 'bridge.catalogue_stale', 'ruh.signals_stuck'],
 } as const;
 export type DetectorGroup = keyof typeof DETECTOR_KINDS;
 
 const OPS = ['production'];
 const VAULT_ROLES = ['formulator', 'vault_approver'];
 const PLATFORM_ROLES = ['owner', 'platform_super_admin'];
+/** Owner rule: every alert reaches every admin and super admin. */
+const ALL_ADMINS = ['owner', 'admin', 'super_admin', 'platform_super_admin'];
 
 const BLOCK_FIX: Record<string, { title: (n: number) => string; fix: string; roles: string[]; link: (id: string) => string }> = {
   UNKNOWN_SKU: {
@@ -494,6 +498,18 @@ export function detectBridge(f: BridgeFacts, s: RuhSettings, now: Date): Insight
         deepLink: '#/bridge', prediction: null, dedupeKey: 'bridge.failing', mirror: true,
       });
     }
+  }
+  // PL-1: an incoming update parked longer than the threshold. BR-1 re-applies one as soon as the
+  // event before it lands, so one still parked means that event never came: the sales system has to
+  // send it again, and until then the factory may make an order that was cancelled or changed.
+  const inMin = f.inbound.oldestParkedAt ? hoursBetween(new Date(f.inbound.oldestParkedAt), now) * 60 : 0;
+  if (f.inbound.parked > 0 && inMin >= s['bridge.inboundParkedMinutes']) {
+    out.push({
+      kind: 'bridge.inbound_parked', severity: 'urgent', audienceRoles: ALL_ADMINS, console: 'platform', subject: { type: 'bridge' },
+      title: `${plural(f.inbound.parked, 'update')} from the sales system ${f.inbound.parked === 1 ? 'is' : 'are'} held back`,
+      body: `The oldest has waited ${Math.round(inMin)} min for an earlier update to the same order that has not arrived. Until it does, a cancel or change is not acted on in the factory. Open Sales system link to see which orders, then have the sales system send them again.`,
+      deepLink: '#/bridge', prediction: null, dedupeKey: 'bridge.inbound_parked', mirror: true,
+    });
   }
   const staleH = s['catalogue.staleHours'];
   if (f.catalogue.items > 0 && f.catalogue.lastSyncedAt && hoursBetween(new Date(f.catalogue.lastSyncedAt), now) >= staleH) {

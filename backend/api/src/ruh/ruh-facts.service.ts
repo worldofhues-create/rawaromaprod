@@ -286,11 +286,15 @@ export class RuhFactsService {
              count(*) filter (where o.published_at is null and d.parked_at is not null and d.discarded_at is null)::int as parked,
              min(o.occurred_at) filter (where o.published_at is null and d.parked_at is null and d.discarded_at is null) as oldest
         from bridge.outbox o left join bridge.outbox_delivery d on d.outbox_id = o.id`) as unknown as Array<{ waiting: number; parked: number; oldest: Date | string | null }>;
+    const [inb] = (await this.sql`
+      select count(*)::int as parked, min(received_at) as oldest from bridge.inbound_event
+       where parked_reason is not null and processed_at is null`) as unknown as Array<{ parked: number; oldest: Date | string | null }>;
     const [cat] = (await this.sql`select count(*)::int as n, max(synced_at) as last from bridge.catalogue_item`) as unknown as Array<{ n: number; last: Date | string | null }>;
     const ruh = await this.signals.counts();
     return {
       connector: { configured: !!conn?.configured, enabled: !!conn?.enabled },
       outbound: { waiting: num(out?.waiting), parked: num(out?.parked), oldestWaitingAt: out?.oldest ? isoOf(out.oldest) : null },
+      inbound: { parked: num(inb?.parked), oldestParkedAt: inb?.oldest ? isoOf(inb.oldest) : null },
       catalogue: { items: num(cat?.n), lastSyncedAt: cat?.last ? isoOf(cat.last) : null },
       ruhQueue: { waiting: ruh.waiting, parked: ruh.parked, oldestWaitingAt: ruh.oldestWaitingAt },
     };

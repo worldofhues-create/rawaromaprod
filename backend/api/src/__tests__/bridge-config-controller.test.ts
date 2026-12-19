@@ -19,6 +19,7 @@ import { RequirementsQueueService } from '../bridge/requirements-queue.service.j
 import { ConfigAdminService } from '../bridge/config-admin.service.js';
 import { ImporterService } from '../bridge/importer.service.js';
 import { OutboxAdminService } from '../bridge/outbox-admin.service.js';
+import { InboundAdminService } from '../bridge/inbound-admin.service.js';
 import { ensureSchema, bridgeDb, testClient, principal, closeTestClient } from '../../../test-support/db.js';
 
 let controller: BridgeController;
@@ -31,7 +32,7 @@ before(async () => {
   // tests, so a real client is enough to satisfy the constructor.
   const importer = new ImporterService(db, sql);
   const configAdmin = new ConfigAdminService(db);
-  controller = new BridgeController(importer, configAdmin, new RequirementsQueueService(sql), new OutboxAdminService(db));
+  controller = new BridgeController(importer, configAdmin, new RequirementsQueueService(sql), new OutboxAdminService(db), new InboundAdminService(sql));
 });
 
 after(async () => {

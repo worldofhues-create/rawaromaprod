@@ -826,15 +826,43 @@
         mix.length ? h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Message']), h('th', {}, ['Sent']), h('th', {}, ['Delivered'])])]), h('tbody', {}, mix)]) : h('div', { class: 'empty' }, [h('h3', {}, ['Nothing sent in the last 24 hours'])])]));
       if (reasons.length) content.appendChild(h('div', { class: 'card' }, [h('div', { class: 'card-hd' }, [h('h2', {}, ['Held back, and why'])]),
         h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Reason']), h('th', {}, ['How many'])])]), h('tbody', {}, reasons.map(function (r) { return h('tr', {}, [h('td', { 'data-label': 'Reason' }, [String(r.reason)]), h('td', { 'data-label': 'How many' }, [String(r.count)])]); }))])]));
+      if (b.inbound.parked) content.appendChild(await heldInCard());
       if (hasPerm('platform:flag:write')) content.appendChild(await heldBackCard());
     } catch (e) {
       content.innerHTML = ''; content.appendChild(notBuilt('Sales system link didn\'t load', e.message));
     }
   }
 
+  /* PL-1: updates FROM the sales system that were held back (GET /v1/bridge/inbound/parked, no
+   * payload). Each waits for an earlier update to the same order; when that lands it is applied on
+   * its own (BR-1). Nothing to press here: the cure is the sales system sending the order again, so
+   * the order and version are what the admin takes there. Ruh alerts every admin past
+   * bridge.inboundParkedMinutes. */
+  async function heldInCard() {
+    var r = await api('/v1/bridge/inbound/parked');
+    var items = (r && r.items) || [];
+    var total = r && typeof r.total === 'number' ? r.total : items.length;
+    var head = h('div', { class: 'card-hd' }, [h('h2', {}, ['Updates received, not yet used']),
+      h('span', { class: 'n' }, [items.length < total ? 'oldest ' + items.length + ' of ' + total + ' shown' : total + ' held back'])]);
+    if (!items.length) return h('div', { class: 'card' }, [head, h('div', { class: 'empty' }, [h('h3', {}, ['Nothing held back'])])]);
+    return h('div', { class: 'card' }, [head,
+      h('p', { style: 'padding:0 var(--pad-card);color:var(--ink-2)' }, ['Each waits for an earlier update to the same order. It is used as soon as that arrives. If it has not arrived, ask for the order to be sent again from the sales system.']),
+      h('table', {}, [
+        h('thead', {}, [h('tr', {}, [h('th', {}, ['Update']), h('th', {}, ['Order']), h('th', {}, ['Version']), h('th', {}, ['Why']), h('th', {}, ['Received'])])]),
+        h('tbody', {}, items.map(function (it) {
+          return h('tr', {}, [
+            h('td', { 'data-label': 'Update' }, [words(it.type)]),
+            h('td', { 'data-label': 'Order' }, [String(it.aggregateId)]),
+            h('td', { 'data-label': 'Version' }, [String(it.version)]),
+            h('td', { 'data-label': 'Why' }, [words(it.parkedReason)]),
+            h('td', { 'data-label': 'Received' }, [fmtDt(it.receivedAt)]),
+          ]);
+        })),
+      ])]);
+  }
+
   /* Updates to the sales system that stopped: replay or discard, each behind a confirm. The server
-   * guards and audits both (bridge/outbox-admin.service.ts: a repeat is 409, never a second effect).
-   * Only this direction has routes: "Received, held back" stays a count, with nothing here to act on. */
+   * guards and audits both (bridge/outbox-admin.service.ts: a repeat is 409, never a second effect). */
   async function heldBackCard() {
     var r = await api('/v1/bridge/outbox/parked');
     var items = (r && r.items) || [];

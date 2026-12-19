@@ -21,6 +21,7 @@ import { ImporterService } from '../bridge/importer.service.js';
 import { ConfigAdminService } from '../bridge/config-admin.service.js';
 import { RequirementsQueueService } from '../bridge/requirements-queue.service.js';
 import { OutboxAdminService } from '../bridge/outbox-admin.service.js';
+import { InboundAdminService } from '../bridge/inbound-admin.service.js';
 import { FactorySetupController } from '../factory-setup/factory-setup.controller.js';
 import { FactoryCatalogueService } from '../factory-setup/catalogue.service.js';
 import { FactorySetupService } from '../factory-setup/setup.service.js';
@@ -51,6 +52,7 @@ before(async () => {
       { provide: ConfigAdminService, useValue: {} },
       { provide: RequirementsQueueService, useValue: {} },
       { provide: OutboxAdminService, useValue: {} },
+      { provide: InboundAdminService, useValue: {} },
       { provide: FactoryCatalogueService, useValue: new FactoryCatalogueService(sql, bridgeDb(), config, {} as never, status) },
       { provide: FactorySetupService, useValue: {} },
       { provide: SetupStatusService, useValue: status },

@@ -27,6 +27,7 @@ import { ImporterService } from './importer.service.js';
 import { ConfigAdminService } from './config-admin.service.js';
 import { RequirementsQueueService, type RequirementsPage } from './requirements-queue.service.js';
 import { OutboxAdminService } from './outbox-admin.service.js';
+import { InboundAdminService } from './inbound-admin.service.js';
 
 type ConfigureBridgeBody = z.infer<typeof bridgeContracts.configureBridgeRequest>;
 
@@ -48,6 +49,7 @@ export class BridgeController {
     private readonly configAdmin: ConfigAdminService,
     private readonly queue: RequirementsQueueService,
     private readonly outboxAdmin: OutboxAdminService,
+    private readonly inboundAdmin: InboundAdminService,
   ) {}
 
   /* lane/j2 — the planner's incoming-requirements queue (see requirements-queue.service.ts).
@@ -106,6 +108,15 @@ export class BridgeController {
   @Get('v1/bridge/outbox/parked')
   listParked(@Query('limit') limit?: string) {
     return this.outboxAdmin.listParked(limit ? Number(limit) : undefined);
+  }
+
+  /* PL-1: the other direction's held-back list -- events FROM the sales system that were parked and
+   * not since applied (BR-1 re-applies one as soon as its predecessor lands). Read-only and without
+   * payload, so it carries the same permission as the bridge health it sits under. */
+  @Permissions('platformops:console:read')
+  @Get('v1/bridge/inbound/parked')
+  listInboundParked(@Query('limit') limit?: string) {
+    return this.inboundAdmin.listParked(limit ? Number(limit) : undefined);
   }
 
   @Permissions('platform:flag:write')
