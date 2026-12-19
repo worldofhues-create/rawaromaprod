@@ -16,6 +16,7 @@ import { ProduceQueueService } from '@ra/cluster-production';
 import { VaultApiClient, type VaultRuhOverride } from '@ra/cluster-formula';
 import { SetupStatusService } from '../factory-setup/setup-status.service.js';
 import { isoOf } from '../pg-timestamp.js';
+import { receiptReasonsOf } from '../prodfloor/receipt-reasons.js';
 import type {
   BridgeFacts, MaterialFacts, ProductionFacts, QcFacts, SetupFacts, ShelfFacts, StockFact, VaultFacts,
 } from './ruh-detectors.js';
@@ -81,6 +82,16 @@ export class RuhFactsService {
        where not exists (select 1 from production.batch_coa c where c.oil_batch_id = b.oil_batch_id)
          and upper(coalesce(b.status, '')) not in ('FAILED', 'REWORK')
        order by coalesce(b.produced_dt, b.created_dt) asc limit 500`) as unknown as Array<{ id: string; batch_number: string | null; at: Date | string | null }>;
+    // FA-3: owed only where the receipt SAYS the CoA was missing; an old or imported lot with no
+    // receipt record is not called owed (we do not claim what we do not hold).
+    const owed = (await this.sql`
+      select rb.rm_batch_id::text as id, rb.batch_number, rr.certificate_ref_absent_reason as reason, rb.created_dt as at
+        from inventory.rm_batch_master rb
+        join inventory.grn_items gi on gi.grn_item_id = rb.grn_item_id
+        join lateral (${receiptReasonsOf(this.sql)}) rr on true
+       where nullif(btrim(rb.certificate_ref), '') is null and rr.certificate_ref_absent_reason is not null
+         and upper(coalesce(rb.status, '')) not in ('REJECTED', 'CONSUMED', 'EXHAUSTED')
+       order by rb.created_dt asc limit 500`) as unknown as Array<{ id: string; batch_number: string | null; reason: string; at: Date | string | null }>;
     const waiting = (await this.sql`
       select c.batch_coa_id::text as id, b.batch_number, c.tested_dt as at
         from production.batch_coa c
@@ -107,6 +118,7 @@ export class RuhFactsService {
         from production.setup_proposal where status = 'proposed'`) as unknown as Array<{ qc: number; rack: number }>;
     return {
       coaMissing: missing.map((m) => ({ oilBatchId: m.id, batchNumber: m.batch_number, ageHours: hoursSince(m.at, now) })),
+      coaOwed: owed.map((o) => ({ rmBatchId: o.id, lotNumber: o.batch_number, reason: o.reason, ageHours: hoursSince(o.at, now) })),
       releaseWaiting: waiting.map((w) => ({ batchCoaId: w.id, batchNumber: w.batch_number, ageHours: hoursSince(w.at, now) })),
       noSpec: noSpec.map((p) => ({ productId: p.id, productCode: p.product_code, pendingBatches: num(p.pending), openRequirements: num(p.open_reqs) })),
       proposals: { qcSpec: num(props?.qc), rackLayout: num(props?.rack) },

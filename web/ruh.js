@@ -271,6 +271,7 @@
     ['watch.intervalSeconds', 'How often Ruh checks (seconds; 0 turns it off)', 'number'],
     ['qc.coaWaitHours', 'Batch waiting for COA results (hours)', 'number'],
     ['qc.releaseWaitHours', 'Passed QC but not released (hours)', 'number'],
+    ['receiving.coaOwedHours', 'Raw lot still owed its supplier CoA (hours)', 'number'],
     ['shelf.taskOverdueHours', 'Put-away or pick open too long (hours)', 'number'],
     ['shelf.binMaxBatches', 'Most batches one bin should hold', 'number'],
     ['shelf.binMaxQty', 'Most units one bin should hold (blank: not checked)', 'number'],

@@ -73,9 +73,19 @@ export class InspectionsService {
              -- FLOOR-QC-IN-1-LEGACY: the badge on the inspection that is the lot's pre-sample-rule release.
              case when inventory.rm_lot_qc_result(qi.rm_batch_id) = 'LEGACY_RELEASE'
                    and upper(coalesce(qi.overall_result, '')) in ('ACCEPT', 'PASS')
-                  then 'Released before the sample rule' end as "legacyRelease"
+                  then 'Released before the sample rule' end as "legacyRelease",
+             -- FA-3: the receiver said the CoA was missing and none has been recorded since. Only where the
+             -- receipt says so: an old or imported lot is not called owed.
+             case when nullif(btrim(b.certificate_ref), '') is null and rr.reason is not null
+                  then 'CoA owed: ' || rr.reason end as "coaOwed"
         from quality.qc_inspections qi
         left join inventory.rm_batch_master b on b.rm_batch_id = qi.rm_batch_id
+        left join inventory.grn_items gi on gi.grn_item_id = b.grn_item_id
+        left join lateral (select l.certificate_ref_absent_reason as reason
+                             from inventory.receiving_audit a
+                             join inventory.receiving_audit_line l on l.receiving_audit_id = a.receiving_audit_id
+                            where a.grn_id = gi.grn_id and l.purchase_order_item_id = gi.purchase_order_item_id
+                            limit 1) rr on true
        ${query.cursor ? sql`where qi.qc_inspection_id < ${query.cursor}` : sql``}
        order by qi.qc_inspection_id desc
        limit ${query.limit + 1}`)) as unknown as Array<Record<string, unknown>>;

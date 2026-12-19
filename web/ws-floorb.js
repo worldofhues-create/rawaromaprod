@@ -675,10 +675,21 @@
       var sup = function (v, why) { return esc(v || (why ? 'None at receipt: ' + why : 'Not recorded at receipt')); };
       host.innerHTML = card('Lot ' + esc(d.lot.lotNumber) + (d.hold ? ' · ON HOLD' : ''), '<p>' + (d.hold ? esc(d.hold.reason) : 'Not on hold.') + '</p>' +
           '<p class="t-cap">Supplier lot: ' + sup(d.lot.supplierLotRef, d.lot.supplierLotRefAbsentReason) + ' · CoA: ' + sup(d.lot.certificateRef, d.lot.certificateRefAbsentReason) +
-          (d.lot.grnNumber ? ' · GRN ' + esc(d.lot.grnNumber) : '') + '</p>') +
+          (d.lot.grnNumber ? ' · GRN ' + esc(d.lot.grnNumber) : '') + '</p>' +
+          // FA-3: the CoA the vendor sent after the drum. Once; a CoA on file is never overwritten here.
+          (!d.lot.certificateRef && can('inventory:rm_batch_master:write') ? '<button type="button" class="btn sm" id="fb-coa">Record the CoA received</button>' : '')) +
         card('Batches that used it (' + d.batches.length + ')', tbl(d.batches, [['Batch', 'batchNumber'], ['Status', 'status'], ['How', 'via']])) +
         card('Finished goods (' + d.finishedGoods.length + ')', tbl(d.finishedGoods, [['FG batch', 'batchNumber'], ['Status', 'status']])) +
         card('Shipped orders (' + d.shippedOrders.length + ')', tbl(d.shippedOrders, [['Sales order', 'salesOrderNumber'], ['Dispatched', 'dispatchDate'], ['Qty', 'dispatchedQty'], ['Status', 'status']]), d.shippedOrders.length ? 'These customers hold product made from this lot.' : '');
+      var cb = $('fb-coa'); if (cb) cb.onclick = function () {
+        askForm({ title: 'Record the CoA received', submit: 'Record CoA', fields: [{ n: 'ref', l: 'CoA reference, as printed on the certificate', req: true }],
+          onSubmit: function (v, fail, close) {
+            tunnel('/v1/prodfloor/raw-lots/' + encodeURIComponent(d.lot.rmBatchId) + '/coa', { method: 'POST', body: { certificateRef: String(v.ref || '').trim() } }).then(function (r) {
+              if (r.status >= 400) { fail(err(r, 'Not recorded.')); return; }
+              close(); toast('CoA recorded', 'good'); trace();
+            }).catch(function () { fail('Can\'t connect. Try again.'); });
+          } });
+      };
     }
   }
   // SCAN-5: both codes (Code 128 + QR, same opaque id) from the one renderer. If the value is not an

@@ -29,6 +29,8 @@ export const RUH_SETTINGS = z.object({
   'links.vaultUrl': origin.default(null),
   /** An oil batch with no COA results after this many hours. */
   'qc.coaWaitHours': hours.default(24),
+  /** FA-3: a raw lot received with no supplier CoA, still owed after this many hours. */
+  'receiving.coaOwedHours': hours.default(24),
   /** A COA that passed but was not released after this many hours. */
   'qc.releaseWaitHours': hours.default(12),
   /** An open put-away or pick older than this. */

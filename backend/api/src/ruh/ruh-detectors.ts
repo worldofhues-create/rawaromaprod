@@ -47,6 +47,8 @@ export interface ProductionFacts {
 
 export interface QcFacts {
   coaMissing: Array<{ oilBatchId: string; batchNumber: string | null; ageHours: number }>;
+  /** FA-3: raw lots received with no supplier CoA (the receiver's reason on file) and none recorded since. */
+  coaOwed: Array<{ rmBatchId: string; lotNumber: string | null; reason: string; ageHours: number }>;
   releaseWaiting: Array<{ batchCoaId: string; batchNumber: string | null; ageHours: number }>;
   noSpec: Array<{ productId: string; productCode: string | null; pendingBatches: number; openRequirements: number }>;
   proposals: { qcSpec: number; rackLayout: number };
@@ -110,7 +112,7 @@ export interface BridgeFacts {
 
 export const DETECTOR_KINDS = {
   production: ['production.blocked', 'production.priority_waiting', 'production.late'],
-  qc: ['qc.coa_missing', 'qc.release_waiting', 'qc.no_spec', 'qc.proposals_waiting', 'shelf.rack_proposal_waiting'],
+  qc: ['qc.coa_missing', 'receiving.coa_owed', 'qc.release_waiting', 'qc.no_spec', 'qc.proposals_waiting', 'shelf.rack_proposal_waiting'],
   setup: ['setup.incomplete'],
   vault: ['vault.recipes_awaiting_approval', 'vault.recipes_needed', 'vault.compliance_warnings', 'vault.formula_needed', 'vault.ruh_grant_pending'],
   shelf: ['shelf.tasks_overdue', 'shelf.bin_full', 'inventory.quarantine', 'shelf.pick_light_parked'],
@@ -261,6 +263,19 @@ export function detectQc(f: QcFacts, s: RuhSettings): InsightDraft[] {
       title: `${plural(missing.length, 'batch', 'batches')} waiting for COA results for more than ${waitH} h`,
       body: `Oldest: ${oldest.batchNumber ?? 'unnumbered batch'}, ${Math.round(oldest.ageHours)} h since it was made. Record its results on Batch COA so it can be released and shelved.`,
       deepLink: '#/go/coa', prediction: null, dedupeKey: 'qc.coa_missing', mirror: true,
+    });
+  }
+  // FA-3: the vendor still owes a CoA for a raw lot. RawProd sends no email: the chase is this task.
+  const owedH = s['receiving.coaOwedHours'];
+  const owed = f.coaOwed.filter((l) => l.ageHours >= owedH).sort((a, b) => b.ageHours - a.ageHours);
+  if (owed.length) {
+    const oldest = owed[0]!;
+    out.push({
+      kind: 'receiving.coa_owed', severity: oldest.ageHours >= owedH * 3 ? 'urgent' : 'warn', audienceRoles: ['qc', 'procurement'], console: 'factory',
+      subject: { type: 'rm_batch', id: oldest.rmBatchId, code: oldest.lotNumber },
+      title: `${plural(owed.length, 'raw lot', 'raw lots')} still owed a supplier CoA`,
+      body: `Oldest: ${oldest.lotNumber ?? 'unnumbered lot'}, received ${Math.round(oldest.ageHours)} h ago. At receipt: "${oldest.reason}". Ask the vendor for it, then record its reference on Lot hold & recall.`,
+      deepLink: '#/go/lotrecall', prediction: null, dedupeKey: 'receiving.coa_owed', mirror: true,
     });
   }
   const relH = s['qc.releaseWaitHours'];

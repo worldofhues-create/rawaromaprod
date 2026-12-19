@@ -221,6 +221,28 @@ export class LotTraceService {
     return { lot, hold, batches, finishedGoods: fg, shippedOrders: shipped };
   }
 
+  /**
+   * FA-3: a drum came without its CoA and the receiver said why (FA-1). When the vendor sends it, QC or
+   * purchase records its reference here: once (a CoA already on file is never overwritten; a wrong one is
+   * a correction for a person with the database, not a second click), audited, and the lot is no longer
+   * "CoA owed" on the Test queue or in Ruh. The reference is what the paper says; nothing is derived.
+   */
+  async recordCoa(ref: string, body: Row, principal: AuthPrincipal) {
+    const rmBatchId = await this.rmLotId(ref);
+    const certificateRef = typeof body.certificateRef === 'string' ? body.certificateRef.trim().slice(0, 100) : '';
+    if (!certificateRef) throw new BadRequestException('Type the CoA reference as printed on the certificate.');
+    return this.sql.begin(async (tx) => {
+      const [b] = await tx`select batch_number, certificate_ref from inventory.rm_batch_master where rm_batch_id = ${rmBatchId} for update`;
+      if (!b) throw new NotFoundException('Raw lot not found.');
+      if (b.certificate_ref) throw new ConflictException(`This lot already has a CoA on file (${String(b.certificate_ref)}).`);
+      await tx`update inventory.rm_batch_master set certificate_ref = ${certificateRef}, updated_dt = now(), updated_by = ${principal.userId} where rm_batch_id = ${rmBatchId}`;
+      await tx`insert into platform.audit_events (actor_id, action, entity_type, entity_id, before, after)
+               values (${principal.userId}::uuid, 'raw_lot.coa_recorded', 'rm_batch', ${rmBatchId}::uuid, ${JSON.stringify({ certificateRef: null })}::jsonb,
+                       ${JSON.stringify({ certificateRef, lotNumber: b.batch_number ?? null })}::jsonb)`;
+      return { rmBatchId, lotNumber: (b.batch_number as string | null) ?? null, certificateRef };
+    });
+  }
+
   async putawayLabel(ref: string, body: Row, principal: AuthPrincipal) {
     const rmBatchId = await this.rmLotId(ref);
     const bin = await this.binRef(body.storageLocationId);

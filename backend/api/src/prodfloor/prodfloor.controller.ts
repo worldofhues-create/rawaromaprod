@@ -113,6 +113,11 @@ export class ProdfloorController {
   @Get('v1/prodfloor/recall/rm-lot/:id')
   recall(@Param('id') id: string) { return this.lots.recall(id); }
 
+  // FA-3: the CoA a vendor sent after the drum (the lot was received "CoA owed").
+  @Permissions('inventory:rm_batch_master:write')
+  @Post('v1/prodfloor/raw-lots/:id/coa')
+  recordCoa(@Param('id') id: string, @Body() b: B, @CurrentUser() p: AuthPrincipal) { return this.lots.recordCoa(id, b, p); }
+
   @Permissions('inventory:rm_batch_master:read')
   @Post('v1/prodfloor/putaway/:id/label')
   label(@Param('id') id: string, @Body() b: B, @CurrentUser() p: AuthPrincipal) { return this.lots.putawayLabel(id, b, p); }

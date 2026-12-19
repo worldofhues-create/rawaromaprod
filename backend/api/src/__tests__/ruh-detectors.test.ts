@@ -104,6 +104,7 @@ test('prediction: no output history → no guess; overdue is still reported (det
 test('QC: COA missing / release waiting past the hour thresholds; NO_SPEC for products in production; Ruh drafts', () => {
   const out = detectQc({
     coaMissing: [{ oilBatchId: 'b1', batchNumber: 'OB-1', ageHours: 30 }, { oilBatchId: 'b2', batchNumber: 'OB-2', ageHours: 2 }],
+    coaOwed: [],
     releaseWaiting: [{ batchCoaId: 'c1', batchNumber: 'OB-9', ageHours: 40 }],
     noSpec: [{ productId: 'p1', productCode: 'P-1', pendingBatches: 1, openRequirements: 2 }, { productId: 'p2', productCode: 'P-2', pendingBatches: 0, openRequirements: 0 }],
     proposals: { qcSpec: 3, rackLayout: 1 },
