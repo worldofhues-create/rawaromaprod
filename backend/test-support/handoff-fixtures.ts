@@ -12,7 +12,15 @@ import { testClient } from './db.js';
 type Station = {
   completePick: (...a: never[]) => Promise<unknown>;
   completeVerify: (...a: never[]) => Promise<unknown>;
+  completeMix?: (...a: never[]) => Promise<unknown>;
 };
+
+/** FA-11: what a test batch weighs off the mixer when the test is not about yield: exactly what went in
+ *  (the sum of the verified lines). fa11-mix-output.test.ts proves the weighed output itself. */
+export async function inputSumMg(jobId: string): Promise<number> {
+  const [r] = await testClient()`select coalesce(sum(actual_mg), 0)::text as mg from production.floor_line where floor_job_id = ${jobId}::uuid`;
+  return Number(r!.mg);
+}
 
 export async function readLabel(subjectId: string, stage: 'VERIFY' | 'MIX' | 'BLEND' | 'QC1', subjectType: 'FLOOR_JOB' | 'OIL_BATCH' = 'FLOOR_JOB') {
   await testClient()`insert into production.floor_handoff (floor_handoff_id, subject_type, subject_id, stage, code, method, checked_by)
@@ -24,6 +32,11 @@ export function readLabelsOnHandOff<T extends Station>(stations: T): T {
   const pick = s.completePick!.bind(stations), verify = s.completeVerify!.bind(stations);
   s.completePick = async (jobId: unknown, ...rest: unknown[]) => { const r = await pick(jobId, ...rest); await readLabel(String(jobId), 'VERIFY'); return r; };
   s.completeVerify = async (jobId: unknown, ...rest: unknown[]) => { const r = await verify(jobId, ...rest); await readLabel(String(jobId), 'MIX'); return r; };
+  // FA-11: Mix finish needs the weighed output; a test that gives none weighs exactly what went in.
+  if (s.completeMix) {
+    const mix = s.completeMix.bind(stations);
+    s.completeMix = async (jobId: unknown, who: unknown, output?: unknown) => mix(jobId, who, output ?? { outputMg: await inputSumMg(String(jobId)) });
+  }
   return stations;
 }
 

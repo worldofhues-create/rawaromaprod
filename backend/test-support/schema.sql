@@ -3792,6 +3792,17 @@ create index if not exists floor_station_stage_idx on production.floor_station (
 alter table production.floor_job add column if not exists floor_station_id uuid references production.floor_station(floor_station_id);
 alter table production.floor_job add column if not exists station_needs jsonb not null default '{}'::jsonb;
 alter table production.floor_job add column if not exists station_held_reason text;
+-- FA-11: scripts/migrations/2026-12-19-fa11-mix-output.sql (the weighed output at Mix finish).
+alter table production.floor_job add column if not exists input_mg bigint;
+alter table production.floor_job add column if not exists output_mg bigint;
+alter table production.floor_job add column if not exists output_by varchar(255);
+alter table production.floor_job add column if not exists output_dt timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'floor_job_output_chk') then
+    alter table production.floor_job add constraint floor_job_output_chk check (
+      output_mg is null or (output_mg > 0 and input_mg is not null and input_mg > 0 and output_by is not null and output_dt is not null));
+  end if;
+end $$;
 create index if not exists floor_job_station_open_idx on production.floor_job (floor_station_id) where stage <> 'DONE';
 
 create table if not exists production.floor_station_event (

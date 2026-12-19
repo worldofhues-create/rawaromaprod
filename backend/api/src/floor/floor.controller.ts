@@ -278,8 +278,8 @@ export class FloorController {
   @Permissions('production:floor_mix:write')
   @RequiredFlag('floor.kiosk.writes') // FEATURE-SWITCHES: refused, in words, while the switch is off
   @Post('v1/floor/jobs/:id/mix/complete')
-  completeMix(@Param('id', ParseUUIDPipe) id: string, @CurrentUser() p: AuthPrincipal) {
-    return this.stations.completeMix(id, p);
+  completeMix(@Param('id', ParseUUIDPipe) id: string, @Body() b: { outputMg?: unknown } | undefined, @CurrentUser() p: AuthPrincipal) {
+    return this.stations.completeMix(id, p, { outputMg: b?.outputMg }); // FA-11: the weighed output
   }
 
   // C31 (b): the receiving station reads the previous label before its first write (a typed code needs a reason).

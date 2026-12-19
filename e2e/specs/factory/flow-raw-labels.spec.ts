@@ -304,7 +304,8 @@ async function finishedJob(info: Parameters<Parameters<typeof test>[1]>[1]) {
   const mv = (await must('mixer', 'GET', `/v1/floor/jobs/${j.floorJobId}/mix`)) as { steps: Array<{ seq: number }> };
   await readLabel('mixer', j.floorJobId, 'mix');
   for (const st of mv.steps) await must('mixer', 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/steps/${st.seq}`, {});
-  await must('mixer', 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/complete`, {});
+  // FA-11: the batch is weighed off the mixer; here it weighs exactly what went in.
+  await must('mixer', 'POST', `/v1/floor/jobs/${j.floorJobId}/mix/complete`, { outputMg: vv.lines.reduce((a, l) => a + l.targetMg, 0) });
   await expect.poll(() => onHandOf(j.lotCode), { timeout: 20_000 }).toBe('874.5000');
   return j;
 }

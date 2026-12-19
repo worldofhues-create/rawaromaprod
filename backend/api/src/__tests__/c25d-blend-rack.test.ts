@@ -29,6 +29,7 @@ import { MacerationService } from '../floor-ops/maceration.service.js';
 import { DisplayService } from '../floor-ops/display.service.js';
 import { QcFloorService } from '../prodfloor/qc-floor.service.js';
 import { PolicyService } from '../policy/policy.service.js';
+import { inputSumMg } from '../../../test-support/handoff-fixtures.js';
 
 const vault: VaultPort = { async resolveManufacturingInstruction() { return null; }, async resolvePickList() { return null; } };
 const sql = () => testClient();
@@ -152,7 +153,7 @@ test('C31 (b) + C25d (c): Verify reads the PICKED label first; each weighed port
   await stations.handoff(job.floorJobId, 'MIX', { code: tote, source: 'wedge' }, mixer);
   assert.equal((await stations.mixView(job.floorJobId)).handoff.last?.method, 'SCAN');
   for (const st of (await stations.mixView(job.floorJobId)).steps) await stations.doStep(job.floorJobId, st.seq, mixer);
-  const done = await stations.completeMix(job.floorJobId, mixer);
+  const done = await stations.completeMix(job.floorJobId, mixer, { outputMg: await inputSumMg(job.floorJobId) });
   assert.ok(done.batchNo && done.oilBatchId);
 });
 

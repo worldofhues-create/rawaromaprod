@@ -966,7 +966,18 @@ export class FloorStationService {
     });
   }
 
-  async completeMix(jobId: string, principal: AuthPrincipal) {
+  /**
+   * FA-11: the mixer weighs the batch off the mixer (`outputMg`, integer mg) and the batch is booked at
+   * that, never at the sum of the inputs: vessel hold-up and evaporation are real, and booking the inputs
+   * put oil in the ledger that did not exist. Booked at most at the inputs (mass is never created); heavier
+   * than the inputs beyond the plant tolerance is a mis-weigh and refused. Input, output, who and when
+   * are kept on the job. Output below what the order needs raises a floor alert for the planner.
+   */
+  async completeMix(jobId: string, principal: AuthPrincipal, output?: { outputMg?: unknown }) {
+    const outputMg = output?.outputMg;
+    if (typeof outputMg !== 'number' || !Number.isSafeInteger(outputMg) || outputMg <= 0) {
+      throw new BadRequestException('Weigh the batch off the mixer and enter its weight: the batch is booked at what came out, not at what went in.');
+    }
     return this.sql.begin(async (tx) => {
       const j = await this.lockJob(tx, jobId);
       this.assertStage(j, 'MIX', 'finish mixing');
@@ -977,12 +988,17 @@ export class FloorStationService {
       const open = await tx<{ seq: number }[]>`select seq from production.floor_mix_step where floor_job_id = ${jobId} and done_dt is null order by seq`;
       if (open.length) throw new ConflictException(`${open.length} step(s) still open: ${open.map((s) => s.seq).join(', ')}.`);
       const ls = await this.lines(tx, jobId);
+      // FA-11: checked before the mixing session is closed (that write is not in this transaction).
+      const inputMg = ls.reduce((a, l) => a + Number(l.actual_mg ?? 0), 0);
+      if (outputMg > inputMg && !withinToleranceMg(outputMg, inputMg, defaultTolerancePpm())) {
+        throw new ConflictException(`The batch weighs ${gramsText(outputMg)}, more than the ${gramsText(inputMg)} that went in: tare the vessel and weigh it again.`);
+      }
       const yymm = new Date().toISOString().slice(2, 7).replace('-', '');
       const batchNo = `B-${yymm}-${j.job_no.replace(/^J-/, '')}`;
       if (!j.mixing_session_id) throw new ConflictException('No mixing session on this job: it was never weighed.');
       await this.mixing.endSession(j.mixing_session_id, {} as never, principal);
       // The batch, in grams, with one consumption row per raw lot used: the genealogy a recall reads.
-      const producedMg = ls.reduce((a, l) => a + Number(l.actual_mg ?? 0), 0);
+      const producedMg = Math.min(outputMg, inputMg);
       const [g] = await tx<{ uom_id: string }[]>`select uom_id::text from platform.uom_master where lower(uom_code) in ('g', 'gm', 'gram', 'grams') order by uom_code limit 1`;
       // PROM-4: the floor mints the batch number itself (above) and hands it in as assigned; nobody types it.
       const made = await this.batches.produceOilBatch({
@@ -994,10 +1010,26 @@ export class FloorStationService {
         consumption: ls.map((l) => ({ consumedForDocumentId: l.picked_batch_id!, consumedQty: Number(l.actual_mg) / 1000, uomId: g?.uom_id })),
       } as never, principal, { batchNumber: batchNo, by: 'floor_station' });
       const oilBatchId = (made as { batch: { oilBatchId: string } }).batch.oilBatchId;
-      await tx`update production.floor_job set stage = 'DONE', mixed_by = ${principal.userId}, mixed_dt = now(), batch_no = ${batchNo}, oil_batch_id = ${oilBatchId}
+      await tx`update production.floor_job set stage = 'DONE', mixed_by = ${principal.userId}, mixed_dt = now(), batch_no = ${batchNo}, oil_batch_id = ${oilBatchId},
+                 input_mg = ${inputMg}, output_mg = ${outputMg}, output_by = ${principal.userId}, output_dt = now()
         where floor_job_id = ${jobId}`;
+      // FA-11: what the order needs, in mg, when it is in a mass unit (else the comparison is not made).
+      const [po] = await tx<{ qty: string | null; uom_code: string | null }[]>`
+        select o.order_qty::text as qty, u.uom_code from production.production_order o left join platform.uom_master u on u.uom_id = o.uom_id
+         where o.production_order_id = ${j.production_order_id}`;
+      const neededMg = po?.qty ? qtyToMgExact(po.qty, po.uom_code) : null;
+      const shortMg = neededMg !== null && producedMg < neededMg ? neededMg - producedMg : 0;
+      const yieldPpm = Number((BigInt(producedMg) * 1_000_000n) / BigInt(inputMg));
+      if (shortMg > 0) {
+        await raiseAlert(tx as unknown as Sql, {
+          kind: 'BATCH_SHORT', station: 'Floor', subjectType: 'FLOOR_JOB', subjectId: jobId,
+          title: `${j.job_no}: batch ${batchNo} is short of its order`,
+          body: `Made ${gramsText(producedMg)} against ${gramsText(neededMg!)} ordered: short by ${gramsText(shortMg)} (${gramsText(inputMg)} went in). Planner: top up with another run, or tell sales the order will be short.`,
+          dedupeKey: `batch_short:${jobId}`,
+        }, new Date());
+      }
       const label = await this.printTx(tx, jobId, 'MIXED', principal, null);
-      return { stage: 'DONE', batchNo, oilBatchId, label };
+      return { stage: 'DONE', batchNo, oilBatchId, label, inputMg, outputMg, bookedMg: producedMg, lossMg: inputMg - producedMg, yieldPpm, shortMg };
     });
   }
 

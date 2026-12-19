@@ -691,11 +691,19 @@
       mixJobView(V, id);
     }; });
     var m = $('fl-mdone');
-    if (m) m.onclick = async function () {
-      m.disabled = true;
-      var r = await call('/v1/floor/jobs/' + id + '/mix/complete', { method: 'POST' });
-      if (r.status >= 400) { m.disabled = false; $('fl-err').textContent = err(r, 'The mix was not finished.'); return; }
-      toast('Mixed: batch ' + data(r).batchNo, 'good'); printLabel(data(r).label); loadView();
+    // FA-11: the batch is weighed off the mixer and booked at what came out, not at the inputs' sum.
+    if (m) m.onclick = function () {
+      askForm({ title: 'Weigh the batch', submit: 'Finish and print MIXED', intro: 'Weigh what came off the mixer (tare the vessel). The batch is booked at this weight; hold-up and evaporation are the difference.',
+        fields: [{ n: 'g', l: 'Batch weight (g, up to 3 decimals)', req: true }],
+        onSubmit: async function (v, fail, close) {
+          var outputMg = W.parseToMg(v.g, 'g');
+          if (!outputMg) { fail('Type the weight in grams, like 2015.5.'); return; }
+          var r = await call('/v1/floor/jobs/' + id + '/mix/complete', { method: 'POST', body: { outputMg: outputMg } });
+          if (r.status >= 400) { fail(err(r, 'The mix was not finished.')); return; }
+          var d = data(r); close();
+          toast('Mixed: batch ' + d.batchNo + (d.shortMg > 0 ? '. Short of the order by ' + W.formatIn(d.shortMg, 'g') + ': the planner is told.' : ''), d.shortMg > 0 ? 'bad' : 'good');
+          printLabel(d.label); loadView();
+        } });
     };
   }
 
