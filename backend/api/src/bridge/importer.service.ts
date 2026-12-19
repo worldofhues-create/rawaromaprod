@@ -396,6 +396,9 @@ export class ImporterService {
   private async applyChanged(tx: Tx, env: BridgeEnvelope): Promise<void> {
     const n = normalizeRequirementPayload(env.payload);
     const p = env.payload;
+    // FA-13: the requirement as it stood, to tell the planner what moved under a run already planned.
+    const before = (await tx.select().from(productionRequirement)
+      .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1))[0];
     await tx.update(productionRequirement).set({
       mappedSku: n.mappedSku,
       qty: n.qty,
@@ -407,7 +410,11 @@ export class ImporterService {
       priorityReason: n.priorityReason,
       orderValueInr: n.orderValueInr,
       orderRefs: n.orderRefs,
-      qtyKg: n.qtyKg,
+      // FA-13: worked out as on Created. A Changed carrying a new qty in kg but no qty_kg left qty_kg at
+      // the old figure, so the queue and the plan went on reading 5 kg for an order raised to 8 kg. A new
+      // qty in another unit with no qty_kg makes it unknown (null), never the stale number.
+      qtyKg: n.qtyKg ?? (n.qty === undefined ? undefined
+        : String(n.uom ?? before?.uom ?? '').toLowerCase() === 'kg' ? n.qty : null),
       lotPolicy: n.lotPolicy,
       // A new need-by date may make it overdue again later: re-arm the overdue alert.
       overdueAlertedAt: n.neededBy ? null : undefined,
@@ -416,6 +423,7 @@ export class ImporterService {
       ...holdColumns(requirementHoldOf(p)),
       lastAppliedVersion: sql`${productionRequirement.lastAppliedVersion} + 1`,
     }).where(eq(productionRequirement.alembicRequirementId, env.aggregate.id));
+    if (before) await this.alertOnChange(tx, env, before);
     if (bridgeContracts.isHighValue(n.priorityReason, n.orderValueInr)) {
       const req = (await tx.select().from(productionRequirement)
         .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1))[0];
@@ -428,6 +436,47 @@ export class ImporterService {
         }, null); // high value only: overdue after a change is the overdue sweep's job
       }
     }
+  }
+
+  /**
+   * FA-13: a Changed used to update the requirement and stop. The SKU was never re-checked (skuExists ran
+   * on Created only) and a run already planned kept its old size with nobody told, so a customer who
+   * raised 5 kg to 8 kg got 5 kg made. Now:
+   *   - a change to a SKU the factory does not know -> `changed_unknown_sku` (add it on Product SKUs);
+   *   - a change to quantity, SKU or pack size on a requirement linked to a production run ->
+   *     `changed_after_plan`, naming old and new, so the planner tops up or re-plans.
+   * The run itself is not resized here: one run can cover several requirements, and resizing a run that
+   * is already weighing is the planner's call. One alert per version (dedupe key), so a re-send adds none.
+   */
+  private async alertOnChange(tx: Tx, env: BridgeEnvelope, before: typeof productionRequirement.$inferSelect): Promise<void> {
+    const after = (await tx.select().from(productionRequirement)
+      .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1))[0];
+    if (!after) return;
+    const qtyOf = (r: typeof before) => (r.qtyKg ? `${Number(r.qtyKg)} kg` : `${Number(r.qty)} ${r.uom}`.trim());
+    const what = (r: typeof before) => `${r.mappedSku}${r.packSize ? ` (${r.packSize})` : ''}`;
+    const orders = after.origin === 'sales_request' ? `sales request ${after.requestRef ?? ''}`.trim()
+      : ((after.orderRefs as string[] | null) ?? [after.orderRef]).filter(Boolean).join(', ') || 'an ALEMBIC order';
+    if (after.mappedSku !== before.mappedSku && !(await this.skuExists(after.mappedSku))) {
+      await recordProduceAlert(tx, {
+        kind: 'changed_unknown_sku', severity: 'high',
+        title: `Order changed to a SKU the factory does not know: ${after.mappedSku}`,
+        detail: `${orders} now asks for ${after.mappedSku} (was ${before.mappedSku}). It cannot be planned until the SKU is added on Product SKUs and linked to its product.`,
+        roles: PRODUCE_ALERT_ROLES, refType: 'production_requirement', refId: env.aggregate.id,
+        dedupeKey: `changed_unknown_sku:${env.aggregate.id}:v${env.version}`,
+      });
+    }
+    if (!after.productionOrderId) return;
+    const moved = Number(before.qty) !== Number(after.qty) || String(before.uom) !== String(after.uom)
+      || Number(before.qtyKg ?? NaN) !== Number(after.qtyKg ?? NaN) && !(before.qtyKg == null && after.qtyKg == null)
+      || before.mappedSku !== after.mappedSku || (before.packSize ?? null) !== (after.packSize ?? null);
+    if (!moved) return;
+    await recordProduceAlert(tx, {
+      kind: 'changed_after_plan', severity: 'high',
+      title: `Order changed after it was planned: ${what(after)}`,
+      detail: `${orders} was ${qtyOf(before)} of ${what(before)}, now ${qtyOf(after)} of ${what(after)}. The planned run was not resized: top up or re-plan it.`,
+      roles: PRODUCE_ALERT_ROLES, refType: 'production_requirement', refId: env.aggregate.id,
+      dedupeKey: `changed_after_plan:${env.aggregate.id}:v${env.version}`,
+    });
   }
 
   private async applyCancelled(tx: Tx, env: BridgeEnvelope): Promise<void> {

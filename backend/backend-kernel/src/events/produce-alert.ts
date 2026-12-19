@@ -28,7 +28,10 @@ export type ProduceAlertKind =
   | 'label_blocked'
   | 'fg_received_not_sent'
   // AUTO-PRODUCE: the planning.auto_produce rule would have made a run, but raw material is short.
-  | 'raw_short';
+  | 'raw_short'
+  // FA-13: the sales system changed an order after its run was planned, or changed it to an unknown SKU.
+  | 'changed_after_plan'
+  | 'changed_unknown_sku';
 
 export interface ProduceAlertInput {
   kind: ProduceAlertKind;

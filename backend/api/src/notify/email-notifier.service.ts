@@ -44,6 +44,9 @@ const PRODUCE_TYPES: Record<string, { cta: string; screen: string }> = {
   'production.produce.label_blocked': { cta: 'Do not label this batch: it failed QC.', screen: 'Batch COA' },
   'production.produce.fg_received_not_sent': { cta: 'Fix the SKU pack size / unit so the quantity reads in kg, then put the batch away again.', screen: 'Put-away & pick' },
   'production.produce.raw_short': { cta: 'Approve the draft purchase request for the short raw material, or plan the run by hand if stock is on its way.', screen: 'Purchase requests' },
+  // FA-13
+  'production.produce.changed_after_plan': { cta: 'Top up the planned run, or re-plan it, to the new quantity and product.', screen: 'Produce next' },
+  'production.produce.changed_unknown_sku': { cta: 'Add the SKU on Product SKUs and link it to its product; the order can then be planned.', screen: 'Product SKUs' },
 };
 const TYPES = [...Object.keys(RULES), COND_TYPE, ...Object.keys(PRODUCE_TYPES)];
 const SCHEMAS = ['procurement', 'quality', 'production', 'packaging', 'sales', 'formula', 'inventory'];
