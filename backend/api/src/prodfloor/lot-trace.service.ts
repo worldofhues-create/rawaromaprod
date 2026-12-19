@@ -226,7 +226,8 @@ export class LotTraceService {
     const bin = await this.binRef(body.storageLocationId);
     const label = await this.sql.begin(async (tx) => {
       const b = (await tx`select rb.rm_batch_id::text as id, rb.batch_number, rb.status, rb.expiry_date::text as expiry, rb.received_qty::text as qty, u.uom_code,
-                                 rb.storage_location_id::text as loc, ra.alias_name as floor_code, rb.created_dt::date::text as received
+                                 rb.storage_location_id::text as loc, ra.alias_name as floor_code, rb.created_dt::date::text as received,
+                                 nullif(btrim(rb.supplier_lot_ref), '') as supplier_lot
                             from inventory.rm_batch_master rb
                             left join platform.uom_master u on u.uom_id = rb.uom_id
                             left join lateral (select alias_name from masterdata.rm_alias a where a.material_id = rb.material_id and a.status = 'ACTIVE' order by a.created_dt limit 1) ra on true
@@ -255,6 +256,10 @@ export class LotTraceService {
       const barcode = ib && this.codes ? await this.codes.lotBarcode(String(ib.id), principal) : null;
       const payload = {
         lotId: String(b.batch_number), barcode, floorCode: (b.floor_code as string) ?? null, qty: b.qty, uom: b.uom_code ?? null, expiry: b.expiry ?? null,
+        // RP-LBL-SUP: the supplier's own lot number, as captured at receipt (FA-1), so a supplier recall
+        // that names it finds the drum on the rack. Null when none is on file: the label then prints no
+        // supplier-lot line at all, never a placeholder and never our batch number standing in for it.
+        supplierLot: (b.supplier_lot as string | null) ?? null,
         received: b.received, storageLocationId: loc, binCode, hazard: HAZARD_PENDING, reprint: prev > 0, ...(prev > 0 ? { reprintReason } : {}),
       };
       await tx`insert into inventory.raw_lot_label (rm_batch_id, storage_location_id, payload, reprint, printed_by) values (${rmBatchId}, ${loc}, ${JSON.stringify(payload)}::jsonb, ${prev > 0}, ${principal.userId})`;
@@ -274,7 +279,7 @@ export class LotTraceService {
         brand: 'RAW AROMA CHEM',
         title: label.floorCode ?? 'Raw lot',
         lines: [
-          ['Lot', label.lotId], ['Qty', label.qty == null ? null : `${label.qty}${label.uom ? ' ' + label.uom : ''}`],
+          ['Lot', label.lotId], ['Supplier lot', label.supplierLot], ['Qty', label.qty == null ? null : `${label.qty}${label.uom ? ' ' + label.uom : ''}`],
           ['Expiry', label.expiry], ['Bin', label.binCode], ['Received', label.received as string | null], ['Hazard', label.hazard],
         ],
         code,
