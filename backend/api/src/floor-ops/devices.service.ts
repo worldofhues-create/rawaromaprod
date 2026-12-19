@@ -182,11 +182,18 @@ export class DevicesService {
     return this.paired(row);
   }
 
-  async heartbeat(device: PairedDevice) {
+  /** DV-2: the print agent reports its own version and its renderer's (a 16-hex hash) with every beat,
+   *  so the devices list shows which PCs run an old agent or an old label template. Anything else that
+   *  arrives in those fields is ignored, never stored; a beat with no body is still a beat. */
+  async heartbeat(device: PairedDevice, body?: { agentVersion?: unknown; rendererVersion?: unknown }) {
     const now = this.clock();
+    const av = typeof body?.agentVersion === 'string' && /^[0-9A-Za-z.+-]{1,40}$/.test(body.agentVersion) ? body.agentVersion : null;
+    const rv = typeof body?.rendererVersion === 'string' && /^([0-9a-f]{16}|checkout)$/.test(body.rendererVersion) ? body.rendererVersion : null;
+    const versions = { ...(av ? { agentVersion: av } : {}), ...(rv ? { rendererVersion: rv } : {}) };
     await this.sql`
       update platform.device_master
          set last_seen_at = ${now.toISOString()}::timestamptz,
+             config = config || ${JSON.stringify(versions)}::text::jsonb,
              status = case when status = 'offline' then 'active' else status end,
              updated_at = ${now.toISOString()}::timestamptz
        where device_id = ${device.deviceId}::uuid and status <> 'revoked'`;
@@ -278,6 +285,7 @@ export class DevicesService {
   }
 
   shape(r: Record<string, unknown>) {
+    const cfgOf = (x: Record<string, unknown>) => ((typeof x.config === 'string' ? JSON.parse(x.config) : x.config) ?? {}) as Record<string, unknown>;
     const lastSeen = iso(r.last_seen_at);
     const online = UNPAIRED.includes(String(r.kind)) ? r.status === 'active'
       : r.status === 'active' && !!lastSeen && this.clock().getTime() - new Date(lastSeen).getTime() <= OFFLINE_AFTER_MS;
@@ -290,6 +298,9 @@ export class DevicesService {
       status: String(r.status),
       online,
       config: (typeof r.config === 'string' ? JSON.parse(r.config) : r.config) as Record<string, unknown>,
+      // DV-2: what the print agent last reported (null until an agent that reports it has beaten).
+      agentVersion: (cfgOf(r).agentVersion as string | undefined) ?? null,
+      rendererVersion: (cfgOf(r).rendererVersion as string | undefined) ?? null,
       lastSeenAt: lastSeen,
       pairedAt: iso(r.paired_at),
       revokedAt: iso(r.revoked_at),

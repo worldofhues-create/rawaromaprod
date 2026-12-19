@@ -103,8 +103,8 @@ export class DeviceAgentController {
   /** Public to the user guard; authenticated by the station-scoped device token instead. */
   @Public()
   @Post('heartbeat')
-  async heartbeat(@Headers('x-device-token') token: string) {
-    return this.devices.heartbeat(await this.devices.authenticate(token));
+  async heartbeat(@Headers('x-device-token') token: string, @Body() b?: { agentVersion?: unknown; rendererVersion?: unknown }) {
+    return this.devices.heartbeat(await this.devices.authenticate(token), b ?? {}); // DV-2: versions
   }
 
   @Public()
