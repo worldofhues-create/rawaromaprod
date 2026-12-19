@@ -71,15 +71,15 @@ export class LabelsOwedService {
       -- What clears an entry comes after it. The slack is only for a floor row, whose own print job is written a
       -- moment later; for a print job none: a confirmation or a printed job from a minute BEFORE a reprint is
       -- the earlier label, and must not clear the reprint (it would sit at "browser" with nobody asked).
-      select l.label_kind, l.ref, l.station, l.cause, l.since::text, l.print_job_id, l.job_no, l.detail
-        from latest l
+      select o.label_kind, o.ref, o.station, o.cause, o.since::text, o.print_job_id, o.job_no, o.detail
+        from latest o
        where not exists (select 1 from platform.print_job d
-                          where d.label_kind = l.label_kind and upper(coalesce(d.template->'src'->>'code', d.subject_ref)) = upper(l.ref)
-                            and d.status = 'printed' and coalesce(d.printed_at, d.created_at) >= l.since - (case when l.print_job_id is null then ${slack} else interval '0' end))
+                          where d.label_kind = o.label_kind and upper(coalesce(d.template->'src'->>'code', d.subject_ref)) = upper(o.ref)
+                            and d.status = 'printed' and coalesce(d.printed_at, d.created_at) >= o.since - (case when o.print_job_id is null then ${slack} else interval '0' end))
          and not exists (select 1 from platform.label_confirm c
-                          where c.label_kind = l.label_kind and upper(c.subject_ref) = upper(l.ref) and c.confirmed_at >= l.since - (case when l.print_job_id is null then ${slack} else interval '0' end))
-         ${q.station ? this.sql`and l.station = ${q.station}` : this.sql``}
-       order by l.since`;
+                          where c.label_kind = o.label_kind and upper(c.subject_ref) = upper(o.ref) and c.confirmed_at >= o.since - (case when o.print_job_id is null then ${slack} else interval '0' end))
+         ${q.station ? this.sql`and o.station = ${q.station}` : this.sql``}
+       order by o.since`;
     return rows.map((r) => ({
       labelKind: r.label_kind, handCode: r.ref, station: r.station, cause: r.cause, since: r.since,
       printJobId: r.print_job_id, jobNo: r.job_no, detail: r.detail,
