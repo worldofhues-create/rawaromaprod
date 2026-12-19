@@ -42,6 +42,10 @@ before(async () => {
   sku = 'TCB-' + randomUUID().slice(0, 8);
   await sql`insert into packaging.product_master (product_id, formula_id, product_name) values (${productId}, ${randomUUID()}, 'TC bridge product')`;
   await sql`insert into packaging.product_sku (product_id, sku_code) values (${productId}, ${sku})`;
+  // ISOLATION (as bridge-poison.test.ts): one drain sends the 50 oldest due rows, and files that run
+  // before this one (prom-*) leave more than 50 of their own unsent, which pushed E068's acknowledgement
+  // out of the drain. They are not this file's to deliver.
+  await sql`update bridge.outbox set published_at = now() where published_at is null`;
   importer = new ImporterService(bridgeDb(), sql);
   relay = new BridgeRelayService(bridgeDb());
 });

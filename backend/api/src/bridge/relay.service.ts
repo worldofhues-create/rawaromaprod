@@ -15,7 +15,8 @@
  * TRANSIENT one (network, 5xx, 401) backs off exponentially and parks at 12 attempts. State
  * lives in `bridge.outbox_delivery`; a park is audited in `bridge.audit_events` and listed at
  * GET /v1/bridge/outbox/parked for replay/discard (outbox-admin.service.ts). A later event for
- * an aggregate is held behind its parked predecessor, since ALEMBIC applies strictly in order.
+ * an aggregate is held behind ANY undelivered predecessor (backing off, parked, or not yet tried;
+ * BR-1R), since ALEMBIC applies strictly in order. Discarding the predecessor releases it.
  */
 import { Inject, Injectable, Logger, Optional, type OnModuleDestroy } from '@nestjs/common';
 import { Interval } from '@nestjs/schedule';
@@ -98,7 +99,11 @@ export class BridgeRelayService implements OnModuleDestroy {
 
     if (!config?.enabled || !config.webhookUrl || !secret) return; // fail closed, stays queued
 
-    // Due, not parked, not discarded, and not behind a parked event for the same aggregate.
+    // Due, not parked, not discarded, and not behind ANY undelivered earlier event for the same
+    // aggregate. BR-1R: this used to hold a later event only behind a PARKED one, so v2 overtook a v1
+    // that was still backing off after a failed attempt (ProductionCompleted before ProductionStarted)
+    // and RAC OS, which applies an aggregate strictly in order, had to park it. An earlier event that
+    // an operator discarded no longer holds anything; an event with no aggregate never waits.
     const pending = (await this.db.execute(sql`
       select o.id, o.type, o.payload, o.aggregate_id, o.occurred_at,
              coalesce(d.attempts, 0)::int as attempts
@@ -109,9 +114,9 @@ export class BridgeRelayService implements OnModuleDestroy {
               or (d.parked_at is null and d.discarded_at is null and d.next_attempt_at <= now()))
          and not exists (
            select 1 from bridge.outbox p
-             join bridge.outbox_delivery pd on pd.outbox_id = p.id
+             left join bridge.outbox_delivery pd on pd.outbox_id = p.id
             where p.aggregate_id = o.aggregate_id and p.published_at is null
-              and pd.parked_at is not null and pd.discarded_at is null
+              and pd.discarded_at is null
               and p.seq < o.seq)
        order by o.occurred_at, o.seq
        limit 50
