@@ -13,10 +13,12 @@ import { QcReviewController } from './qc-review.controller.js';
 import { QcReviewService } from './qc-review.service.js';
 import { ReferenceStandardController } from './reference-standard.controller.js';
 import { ReferenceStandardService } from './reference-standard.service.js';
+import { DebitNoteController } from './debit-note.controller.js';
+import { DebitNoteService } from './debit-note.service.js';
 
 @Module({
   imports: [PolicyModule, FloorModule, FloorOpsModule], // SCAN-5: FloorCodeService mints the raw-lot label's L- code; FLOOR-FIX-2: PrintService queues it
-  controllers: [ProdfloorController, QcReviewController, ReferenceStandardController], // PROM-3: the retained reference
-  providers: [ReceivingService, PaymentReleaseService, QcFloorService, LotTraceService, QcReviewService, ReferenceStandardService],
+  controllers: [ProdfloorController, QcReviewController, ReferenceStandardController, DebitNoteController], // PROM-3: the retained reference; NEW-RP-1: debit notes
+  providers: [ReceivingService, PaymentReleaseService, QcFloorService, LotTraceService, QcReviewService, ReferenceStandardService, DebitNoteService],
 })
 export class ProdfloorModule {}

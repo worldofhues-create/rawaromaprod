@@ -119,13 +119,14 @@
     payrelease: ['payrelease', 'Supplier payments', 'zap', '__payrelease__'],
     qccheckpoints: ['qccheckpoints', 'QC checkpoints', 'layout', '__qccheckpoints__'],
     qcgate: ['qcgate', 'Batch QC', 'zap', '__qcgate__'],
-    lotrecall: ['lotrecall', 'Lot hold & recall', 'monitor', '__lotrecall__']
+    lotrecall: ['lotrecall', 'Lot hold & recall', 'monitor', '__lotrecall__'],
+    debitnotes: ['debitnotes', 'Debit notes', 'ticket', '__debitnotes__']
   };
   var BY_ROLE = {
-    superadmin: ['recvaudit', 'payrelease', 'qccheckpoints', 'qcgate', 'lotrecall'],
+    superadmin: ['recvaudit', 'payrelease', 'debitnotes', 'qccheckpoints', 'qcgate', 'lotrecall'],
     receiving: ['recvaudit'],
-    procurement: ['payrelease'],
-    finance: ['payrelease'],
+    procurement: ['payrelease', 'debitnotes'],
+    finance: ['payrelease', 'debitnotes'],
     qc: ['qcgate', 'qccheckpoints', 'lotrecall'],
     warehouse: ['lotrecall']
   };
@@ -275,6 +276,85 @@
             '<td>' + recvRef(l.supplierLotRef, l.supplierLotRefAbsentReason) + '</td><td>' + recvRef(l.certificateRef, l.certificateRefAbsentReason) + '</td><td>' + (i ? '' : dn) + '</td></tr>';
         }).join('');
       }).join('') + '</tbody></table></div>';
+  }
+
+  /* ── Supplier debit notes (NEW-RP-1) ────────────────────────────────────────────────────
+   * Raised by the receiving audit for goods rejected or short. Purchase and finance record that it went
+   * to the vendor (how, to whom: RawProd sends no mail to vendors) and how the vendor settled it. The
+   * server guards both (debit-note.service.ts: a repeat is 409); money is integer paise end to end. */
+  var DNST = { RAISED: ['a', 'Raised, not sent'], SENT: ['b', 'Sent to the vendor'], SETTLED: ['g', 'Settled'] };
+  var DN_VIA = [['EMAIL', 'Email'], ['WHATSAPP', 'WhatsApp'], ['POST', 'Post or courier'], ['BY_HAND', 'By hand']];
+  var DN_KIND = [['CREDIT_NOTE', 'Vendor credit note'], ['REFUND', 'Refund to our bank'], ['REPLACEMENT', 'Replacement goods']];
+  /** Rupees typed as text -> integer paise, without a float in between; null when not an amount. */
+  function rupeesToPaise(v) {
+    var m = /^\s*(\d{1,12})(?:\.(\d{1,2}))?\s*$/.exec(String(v == null ? '' : v).replace(/,/g, ''));
+    if (!m) return null;
+    return Number(m[1]) * 100 + Number(((m[2] || '') + '00').slice(0, 2));
+  }
+  async function viewDebitNotes(item, V) {
+    V.innerHTML = '<div class="grid">' + card('Debit notes', row(field('Show', '<select id="fb-dnst" class="fld"><option value="OPEN">Open (not settled)</option><option value="SETTLED">Settled</option><option value="ALL">All</option></select>')) +
+      '<p class="t-cap" style="margin-top:8px;color:var(--ink-3)">Raised at receiving for goods rejected or short. Record when it goes to the vendor and how the vendor settles it.</p>') +
+      '<div id="fb-dn" class="c12"></div></div>';
+    $('fb-dnst').onchange = function () { loadDn(this.value, null, []); };
+    loadDn('OPEN', null, []);
+  }
+  function loadDn(status, cursor, sofar) {
+    var host = $('fb-dn'); if (!host) return;
+    if (!cursor) host.innerHTML = '<div class="loading">Loading…</div>';
+    tunnel('/v1/prodfloor/debit-notes?status=' + encodeURIComponent(status) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(async function (res) {
+      if (stale('debitnotes')) return;
+      if (res.status >= 400) { host.innerHTML = errBox(err(res, 'Debit notes did not load.')); return; }
+      var items = sofar.concat(data(res) || []), next = res.json && res.json.meta ? res.json.meta.cursor : null;
+      var sum = await tunnel('/v1/prodfloor/debit-notes/summary').catch(function () { return null; });
+      var open = sum && sum.status < 400 && data(sum) ? data(sum).openPaise : null;
+      host.innerHTML = card('Debit notes' + (status === 'OPEN' ? ' still open' : ''), (typeof open === 'number' ? '<p>Open across all vendors: <strong>' + inr(open) + '</strong></p>' : '') +
+        (items.length ? '<div style="overflow-x:auto;max-width:100%"><table class="tbl" style="min-width:720px"><thead><tr><th>Debit note</th><th>PO</th><th>Vendor</th><th>Amount</th><th>Raised</th><th>Status</th><th>Sent</th><th>Settled</th><th></th></tr></thead><tbody>' +
+          items.map(function (n) {
+            var st = DNST[n.status] || ['n', word(n.status)];
+            var sent = n.sentAt ? esc(word(n.sentVia)) + ' to ' + esc(n.sentTo) + ' · ' + esc(fmtDay(n.sentAt)) : '—';
+            var settled = n.settledAt ? esc(word(n.settlementKind)) + ' ' + esc(n.settlementRef) + ' · ' + inr(n.settledPaise) + (n.settledPaise < n.amountPaise ? ' of ' + inr(n.amountPaise) + ' (' + esc(n.settleNote || '') + ')' : '') : '—';
+            var acts = (n.status === 'RAISED' ? '<button type="button" class="btn" data-dnsent="' + esc(n.debitNoteId) + '">Mark sent</button> ' : '') +
+              (n.status !== 'SETTLED' ? '<button type="button" class="btn" data-dnsettle="' + esc(n.debitNoteId) + '">Settle</button>' : '');
+            return '<tr><td style="font-family:var(--font-mono)">' + esc(n.debitNoteNumber) + '</td><td>' + esc(n.poNumber || '—') + '</td><td>' + esc(n.vendorName || 'Vendor not on file') + '</td><td>' + inr(n.amountPaise) + '</td><td>' + esc(fmtDay(n.raisedAt)) + '</td><td>' + chip(st[0], st[1]) + '</td><td>' + sent + '</td><td>' + settled + '</td><td>' + acts + '</td></tr>';
+          }).join('') + '</tbody></table></div>' : '<p>' + (status === 'OPEN' ? 'No debit note is waiting on a vendor.' : 'No debit notes here.') + '</p>'));
+      if (next) {
+        var more = document.createElement('button'); more.type = 'button'; more.className = 'btn'; more.textContent = 'Show more';
+        more.onclick = function () { more.disabled = true; more.textContent = 'Loading…'; loadDn(status, next, items); };
+        host.appendChild(more);
+      }
+      var byId = {}; items.forEach(function (n) { byId[n.debitNoteId] = n; });
+      [].forEach.call(host.querySelectorAll('[data-dnsent]'), function (b) { b.onclick = function () { dnSent(byId[b.getAttribute('data-dnsent')], status); }; });
+      [].forEach.call(host.querySelectorAll('[data-dnsettle]'), function (b) { b.onclick = function () { dnSettle(byId[b.getAttribute('data-dnsettle')], status); }; });
+    }).catch(function () { host.innerHTML = errBox('Can\'t connect. Try again.'); });
+  }
+  function dnSent(n, status) {
+    var id = n.debitNoteId;
+    askForm({ title: 'Mark ' + n.debitNoteNumber + ' sent', submit: 'Mark sent', fields: [
+      { n: 'via', l: 'How it was sent', t: 'select', opts: DN_VIA, req: true },
+      { n: 'to', l: 'To whom (email, number or person)', req: true }],
+      onSubmit: function (v, fail, close) {
+        tunnel('/v1/prodfloor/debit-notes/' + encodeURIComponent(id) + '/sent', { method: 'POST', body: { via: v.via, to: String(v.to || '').trim() } }).then(function (r) {
+          if (r.status >= 400) { fail(err(r, 'That did not go through. Try again.')); return; }
+          close(); toast('Recorded as sent', 'good'); loadDn(status, null, []);
+        }).catch(function () { fail('Can\'t connect. Try again.'); });
+      } });
+  }
+  function dnSettle(n, status) {
+    var id = n.debitNoteId;
+    askForm({ title: 'Settle ' + n.debitNoteNumber + ' (' + inr(n.amountPaise) + ')', submit: 'Settle', fields: [
+      { n: 'kind', l: 'How the vendor settled it', t: 'select', opts: DN_KIND, req: true },
+      { n: 'reference', l: 'Reference (credit note no., refund UTR or replacement GRN)', req: true },
+      { n: 'amount', l: 'Amount settled (₹)', value: (n.amountPaise / 100).toFixed(2), req: true },
+      { n: 'note', l: 'If less than the full amount: why the rest is let go', t: 'textarea' }],
+      onSubmit: function (v, fail, close) {
+        var paise = rupeesToPaise(v.amount);
+        if (paise == null || paise <= 0) { fail('Enter the amount in rupees, like 1250.50.'); return; }
+        if (paise < n.amountPaise && !String(v.note || '').trim()) { fail('Less than the full amount: say why the rest is let go.'); return; }
+        tunnel('/v1/prodfloor/debit-notes/' + encodeURIComponent(id) + '/settle', { method: 'POST', body: { kind: v.kind, reference: String(v.reference || '').trim(), settledPaise: paise, note: String(v.note || '').trim() || undefined } }).then(function (r) {
+          if (r.status >= 400) { fail(err(r, 'That did not go through. Try again.')); return; }
+          close(); toast('Debit note settled', 'good'); loadDn(status, null, []);
+        }).catch(function () { fail('Can\'t connect. Try again.'); });
+      } });
   }
 
   /* ── Supplier payments ──────────────────────────────────────────────────────────────── */
@@ -617,5 +697,5 @@
     w.document.close(); w.focus(); setTimeout(function () { w.print(); }, 200);
   }
 
-  window.RA.registerViews({ __recvaudit__: viewRecv, __payrelease__: viewPay, __qccheckpoints__: viewCheckpoints, __qcgate__: viewQc, __lotrecall__: viewRecall });
+  window.RA.registerViews({ __recvaudit__: viewRecv, __payrelease__: viewPay, __qccheckpoints__: viewCheckpoints, __qcgate__: viewQc, __lotrecall__: viewRecall, __debitnotes__: viewDebitNotes });
 })();

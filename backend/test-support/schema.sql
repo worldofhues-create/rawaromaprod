@@ -4028,3 +4028,32 @@ alter table inventory.lot_hold add constraint lot_hold_subject_type_check check 
 -- scripts/migrations/2026-12-19-va1-sourced-inputs.sql
 -- VA-1: the main box keeps the Vault's word that a certificate's inputs were sourced.
 alter table bridge.compliance_certificate add column if not exists inputs_sourced boolean not null default false;
+
+-- scripts/migrations/2026-12-19-new-rp1-debit-note-settle.sql
+-- NEW-RP-1: a supplier debit note is sent and settled.
+alter table procurement.debit_note add column if not exists sent_dt timestamptz;
+alter table procurement.debit_note add column if not exists sent_by varchar(255);
+alter table procurement.debit_note add column if not exists sent_via varchar(12);
+alter table procurement.debit_note add column if not exists sent_to varchar(200);
+alter table procurement.debit_note add column if not exists settled_dt timestamptz;
+alter table procurement.debit_note add column if not exists settled_by varchar(255);
+alter table procurement.debit_note add column if not exists settlement_kind varchar(12);
+alter table procurement.debit_note add column if not exists settlement_ref varchar(100);
+alter table procurement.debit_note add column if not exists settled_paise bigint;
+alter table procurement.debit_note add column if not exists settle_note text;
+do $$ begin
+  alter table procurement.debit_note add constraint debit_note_status_chk check (status in ('RAISED', 'SENT', 'SETTLED'));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table procurement.debit_note add constraint debit_note_sent_chk check (
+    sent_dt is null or (sent_via in ('EMAIL', 'WHATSAPP', 'POST', 'BY_HAND') and length(trim(coalesce(sent_to, ''))) > 0 and sent_by is not null));
+exception when duplicate_object then null; end $$;
+do $$ begin
+  alter table procurement.debit_note add constraint debit_note_settled_chk check (
+    status <> 'SETTLED' or (
+      settlement_kind in ('CREDIT_NOTE', 'REFUND', 'REPLACEMENT') and length(trim(coalesce(settlement_ref, ''))) > 0
+      and settled_by is not null and settled_dt is not null
+      and settled_paise > 0 and settled_paise <= amount_paise
+      and (settled_paise = amount_paise or length(trim(coalesce(settle_note, ''))) > 0)));
+exception when duplicate_object then null; end $$;
+create index if not exists debit_note_open_idx on procurement.debit_note (created_dt desc) where status <> 'SETTLED';
