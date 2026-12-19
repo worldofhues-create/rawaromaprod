@@ -28,7 +28,7 @@ export class ProdfloorController {
 
   @Permissions('inventory:grn_master:read')
   @Get('v1/prodfloor/receiving/audits')
-  audits(@Query('purchaseOrderId') po?: string) { return this.recv.listAudits(po); }
+  audits(@Query('purchaseOrderId') po?: string) { return this.recv.listAudits({ purchaseOrderId: po }); }
 
   @Permissions('inventory:grn_master:write')
   @Post('v1/prodfloor/receiving/audits')

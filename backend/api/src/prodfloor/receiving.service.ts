@@ -211,13 +211,17 @@ export class ReceivingService {
     });
   }
 
-  async listAudits(poId?: string) {
+  async listAudits(opts: { purchaseOrderId?: string } = {}) {
+    const poId = opts.purchaseOrderId;
     const rows = await this.sql.unsafe(
       `select a.receiving_audit_id::text as "receivingAuditId", a.purchase_order_id::text as "purchaseOrderId", p.po_number as "poNumber",
               a.delivery_no as "deliveryNo", a.final_delivery as "finalDelivery", a.scope, a.policy_explain as "policyExplain", a.created_dt as "createdDt",
               g.grn_number as "grnNumber",
               (select json_agg(json_build_object('poItemId', l.purchase_order_item_id, 'decision', l.decision, 'unit', l.base_unit, 'acceptedBase', l.accepted_base::text,
-                 'rejectedBase', l.rejected_base::text, 'excessHeldBase', l.excess_held_base::text, 'shortBase', l.short_base::text, 'overridden', l.overridden, 'explain', l.explain) order by l.created_dt)
+                 'rejectedBase', l.rejected_base::text, 'excessHeldBase', l.excess_held_base::text, 'shortBase', l.short_base::text, 'overridden', l.overridden, 'explain', l.explain,
+                 -- FA-1b / NEW-RP-3: what came with the line, or the receiver's words for why not.
+                 'supplierLotRef', l.supplier_lot_ref, 'supplierLotRefAbsentReason', l.supplier_lot_ref_absent_reason,
+                 'certificateRef', l.certificate_ref, 'certificateRefAbsentReason', l.certificate_ref_absent_reason) order by l.created_dt)
                  from inventory.receiving_audit_line l where l.receiving_audit_id = a.receiving_audit_id) as lines,
               (select json_agg(json_build_object('debitNoteNumber', d.debit_note_number, 'amountPaise', d.amount_paise::text))
                  from procurement.debit_note d where d.receiving_audit_id = a.receiving_audit_id) as "debitNotes"

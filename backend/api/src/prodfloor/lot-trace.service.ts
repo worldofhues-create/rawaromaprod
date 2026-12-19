@@ -16,6 +16,7 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import type { Sql, TransactionSql } from 'postgres';
 import { PG_CLIENT, emitLotHeld, emitLotHoldReleased, type AuthPrincipal, type LotHoldSubject } from '@core/backend-kernel';
 import { drizzleExec } from '../floor-ops/floor-util.js';
+import { receiptReasonsOf } from './receipt-reasons.js';
 import { scanCode } from '../floor/scan-code.js';
 import { FloorCodeService, LOT_BARCODE_RE } from '../floor/floor-code.service.js';
 import { PrintService } from '../floor-ops/print.service.js';
@@ -173,7 +174,18 @@ export class LotTraceService {
 
   async recall(ref: string) {
     const rmBatchId = await this.rmLotId(ref);
-    const lot = (await this.sql`select rm_batch_id::text as "rmBatchId", batch_number as "lotNumber", status, expiry_date::text as "expiryDate" from inventory.rm_batch_master where rm_batch_id = ${rmBatchId}`)[0];
+    // FA-1b / NEW-RP-3: a recall goes back to the supplier's batch, so the trace names the supplier lot and
+    // the CoA reference as captured at receipt, or the words the receiver gave for why there was none.
+    // Null with no words means nothing was recorded (an old or imported lot); never filled in.
+    const lot = (await this.sql`
+      select rb.rm_batch_id::text as "rmBatchId", rb.batch_number as "lotNumber", rb.status, rb.expiry_date::text as "expiryDate",
+             gm.grn_number as "grnNumber", rb.supplier_lot_ref as "supplierLotRef", rr.supplier_lot_ref_absent_reason as "supplierLotRefAbsentReason",
+             rb.certificate_ref as "certificateRef", rr.certificate_ref_absent_reason as "certificateRefAbsentReason"
+        from inventory.rm_batch_master rb
+        left join inventory.grn_items gi on gi.grn_item_id = rb.grn_item_id
+        left join inventory.grn_master gm on gm.grn_id = gi.grn_id
+        left join lateral (${receiptReasonsOf(this.sql)}) rr on true
+       where rb.rm_batch_id = ${rmBatchId}`)[0];
     if (!lot) throw new NotFoundException('Raw lot not found.');
     const hold = (await this.sql`select lot_hold_id::text as "lotHoldId", reason, held_dt as "heldDt" from inventory.lot_hold where subject_type = 'RM_LOT' and subject_id = ${rmBatchId} and released_dt is null`)[0] ?? null;
     const batches = await this.sql`

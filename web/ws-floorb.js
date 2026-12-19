@@ -25,6 +25,7 @@
   function chip(tone, text) { return '<span class="chip ' + tone + '"><i class="dot"></i>' + esc(text) + '</span>'; }
   function field(label, inner) { return '<label style="display:flex;flex-direction:column;gap:5px;min-width:0">' + lbl(label) + inner + '</label>'; }
   function row(inner) { return '<div style="display:flex;flex-wrap:wrap;gap:var(--s-snug);align-items:flex-end">' + inner + '</div>'; }
+  function fmtDay(v) { var d = v ? new Date(v) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
   function inr(p) { var n = Number(p) / 100; return isFinite(n) ? '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; }
   function card(title, body, meta) { return gCard({ title: title, meta: meta || '', span: 'c12', expand: false, body: body }); }
   function stale(nav) { return st.nav !== nav; }
@@ -189,6 +190,7 @@
           '<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="fb-final"> Last delivery: close the PO and judge shortness now</label>') +
         lines + '<div id="fb-rerr" role="alert" style="color:var(--red);min-height:16px"></div>' +
         '<button type="submit" class="btn p" id="fb-rsave">Submit audit</button></form>') : card('Audit the delivery', '<p>No truck waiting for audit on this PO. Make a gate entry first.</p>'));
+    host.appendChild(recvHistoryHost(poId));
     if (!open.length) return;
     [].forEach.call(host.querySelectorAll('[data-ck]'), function (cb) {
       cb.onchange = function () { var w = host.querySelector('[data-why="' + cb.getAttribute('data-ck') + '"]'); w.style.display = cb.checked ? 'none' : ''; };
@@ -236,6 +238,32 @@
             SB('fb-q-' + i, { labelKind: 'rm_lot', subjectRef: x.batchNumber, code: x.batchNumber, title: 'QUARANTINE', defaultStation: 'Receiving 1', lines: [['GRN', r.grnNumber], ['Status', 'Awaiting incoming QC']] }) + '</p>'; }).join(''));
       }).catch(function () { b.disabled = false; b.textContent = 'Submit audit'; errEl.textContent = 'Can\'t connect. Try again.'; });
     };
+  }
+
+  /* FA-1b / NEW-RP-3: receiving history for this PO (GET /v1/prodfloor/receiving/audits?purchaseOrderId=),
+   * each line with the supplier lot and CoA reference as captured, or the receiver's words for why there
+   * was none. A CoA owed by the vendor is visible here, not only on the day of delivery. */
+  function recvHistoryHost(poId) {
+    var box = document.createElement('div'); box.className = 'c12'; box.id = 'fb-rhist';
+    box.innerHTML = '<div class="loading">Loading deliveries…</div>';
+    tunnel('/v1/prodfloor/receiving/audits?purchaseOrderId=' + encodeURIComponent(poId)).then(function (res) {
+      if (res.status >= 400) { box.innerHTML = errBox(err(res, 'Receiving history did not load.')); return; }
+      var items = data(res) || [];
+      box.innerHTML = card('Deliveries received on this PO', items.length ? recvHistoryRows(items) : '<p>Nothing received on this PO yet.</p>');
+    }).catch(function () { box.innerHTML = errBox('Can\'t connect. Try again.'); });
+    return box;
+  }
+  function recvRef(v, why) { return v ? esc(v) : (why ? '<span class="t-cap">None: ' + esc(why) + '</span>' : '<span class="t-cap">Not recorded</span>'); }
+  function recvHistoryRows(items) {
+    return '<div style="overflow-x:auto;max-width:100%"><table class="tbl" style="min-width:640px"><thead><tr><th>Delivery</th><th>GRN</th><th>Decision</th><th>Accepted</th><th>Supplier lot</th><th>CoA</th><th>Debit note</th></tr></thead><tbody>' +
+      items.map(function (a) {
+        var dn = (a.debitNotes || []).map(function (x) { return esc(x.debitNoteNumber) + ' ' + inr(x.amountPaise); }).join(', ') || '—';
+        return (a.lines || []).map(function (l, i) {
+          var dd = DEC[l.decision] || ['n', l.decision];
+          return '<tr><td>' + (i ? '' : esc(String(a.deliveryNo)) + ' · ' + esc(fmtDay(a.createdDt))) + '</td><td>' + (i ? '' : esc(a.grnNumber || '—')) + '</td><td>' + chip(dd[0], (l.overridden ? 'OVERRIDDEN · ' : '') + dd[1]) + '</td><td>' + mg(l.acceptedBase, l.unit) + '</td>' +
+            '<td>' + recvRef(l.supplierLotRef, l.supplierLotRefAbsentReason) + '</td><td>' + recvRef(l.certificateRef, l.certificateRefAbsentReason) + '</td><td>' + (i ? '' : dn) + '</td></tr>';
+        }).join('');
+      }).join('') + '</tbody></table></div>';
   }
 
   /* ── Supplier payments ──────────────────────────────────────────────────────────────── */
@@ -551,7 +579,12 @@
       if (r.status >= 400) { host.innerHTML = errBox(err(r, 'That lot was not found.')); return; }
       var d = data(r);
       function tbl(rows, cols) { return rows.length ? '<div style="overflow-x:auto;max-width:100%"><table class="tbl" style="min-width:520px"><thead><tr>' + cols.map(function (c) { return '<th>' + c[0] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function (x) { return '<tr>' + cols.map(function (c) { return '<td>' + esc(x[c[1]]) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' : '<p>None.</p>'; }
-      host.innerHTML = card('Lot ' + esc(d.lot.lotNumber) + (d.hold ? ' · ON HOLD' : ''), '<p>' + (d.hold ? esc(d.hold.reason) : 'Not on hold.') + '</p>') +
+      // FA-1b / NEW-RP-3: the supplier's batch is what a recall goes back to. As captured at receipt, or the
+      // receiver's words for why there was none; "not recorded" only when neither was (an old or imported lot).
+      var sup = function (v, why) { return esc(v || (why ? 'None at receipt: ' + why : 'Not recorded at receipt')); };
+      host.innerHTML = card('Lot ' + esc(d.lot.lotNumber) + (d.hold ? ' · ON HOLD' : ''), '<p>' + (d.hold ? esc(d.hold.reason) : 'Not on hold.') + '</p>' +
+          '<p class="t-cap">Supplier lot: ' + sup(d.lot.supplierLotRef, d.lot.supplierLotRefAbsentReason) + ' · CoA: ' + sup(d.lot.certificateRef, d.lot.certificateRefAbsentReason) +
+          (d.lot.grnNumber ? ' · GRN ' + esc(d.lot.grnNumber) : '') + '</p>') +
         card('Batches that used it (' + d.batches.length + ')', tbl(d.batches, [['Batch', 'batchNumber'], ['Status', 'status'], ['How', 'via']])) +
         card('Finished goods (' + d.finishedGoods.length + ')', tbl(d.finishedGoods, [['FG batch', 'batchNumber'], ['Status', 'status']])) +
         card('Shipped orders (' + d.shippedOrders.length + ')', tbl(d.shippedOrders, [['Sales order', 'salesOrderNumber'], ['Dispatched', 'dispatchDate'], ['Qty', 'dispatchedQty'], ['Status', 'status']]), d.shippedOrders.length ? 'These customers hold product made from this lot.' : '');

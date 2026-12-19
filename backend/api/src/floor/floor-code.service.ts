@@ -23,6 +23,7 @@ import type { Sql, TransactionSql } from 'postgres';
 import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { massFactorMg } from '@core/data-kernel';
 import { scanCode } from './scan-code.js';
+import { receiptReasonsOf } from '../prodfloor/receipt-reasons.js';
 
 export const REVEAL = 'masterdata:material:reveal';
 export const HAZARD_PENDING = 'Classification pending: handle as hazardous';
@@ -181,11 +182,12 @@ export class FloorCodeService {
       inventory_batch_id: string; material_id: string | null; qty: string | null; uom_code: string | null; batch_number: string | null;
       expiry_date: string | null; bin_code: string | null; qc: string | null; rm_batch_id: string | null; material_name: string | null; material_code: string | null;
       legacy: Record<string, unknown> | null; supplier_lot_ref: string | null; certificate_ref: string | null; grn_number: string | null;
+      supplier_lot_ref_absent_reason: string | null; certificate_ref_absent_reason: string | null;
     }[]>`
       select ib.inventory_batch_id::text, ib.material_id::text, ib.quantity_on_hand::text as qty, u.uom_code, rb.batch_number,
              rb.expiry_date::text, b.bin_code, qc.overall_result as qc, ib.rm_batch_id::text, m.material_name, m.material_code,
              inventory.rm_lot_legacy_release(ib.rm_batch_id) as legacy,
-             rb.supplier_lot_ref, rb.certificate_ref, gm.grn_number
+             rb.supplier_lot_ref, rb.certificate_ref, gm.grn_number, rr.supplier_lot_ref_absent_reason, rr.certificate_ref_absent_reason
         from inventory.lot_barcode lb
         join inventory.inventory_batch ib on ib.inventory_batch_id = lb.inventory_batch_id
         left join inventory.rm_batch_master rb on rb.rm_batch_id = ib.rm_batch_id
@@ -195,6 +197,7 @@ export class FloorCodeService {
         left join location.bin_master b on b.bin_id = ib.storage_location_id
         left join masterdata.material m on m.material_id = ib.material_id
         left join lateral (select inventory.rm_lot_qc_result(ib.rm_batch_id) as overall_result) qc on true
+        left join lateral (${receiptReasonsOf(this.sql)}) rr on true
        where lb.barcode = ${barcode}`;
     if (!r) throw new NotFoundException('This lot label is not known here.');
     const fc = r.material_id ? await this.codeFor(r.material_id) : null;
@@ -232,6 +235,9 @@ export class FloorCodeService {
       // GRN, said as such on the screen; never filled in from anything else.
       supplierLot: r.supplier_lot_ref ?? null,
       supplierCoa: r.certificate_ref ?? null,
+      // FA-1b: the receiver's words for why there is none (a CoA owed by the vendor reads as such), or null.
+      supplierLotAbsentReason: r.supplier_lot_ref ? null : (r.supplier_lot_ref_absent_reason ?? null),
+      supplierCoaAbsentReason: r.certificate_ref ? null : (r.certificate_ref_absent_reason ?? null),
       grn: r.grn_number ?? null,
     };
     // FLOOR-1 (R8): a child lot names the lot it was split from (or came back from the verifier as).
