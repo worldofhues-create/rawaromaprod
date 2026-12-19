@@ -6,3 +6,6 @@
 
 alter table inventory.lot_hold drop constraint if exists lot_hold_subject_type_check;
 alter table inventory.lot_hold add constraint lot_hold_subject_type_check check (subject_type in ('RM_LOT', 'OIL_BATCH')) not valid;
+
+-- Clear the ledger rows, or the next deploy of the same code skips the migration (HOST-LOCK-2).
+delete from public.schema_migrations where id like '2026-12-19-fa2-finished-goods-hold%';

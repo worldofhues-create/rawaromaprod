@@ -8,3 +8,6 @@
 drop index if exists inventory.rm_lot_retest_lot_idx;
 drop index if exists inventory.rm_lot_retest_open_uq;
 drop table if exists inventory.rm_lot_retest;
+
+-- Clear the ledger rows, or the next deploy of the same code skips the migration (HOST-LOCK-2).
+delete from public.schema_migrations where id like '2026-12-19-fa4-raw-lot-retest%';

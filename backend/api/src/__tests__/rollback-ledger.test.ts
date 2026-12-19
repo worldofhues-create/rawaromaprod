@@ -18,8 +18,14 @@ test('every rollback file deletes its own ledger rows and nobody else\'s', () =>
   assert.ok(files.length >= 10, `only ${files.length} rollback files found`);
   for (const file of files) {
     const name = file.replace(/\.down\.sql$/, '');
-    const deletes = [...read(file).matchAll(/delete from public\.schema_migrations where id like '([^']+)'/g)].map((m) => m[1]);
-    assert.deepEqual(deletes, [`${name}%`], `${file} must clear exactly its own ledger rows`);
+    // Each @target block runs on its own connection, and each connection keeps its own ledger
+    // (db-migrate.ts), so a file that touches two databases clears its rows once in EACH block.
+    const text = read(file);
+    const blocks = text.split(/^-- @target: .*$/m).slice(text.match(/^-- @target: /m) ? 1 : 0);
+    for (const [i, block] of blocks.entries()) {
+      const deletes = [...block.matchAll(/delete from public\.schema_migrations where id like '([^']+)'/g)].map((m) => m[1]);
+      assert.deepEqual(deletes, [`${name}%`], `${file} block ${i + 1} must clear exactly its own ledger rows`);
+    }
   }
 });
 

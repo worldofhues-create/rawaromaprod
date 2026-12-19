@@ -10,3 +10,6 @@ alter table inventory.receiving_audit_line drop column if exists certificate_ref
 alter table inventory.receiving_audit_line drop column if exists certificate_ref;
 alter table inventory.receiving_audit_line drop column if exists supplier_lot_ref_absent_reason;
 alter table inventory.receiving_audit_line drop column if exists supplier_lot_ref;
+
+-- Clear the ledger rows, or the next deploy of the same code skips the migration (HOST-LOCK-2).
+delete from public.schema_migrations where id like '2026-12-19-fa1-receipt-supplier-lot%';

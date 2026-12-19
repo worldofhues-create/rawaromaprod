@@ -10,3 +10,6 @@ alter table production.floor_job drop column if exists output_dt;
 alter table production.floor_job drop column if exists output_by;
 alter table production.floor_job drop column if exists output_mg;
 alter table production.floor_job drop column if exists input_mg;
+
+-- Clear the ledger rows, or the next deploy of the same code skips the migration (HOST-LOCK-2).
+delete from public.schema_migrations where id like '2026-12-19-fa11-mix-output%';

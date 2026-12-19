@@ -20,3 +20,6 @@ alter table procurement.debit_note drop column if exists sent_to;
 alter table procurement.debit_note drop column if exists sent_via;
 alter table procurement.debit_note drop column if exists sent_by;
 alter table procurement.debit_note drop column if exists sent_dt;
+
+-- Clear the ledger rows, or the next deploy of the same code skips the migration (HOST-LOCK-2).
+delete from public.schema_migrations where id like '2026-12-19-new-rp1-debit-note-settle%';
