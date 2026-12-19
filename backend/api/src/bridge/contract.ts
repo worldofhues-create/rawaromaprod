@@ -33,9 +33,16 @@ export const INBOUND_FROM_ALEMBIC = [
   // which is the assertion `sub` a bound account holds in alembic_subject). RawProd makes that account inactive.
   // Payload: { staff_id, email, hold: 'suspended'|'deactivated', revoked_at }.
   'staff.access.revoked',
+  // FA-15: RAC OS People says who is in: checked in (present), checked out, or on approved leave (aggregate
+  // `staff_access`, the RAC OS staff id = the assertion `sub` held in alembic_subject). The floor's mixer
+  // suggestion skips anyone whose latest mark today is not `present`. Payload: { staff_id, date, status, at }.
+  'staff.attendance.changed',
 ] as const;
 /** C25f: inbound events that are not about a production requirement; the importer applies them on their own. */
-export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised', 'compliance.documents.available', 'staff.access.revoked'] as const;
+export const INBOUND_NON_REQUIREMENT = ['customer.return.authorised', 'compliance.documents.available', 'staff.access.revoked',
+  'staff.attendance.changed'] as const;
+/** FA-15: RAC OS's ATTENDANCE_STATUSES. RAC OS does not send `absent` yet; it is accepted for when it does. */
+export const ATTENDANCE_STATUSES = ['present', 'absent', 'leave', 'checked_out'] as const;
 /** COMPLIANCE-DOCS-IN: the kinds RAC OS issues (its DOCUMENT_KINDS), and the ones that belong to one batch. */
 export const COMPLIANCE_DOCUMENT_KINDS = ['coa', 'ifra', 'allergen', 'msds', 'gcms'] as const;
 export const COMPLIANCE_BATCH_KINDS = ['coa', 'gcms'] as const;
@@ -124,6 +131,18 @@ export const OUTBOUND_TO_ALEMBIC = [
   // customers that received them and sends the recall notice. Aggregate `recall_review` (the review's id).
   // Payload: backend-kernel lot-hold-gate.ts emitRecallStarted. Batch numbers and the recall number only.
   'fg.lot.recall.started',
+  // BR-3, BR-4: planning refused an accepted requirement (its PlanBlockedException code), then succeeded;
+  // the date it will be ready moved by a day or more. Facts about the requirement, outside its version
+  // sequence (version 1, emitBridgeManualEvent). backend-kernel events/requirement-signals.ts.
+  // BR-5: the receiving rule wrote a debit note; incoming QC rejected goods a receipt had accepted
+  // (aggregate `purchase_order`). backend-kernel events/payables-facts.ts.
+  // All five are GATED (backend-kernel events/bridge-gate.ts, RAWPROD_BRIDGE_SEND, default off) until RAC OS
+  // production accepts them.
+  'ProductionRequirementBlocked',
+  'ProductionRequirementUnblocked',
+  'ProductionEtaChanged',
+  'procurement.debit_note.raised',
+  'procurement.vendor_credit.qc_rejected',
 ] as const;
 export type OutboundToAlembic = (typeof OUTBOUND_TO_ALEMBIC)[number];
 
@@ -444,6 +463,12 @@ export function validateInboundPayload(type: string, payload: Record<string, unk
       need('email', (v) => typeof v === 'string' && v.length <= 150 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v));
       need('hold', (v) => v === 'suspended' || v === 'deactivated');
       need('revoked_at', isIsoInstant);
+      break;
+    case 'staff.attendance.changed': // FA-15, RAC OS attendanceChangedPayload
+      need('staff_id', (v) => typeof v === 'string' && UUID_RE.test(v));
+      need('date', (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)));
+      need('status', (v) => typeof v === 'string' && (ATTENDANCE_STATUSES as readonly string[]).includes(v));
+      need('at', isIsoInstant);
       break;
     case 'ProductionRequirementFulfilled':
       need('received_qty', isPositiveQty);

@@ -91,21 +91,22 @@ export interface QueueCounters {
   readyForPutaway: number;
 }
 
-/** Plain words for the floor, one per block reason. */
+/** Plain words for the floor, one per block reason. BR-3: they also travel to RAC OS as the `words` of
+ *  ProductionRequirementBlocked, so they name the staff system as its people do: "RAC OS", never its old name. */
 export const BLOCK_MESSAGES: Record<string, string> = {
   // FLOOR-FIX-7: owner decision (Alembic CLAUDE_CODE_REPLY.md): exactly "Formula not on file", fail-closed.
   // What to do next is the Ruh insight's `fix` line and the formula_needed alert, not this message.
   NO_APPROVED_FORMULA: 'Formula not on file',
   NO_FORMULA_LINK: 'Formula not on file',
   UNKNOWN_SKU: 'This SKU is not in the factory catalogue — add it on the Product SKUs screen',
-  QTY_NOT_IN_KG: 'The quantity is not in a unit of mass, so a run size cannot be worked out — ask ALEMBIC to resend it in kg',
+  QTY_NOT_IN_KG: 'The quantity is not in a unit of mass, so a run size cannot be worked out — ask RAC OS to resend it in kg',
   // PROM-9: ALEMBIC holds a made-to-order requirement while the customer has not confirmed a material-change
   // notice. Nothing to do here: ALEMBIC releases it when the customer confirms.
   // AUTO-PRODUCE: the planning.auto_produce rule would have made this run, but a raw line could not be
   // reserved, so nothing was made and the shortage was raised (a DRAFT purchase request). A person may
   // still plan it by hand; the system tries again once stock may have come.
   RAW_SHORT: 'Raw material short: not produced by the system. The shortage is raised as a draft purchase request',
-  CUSTOMER_HOLD: 'Held by ALEMBIC: the customer has not yet confirmed a change to this product. Do not plan it; it is released when they confirm',
+  CUSTOMER_HOLD: 'Held by RAC OS: the customer has not yet confirmed a change to this product. Do not plan it; it is released when they confirm',
 };
 
 interface RawQueueRow {

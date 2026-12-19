@@ -27,6 +27,7 @@ import {
   type LocalStatus, type BridgeEnvelope, type NormalizedRequirementFields,
 } from './contract.js';
 import { convertQty } from './quantity.js';
+import { flagAwayMixers } from '../floor/mixer-attendance.js';
 
 const { productionRequirement, inboundEvent, connectorConfig, outbox, auditEvents } = bridgeSchema;
 
@@ -207,6 +208,21 @@ export class ImporterService {
           after: { staffId, hold: p.hold, revokedAt: p.revoked_at, userIds: [...hit].map((r) => r.user_id) },
           occurredAt: new Date(),
         });
+        await tx.update(inboundEvent).set({ processedAt: new Date() }).where(eq(inboundEvent.eventId, env.eventId));
+        return { status: 200, body: { outcome: 'applied' } };
+      }
+
+      // FA-15: RAC OS People says who is in. The mark is recorded once (keyed by the event); the latest `at`
+      // for a person and a day is their attendance (the floor's mixer suggestion reads it). When the mark is
+      // today's latest and is not `present`, every batch still assigned to that person is flagged to the floor
+      // supervisors for reassignment. Nothing is reassigned here: a person does that, through Assign mixer.
+      if (env.type === 'staff.attendance.changed') {
+        const p = env.payload as Record<string, unknown>;
+        await tx.execute(sql`
+          insert into bridge.staff_attendance (staff_id, day, status, at, inbound_event_id)
+          values (${String(p.staff_id)}, ${String(p.date)}::date, ${String(p.status)}, ${String(p.at)}::timestamptz, ${env.eventId}::uuid)
+          on conflict (inbound_event_id) do nothing`);
+        if (p.status !== 'present') await flagAwayMixers(tx, String(p.staff_id));
         await tx.update(inboundEvent).set({ processedAt: new Date() }).where(eq(inboundEvent.eventId, env.eventId));
         return { status: 200, body: { outcome: 'applied' } };
       }

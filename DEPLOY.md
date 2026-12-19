@@ -9,6 +9,14 @@ The previous Vercel + Render + Neon runbook (`render.yaml`, `web*/vercel.json`) 
 disposable preview deploy of a branch on that stack again, `infra/aws/nginx/` has the equivalent
 static-file serving nginx would otherwise need — start from `infra/aws/DEPLOY_AWS.md` instead.
 
+## Bridge switches waiting on RAC OS (BR-3, BR-4, BR-5; 2026-12-20)
+
+`RAWPROD_BRIDGE_SEND` (api and worker environment; default unset = off) turns on bridge types RAC OS has built
+but may not have deployed: `ProductionRequirementBlocked`, `ProductionRequirementUnblocked`, `ProductionEtaChanged`,
+`procurement.debit_note.raised`, `procurement.vendor_credit.qc_rejected`. Value `all`, or a comma list of those
+names. Set it only once the RAC OS release that accepts them (alembic lane/p1-f) is live in production, then
+restart both services. Details and payloads: `docs/bridge/EVENT_CONTRACT.md` (BR-3, BR-4, BR-5 section).
+
 ## The demo environment (lane D1)
 
 A SEPARATE RawProd deployment of the same release artifact, on its own database, paired with the

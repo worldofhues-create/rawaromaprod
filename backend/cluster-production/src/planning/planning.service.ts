@@ -22,7 +22,7 @@
  */
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
-import { emitBridgeOutbound, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
+import { emitBridgeOutbound, emitRequirementUnblocked, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
 import { mgToQty, uuidv7 } from '@core/data-kernel';
 import { VAULT_PORT, type PickLine, type VaultPort } from '@ra/cluster-formula';
 import { PRODUCTION_DB, productionSchema, type ProductionDb } from '../production.tokens.js';
@@ -326,21 +326,26 @@ export class PlanningService {
    * 'ACCEPTED', and a zero-row result (not found / wrong status / already linked) throws.
    */
   async linkRequirementTx(tx: Tx, alembicRequirementId: string, productionOrderId: string): Promise<void> {
+    // BR-3: `was` is the block this link clears (the subselect reads the row as it stood before the update).
     const linked = (await tx.execute(sql`
-      update bridge.production_requirement
+      update bridge.production_requirement r
          set production_order_id = ${productionOrderId},
              produce_block_reason = null, produce_blocked_at = null
-       where alembic_requirement_id = ${alembicRequirementId}
-         and production_order_id is null
-         and lifecycle_status = 'ACCEPTED'
-         and customer_hold_reason is null
-       returning alembic_requirement_id
-    `)) as unknown as Array<{ alembic_requirement_id: string }>;
+        from (select alembic_requirement_id, produce_block_reason from bridge.production_requirement
+               where alembic_requirement_id = ${alembicRequirementId} for update) o
+       where r.alembic_requirement_id = o.alembic_requirement_id
+         and r.production_order_id is null
+         and r.lifecycle_status = 'ACCEPTED'
+         and r.customer_hold_reason is null
+       returning r.alembic_requirement_id, o.produce_block_reason as was
+    `)) as unknown as Array<{ alembic_requirement_id: string; was: string | null }>;
     if (linked.length === 0) {
       throw new ConflictException(
-        `Bridge requirement ${alembicRequirementId} could not be linked to a new production order: it does not exist, is not in ACCEPTED lifecycle status, is already linked to another order, or is held by ALEMBIC until the customer confirms a change to this product.`,
+        `Bridge requirement ${alembicRequirementId} could not be linked to a new production order: it does not exist, is not in ACCEPTED lifecycle status, is already linked to another order, or is held by RAC OS until the customer confirms a change to this product.`,
       );
     }
+    // BR-3: it had been blocked (formula, raw material) and is now planned: RAC OS clears its "Waiting" (gated).
+    if (linked[0]!.was) await emitRequirementUnblocked(tx, alembicRequirementId);
   }
 
   /**

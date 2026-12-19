@@ -26,7 +26,8 @@
  * `procurement.vendor_credit_reason_master` (insert-if-missing, one fixed reason row).
  */
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, emitVendorQcRejected } from '@core/backend-kernel';
+import { drizzleExec } from '../floor-ops/floor-util.js';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql, TransactionSql } from 'postgres';
 import { AUTOMATION_POLL_MS, RULE, SYSTEM_ACTOR, autoNumberSuffix } from './automation.constants.js';
@@ -227,6 +228,10 @@ export class IncomingQcOutcomeService implements OnModuleInit, OnModuleDestroy {
         (vendor_credit_note_id, vendor_id, grn_id, vendor_credit_reason_id, credit_note_number, credit_note_date, amount, status, created_by, updated_by)
       values (${creditNoteId}, ${vendorId}, ${grnId}, ${reasonId ?? null}, ${creditNoteNumber}, current_date, ${amount}, 'DRAFT', ${SYSTEM_ACTOR}, ${SYSTEM_ACTOR})
     `;
+    // BR-5: RAC OS Books takes the rejected quantity off what the three-way match counts as received, so a
+    // bill for these goods is not paid in full. The rejection only, never the draft credit's amount.
+    // Gated (RAWPROD_BRIDGE_SEND); same transaction, so a rolled-back rejection tells nobody.
+    await emitVendorQcRejected(drizzleExec(tx as unknown as Sql), rmBatchId, qcInspectionId);
 
     return {
       decision: 'FIRED' as const,

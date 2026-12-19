@@ -28,6 +28,7 @@
  */
 import { sql } from 'drizzle-orm';
 import { emitBridgeManualEvent, type BridgeEmitTx } from './bridge-emit.js';
+import { bridgeSendOn } from './bridge-gate.js';
 
 interface VendorRow {
   vendor_id: string; vendor_code: string | null; vendor_name: string | null; gstin: string | null; pan_number: string | null;
@@ -170,3 +171,104 @@ export async function emitPurchaseOrderDeliveryDateChanged(tx: BridgeEmitTx, poI
   });
 }
 
+
+/* ── BR-5: the receiving rule's debit note, and incoming QC rejecting goods a receipt accepted ──────────
+ * RAC OS Books (lane/p1-f, packages/domain/src/bridge/payable-adjustments.ts) records each against the
+ * purchase order, and the three-way match holds a vendor's bill for that order until the accountant takes
+ * the note off it. Before, Books could pay a bill in full for goods the factory had sent back or never got.
+ * Aggregate `purchase_order` (the ROOT po id, relay.service.ts), so these queue behind that order's own
+ * facts. Gated (bridge-gate.ts): nothing is queued until RAWPROD_BRIDGE_SEND turns the type on. */
+export const DEBIT_NOTE_RAISED = 'procurement.debit_note.raised';
+export const VENDOR_QC_REJECTED = 'procurement.vendor_credit.qc_rejected';
+
+/** A decimal string RAC OS reads (at most 6 places, no exponent); null for anything not a positive number. */
+function decimalOut(n: number): string | null {
+  if (!Number.isFinite(n) || n <= 0) return null;
+  const s = n.toFixed(6).replace(/\.?0+$/, '');
+  return s === '0' ? null : s;
+}
+
+/**
+ * Emits procurement.debit_note.raised for `debitNoteId`. `qtyByPoLine` is each line's debited quantity in
+ * the PO line's own unit (rejected + short, as the receiving rule decided it), keyed by PO line id: the note
+ * stores base units (mg, or a count) and only the caller holds the unit factor. Money is the note's own
+ * integer paise, never re-derived. A line whose quantity is not given or rounds to nothing at three places
+ * is left out (its amount is still inside the total, which RAC OS allows: lines may add to less, never more).
+ */
+export async function emitDebitNoteRaised(tx: BridgeEmitTx, debitNoteId: string, qtyByPoLine: Readonly<Record<string, number>>): Promise<void> {
+  if (!bridgeSendOn(DEBIT_NOTE_RAISED)) return;
+  const head = ((await tx.execute(sql`
+    select d.debit_note_number, d.purchase_order_id::text as po_id, coalesce(d.vendor_id, p.vendor_id)::text as vendor_id,
+           d.amount_paise::text as amount_paise, d.reason, d.lines, d.created_dt, a.grn_id::text as grn_id
+      from procurement.debit_note d
+      left join procurement.purchase_order p on p.purchase_order_id = d.purchase_order_id
+      left join inventory.receiving_audit a on a.receiving_audit_id = d.receiving_audit_id
+     where d.debit_note_id = ${debitNoteId}::uuid
+  `)) as unknown as { debit_note_number: string; po_id: string; vendor_id: string | null; amount_paise: string; reason: string;
+    lines: unknown; created_dt: Date | string; grn_id: string | null }[])[0];
+  if (!head?.vendor_id) return;
+  const amount = Number(head.amount_paise);
+  if (!Number.isSafeInteger(amount) || amount <= 0) return;
+  const vendor = await vendorOf(tx, head.vendor_id);
+  if (!vendor) return;
+  const stored = (Array.isArray(head.lines) ? head.lines : typeof head.lines === 'string' ? JSON.parse(head.lines) : []) as
+    Array<{ poItemId?: string; amountPaise?: number }>;
+  const meta = (await tx.execute(sql`
+    select i.purchase_order_item_id::text as id, m.material_code, u.uom_code
+      from procurement.purchase_order_items i
+      left join masterdata.material m on m.material_id = i.material_id
+      left join platform.uom_master u on u.uom_id = i.uom_id
+     where i.purchase_order_id = ${head.po_id}::uuid
+  `)) as unknown as { id: string; material_code: string | null; uom_code: string | null }[];
+  const byLine = new Map(meta.map((m) => [m.id, m]));
+  const lines = stored.flatMap((l) => {
+    const id = String(l.poItemId ?? '');
+    const qty = decimalOut(Number(qtyByPoLine[id] ?? NaN));
+    const m = byLine.get(id);
+    if (!qty || Number(qty) < 0.0005 || !Number.isSafeInteger(l.amountPaise) || (l.amountPaise ?? -1) < 0) return [];
+    return [{ po_line_id: id, material_code: m?.material_code ?? id, qty, uom: m?.uom_code ?? 'NOS', amount_paise: l.amountPaise! }];
+  }).slice(0, 200);
+  const { rootId } = await rootOf(tx, head.po_id);
+  const raisedAt = head.created_dt instanceof Date ? head.created_dt : new Date(head.created_dt);
+  await emitBridgeManualEvent(tx, DEBIT_NOTE_RAISED, rootId, {
+    debit_note_id: debitNoteId, debit_note_number: head.debit_note_number, po_id: rootId, vendor,
+    ...(head.grn_id ? { grn_id: head.grn_id } : {}), amount_paise: amount, reason: head.reason.slice(0, 500), lines,
+    raised_at: raisedAt.toISOString(),
+  });
+}
+
+/**
+ * Emits procurement.vendor_credit.qc_rejected for a raw lot incoming QC rejected. The rejection, not a
+ * credit: no amount (the DRAFT vendor credit note stays a draft here). Nothing is sent for a lot that did
+ * not come off a GRN line of a purchase order, or whose vendor lacks a code or name: Books could not
+ * match it to anything.
+ */
+export async function emitVendorQcRejected(tx: BridgeEmitTx, rmBatchId: string, inspectionRef: string, at: Date = new Date()): Promise<void> {
+  if (!bridgeSendOn(VENDOR_QC_REJECTED)) return;
+  const row = ((await tx.execute(sql`
+    select gi.grn_item_id::text as grn_line_id, g.grn_id::text as grn_id,
+           coalesce(g.purchase_order_id, poi.purchase_order_id)::text as po_id,
+           coalesce(g.vendor_id, p.vendor_id)::text as vendor_id,
+           m.material_code, rb.received_qty::text as qty, u.uom_code
+      from inventory.rm_batch_master rb
+      join inventory.grn_items gi on gi.grn_item_id = rb.grn_item_id
+      join inventory.grn_master g on g.grn_id = gi.grn_id
+      left join procurement.purchase_order_items poi on poi.purchase_order_item_id = gi.purchase_order_item_id
+      left join procurement.purchase_order p on p.purchase_order_id = coalesce(g.purchase_order_id, poi.purchase_order_id)
+      left join masterdata.material m on m.material_id = coalesce(rb.material_id, gi.material_id)
+      left join platform.uom_master u on u.uom_id = coalesce(rb.uom_id, gi.uom_id)
+     where rb.rm_batch_id = ${rmBatchId}::uuid
+     limit 1
+  `)) as unknown as { grn_line_id: string; grn_id: string; po_id: string | null; vendor_id: string | null; material_code: string | null;
+    qty: string | null; uom_code: string | null }[])[0];
+  if (!row?.po_id || !row.vendor_id || !row.material_code) return;
+  const qty = decimalOut(Number(row.qty ?? NaN));
+  if (!qty || Number(qty) < 0.0005) return;
+  const vendor = await vendorOf(tx, row.vendor_id);
+  if (!vendor) return;
+  const { rootId } = await rootOf(tx, row.po_id);
+  await emitBridgeManualEvent(tx, VENDOR_QC_REJECTED, rootId, {
+    grn_id: row.grn_id, grn_line_id: row.grn_line_id, po_id: rootId, vendor, material_code: row.material_code,
+    rejected_qty: qty, uom: row.uom_code ?? 'NOS', inspection_ref: inspectionRef.slice(0, 80), rejected_at: at.toISOString(),
+  });
+}

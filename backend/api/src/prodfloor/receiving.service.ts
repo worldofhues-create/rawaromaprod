@@ -16,7 +16,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { sql as dsql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, emitDebitNoteRaised, type AuthPrincipal } from '@core/backend-kernel';
 import * as inventorySchema from '@ra/data-inventory';
 import { GrnService } from '@ra/cluster-inventory';
 import { PolicyService, evaluateOrHold, shortfallFrom } from './policy-port.js';
@@ -183,6 +183,11 @@ export class ReceivingService {
            returning debit_note_id::text as "debitNoteId", debit_note_number as "debitNoteNumber", amount_paise::text as "amountPaise"`,
           [number, poId, po.vendor, audit.id, amount, 'Rejected or short on receipt (delivery ' + deliveryNo + ')', JSON.stringify(dn), principal.userId],
         ))[0]!;
+        // BR-5: RAC OS Books holds the vendor's bill for this order against the note (gated: RAWPROD_BRIDGE_SEND).
+        // The note keeps base units; the fact carries each line in the PO line's own unit.
+        const qty: Record<string, number> = {};
+        for (const l of dn) qty[l.poItemId] = (l.rejectedBase + l.shortBase) / rates[l.poItemId]!.factor;
+        await emitDebitNoteRaised(tx as never, String(debitNote.debitNoteId), qty);
       }
       return {
         receivingAuditId: audit.id, deliveryNo, finalDelivery, grnId: grn.grn.grnId, grnNumber: grn.grn.grnNumber,

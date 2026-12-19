@@ -258,6 +258,10 @@ export const configSchema = z.object({
    *  each `qc.gcms.attached` fact's signed `file.url` on it. Unset = a GC-MS fact is not sent: it
    *  backs off, parks, and is replayable once this is set (never a link ALEMBIC cannot open). */
   BRIDGE_FILE_BASE_URL: z.string().url().startsWith('https://').optional(),
+  /** BR-3, BR-4, BR-5: bridge types RAC OS has built but may not have deployed are queued only when named
+   *  here (`all`, or a comma list). Unset = none. Read by events/bridge-gate.ts at each emit; listed here so
+   *  it is documented with the rest of the environment. docs/bridge/EVENT_CONTRACT.md. */
+  RAWPROD_BRIDGE_SEND: z.string().optional(),
 });
 
 export type AppConfig = z.infer<typeof configSchema>;

@@ -152,13 +152,15 @@ export interface ReadyDate {
   evidence: string;
 }
 
-/** E024: when ALEMBIC's order is predicted ready, and the evidence. Null for an unknown order. */
-export async function readyDate(sql: Sql, orderRef: string, at?: Date): Promise<ReadyDate | null> {
+/** E024: when ALEMBIC's order is predicted ready, and the evidence. Null for an unknown order.
+ *  BR-4: `requirementId` reads that one requirement of the order (the ETA sweep), not its latest. */
+export async function readyDate(sql: Sql, orderRef: string, at?: Date, requirementId?: string): Promise<ReadyDate | null> {
   const now = at ?? new Date();
+  const one = requirementId ? sql`and alembic_requirement_id = ${requirementId}::uuid` : sql``;
   const [r] = await sql<{ sku: string; production_order_id: string | null; needed_by: string | null }[]>`
     select mapped_sku as sku, production_order_id::text, needed_by::text from bridge.production_requirement
      where order_ref = ${orderRef} and coalesce(origin, 'order') <> 'sales_request'
-       and upper(lifecycle_status) not in ('CANCELLED', 'REJECTED_MAPPING')
+       and upper(lifecycle_status) not in ('CANCELLED', 'REJECTED_MAPPING') ${one}
      order by created_dt desc limit 1`;
   if (!r) return null;
   const base = { orderRef, sku: r.sku };

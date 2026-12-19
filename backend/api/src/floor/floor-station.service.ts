@@ -48,6 +48,7 @@ import { gramsText } from './lot-split.service.js';
 import { scanCode } from './scan-code.js';
 import { capability, isStage, placeJob, type Placement } from './station-queue.js';
 import { assertHandoff, lastHandoff, recordHandoff, LABEL_READ } from './handoff.js';
+import { awayTodaySql, INDIA_TODAY_SQL } from './mixer-attendance.js';
 
 /** E090: what a station-queue placement says to the person who moved the job (no material, no weight). */
 const placed = (p: Placement) => ({ result: p.result, station: p.station?.code ?? null, why: p.why });
@@ -829,14 +830,25 @@ export class FloorStationService {
     });
   }
 
-  /** FIX-RP (E090): an active account that still holds the mixer role. */
+  /** FIX-RP (E090): an active account that still holds the mixer role. FA-15: and that RAC OS has not marked
+   *  away today (checked out, on leave, absent: floor/mixer-attendance.ts). No mark is not absence. */
   private async mixerAvailable(sql: Sql | TransactionSql, userId: string): Promise<boolean> {
     const [m] = await sql<{ ok: boolean }[]>`
       select exists (select 1 from iam.user_master u join iam.user_role_mapping urm on urm.user_id = u.user_id
                        join iam.role_master r on r.role_id = urm.role_id
                       where u.user_id::text = ${userId} and lower(r.role_code) = 'mixer' and coalesce(u.is_active, true)
-                        and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE' and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE') as ok`;
+                        and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE' and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE'
+                        and not ${sql.unsafe(awayTodaySql('u.user_id'))}) as ok`;
     return !!m?.ok;
+  }
+
+  /** FA-15: RAC OS's latest attendance mark today for a user (checked_out, leave, absent, present), or null. */
+  private async attendanceToday(sql: Sql | TransactionSql, userId: string): Promise<string | null> {
+    const [a] = await sql<{ status: string | null }[]>`
+      select sa.status from iam.user_master u join bridge.staff_attendance sa on sa.staff_id = u.alembic_subject
+       where u.user_id::text = ${userId} and sa.day = ${sql.unsafe(INDIA_TODAY_SQL)}
+       order by sa.at desc, sa.recorded_at desc limit 1`;
+    return a?.status ?? null;
   }
 
   /** FIX-RP (Test_Cases P28, E090, E095): the mixer the system would give this batch: an available
@@ -853,6 +865,7 @@ export class FloorStationService {
        where lower(r.role_code) = 'mixer' and coalesce(u.is_active, true) and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE'
          and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE'
          and u.user_id::text <> all(${[j?.picked_by ?? '', j?.verified_by ?? '']}::text[])
+         and not ${sql.unsafe(awayTodaySql('u.user_id'))}
        group by u.user_id
        order by 3 asc, 4 asc nulls first, 1 asc
        limit 1`;
@@ -898,7 +911,9 @@ export class FloorStationService {
       : null;
     return {
       floorJobId: jobId, jobNo: j.job_no, stage: j.stage,
-      assigned: a?.who ? { userId: a.who, name: assignedName, assignedAt: a.at, assignedBy: a.by, available: await this.mixerAvailable(this.sql, a.who) } : null,
+      assigned: a?.who ? { userId: a.who, name: assignedName, assignedAt: a.at, assignedBy: a.by, available: await this.mixerAvailable(this.sql, a.who),
+        /** FA-15: RAC OS's mark for them today (`checked_out`, `leave`, `absent`, `present`), or null when it sent none. */
+        attendance: await this.attendanceToday(this.sql, a.who) } : null,
       /** FIX-RP (P28, E090): who the system would assign (auto-assign), or null when nobody can. */
       suggested: await this.suggestMixer(this.sql, jobId),
       /** true once a mixing step is done: the batch then stays with its mixer (assignMixer refuses a change). */

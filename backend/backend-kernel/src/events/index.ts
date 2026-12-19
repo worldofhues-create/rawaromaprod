@@ -81,7 +81,14 @@ export {
   type MaterialChangeKind,
   type SupplierRule,
 } from './continuity.js';
-export { emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitGoodsReceiptFact, emitPurchaseOrderDeliveryDateChanged } from './payables-facts.js';
+export { emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitGoodsReceiptFact, emitPurchaseOrderDeliveryDateChanged,
+  emitDebitNoteRaised, emitVendorQcRejected, DEBIT_NOTE_RAISED, VENDOR_QC_REJECTED } from './payables-facts.js';
+// BR-3, BR-4, BR-5: types RAC OS has built but not deployed are queued only when RAWPROD_BRIDGE_SEND turns them on.
+export { BRIDGE_SEND_ENV, BRIDGE_TYPES_AWAITING_RAC_OS, bridgeSendOn, anyBridgeSendOn } from './bridge-gate.js';
+export {
+  REQUIREMENT_BLOCKED, REQUIREMENT_UNBLOCKED, REQUIREMENT_ETA_CHANGED, REQUIREMENT_SIGNAL_TYPES, FACTORY_BLOCK_CODES,
+  markRequirementBlocked, emitRequirementUnblocked, noteRequirementEta, dayDiff, type FactoryBlockCode, type EtaBasis,
+} from './requirement-signals.js';
 // PROM-3 / PROM-6: one batch's process record, as ALEMBIC is told it.
 export { qcPromiseBlockOf, restRecordOf, fgPromiseBlockOf } from './lot-promise.js';
 export {

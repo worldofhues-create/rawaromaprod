@@ -36,9 +36,8 @@
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
 import type { Sql } from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { sql as dsql } from 'drizzle-orm';
-import { PG_CLIENT, FlagsService, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
-import { PickingService, ProducePlanService, PlanBlockedException, RawShortException } from '@ra/cluster-production';
+import { PG_CLIENT, FlagsService, markRequirementBlocked, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { BLOCK_MESSAGES, PickingService, ProducePlanService, PlanBlockedException, RawShortException } from '@ra/cluster-production';
 import { PolicyService, PolicyUnresolved, type PolicyResult } from '../policy/policy.service.js';
 import { FloorStationService } from '../floor/floor-station.service.js';
 import { raiseShortageTx } from './material-shortage.service.js';
@@ -217,8 +216,8 @@ export class AutoProduceService implements OnModuleInit, OnModuleDestroy {
   /** Not produced: block the requirement RAW_SHORT, alert, and raise the shortage once per requirement. */
   private async rawShort(c: Candidate, e: RawShortException, by: string, step: (what: string) => Promise<void>): Promise<AutoProduceOutcome> {
     await drizzle(this.sql).transaction(async (tx) => {
-      await tx.execute(dsql`update bridge.production_requirement set produce_block_reason = 'RAW_SHORT', produce_blocked_at = now()
-                             where alembic_requirement_id = ${c.id}::uuid and production_order_id is null`);
+      // BR-3: recorded on the requirement and, when the reason is new, told to RAC OS (gated, RAWPROD_BRIDGE_SEND).
+      await markRequirementBlocked(tx, c.id, 'RAW_SHORT', BLOCK_MESSAGES.RAW_SHORT!);
       const what = `${c.product_code ?? c.mapped_sku} (SKU ${c.mapped_sku}${c.pack_size ? `, ${c.pack_size}` : ''})`;
       await recordProduceAlert(tx, {
         kind: 'raw_short', severity: 'high',

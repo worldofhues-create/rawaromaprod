@@ -28,7 +28,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { emitBridgeToRequirement, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { emitBridgeToRequirement, markRequirementBlocked, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { VaultApiClient } from '@ra/cluster-formula';
 import { PRODUCTION_DB, productionSchema, type ProductionDb } from '../production.tokens.js';
@@ -229,11 +229,8 @@ export class ProducePlanService {
     reason: 'NO_APPROVED_FORMULA' | 'NO_FORMULA_LINK',
   ): Promise<void> {
     await this.db.transaction(async (tx) => {
-      await tx.execute(sql`
-        update bridge.production_requirement
-           set produce_block_reason = ${reason}, produce_blocked_at = now()
-         where alembic_requirement_id = ${req.alembic_requirement_id}::uuid and production_order_id is null
-      `);
+      // BR-3: recorded on the requirement and, when the reason is new, told to RAC OS (gated, RAWPROD_BRIDGE_SEND).
+      await markRequirementBlocked(tx, req.alembic_requirement_id, reason, BLOCK_MESSAGES[reason]!);
       const what = `${product.product_code ?? req.mapped_sku} (SKU ${req.mapped_sku}${req.pack_size ? `, ${req.pack_size}` : ''})`;
       const day = new Date().toISOString().slice(0, 10);
       const kg = requirementKg(req.qty_kg, req.qty, req.uom);

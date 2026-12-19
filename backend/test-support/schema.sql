@@ -4124,3 +4124,20 @@ create table if not exists inventory.rm_lot_retest (
 );
 create unique index if not exists rm_lot_retest_open_uq on inventory.rm_lot_retest (rm_batch_id) where status = 'PROPOSED';
 create index if not exists rm_lot_retest_lot_idx on inventory.rm_lot_retest (rm_batch_id, proposed_dt desc);
+
+-- BR-4, FA-15: scripts/migrations/2026-12-20-br4-fa15-bridge-signals.sql (the ready date last told to RAC OS;
+-- RAC OS attendance marks).
+alter table bridge.production_requirement add column if not exists eta_told_ready_by date;
+alter table bridge.production_requirement add column if not exists eta_told_at timestamptz;
+alter table bridge.production_requirement add column if not exists eta_checked_at timestamptz;
+create table if not exists bridge.staff_attendance (
+  staff_attendance_id uuid primary key default gen_random_uuid(),
+  staff_id         varchar(255) not null,
+  day              date not null,
+  status           varchar(12) not null check (status in ('present', 'absent', 'leave', 'checked_out')),
+  at               timestamptz not null,
+  inbound_event_id uuid not null unique,
+  recorded_at      timestamptz not null default now()
+);
+create index if not exists staff_attendance_staff_day_idx on bridge.staff_attendance (staff_id, day, at desc);
+

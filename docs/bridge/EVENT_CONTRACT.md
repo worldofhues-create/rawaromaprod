@@ -175,6 +175,36 @@ Three further RawProd → ALEMBIC types are **facts**, not requirement steps, an
   and checks each against ALEMBIC's own parse rules before it is written to the outbox.
 - `fg.batch.received` — below.
 
+## BR-3, BR-4, BR-5 — RawProd → RAC OS, and FA-15 — RAC OS → RawProd (2026-12-20, lane/rp-bridge)
+
+RAC OS built its side on alembic lane/p1-f (`docs/platform/17-cross-system-contracts.md` 2.2a there; parsers
+`packages/domain/src/bridge/requirement-signals.ts` and `payable-adjustments.ts`). Its parsers refuse any key
+outside the list below; `_`-prefixed transport keys are stripped by the relay.
+
+| Type | Aggregate | Payload | Sent when (RawProd) |
+|---|---|---|---|
+| `ProductionRequirementBlocked` | `production_requirement` (the RAC OS requirement id), **version 1**, outside the requirement's own counter | `{ order_ref, requirement_id, code, words, blocked_at }`; `code` ∈ `NO_FORMULA_LINK`, `NO_APPROVED_FORMULA`, `RAW_SHORT` today (RAC OS also accepts `UNKNOWN_SKU`, `CUSTOMER_HOLD`, `QTY_NOT_IN_KG`); `words` = `BLOCK_MESSAGES[code]` | planning records a block whose code is NEW for that requirement (`markRequirementBlocked`, backend-kernel `events/requirement-signals.ts`); the sweep's retry with the same code sends nothing |
+| `ProductionRequirementUnblocked` | same, version 1 | `{ order_ref, requirement_id, cleared_at }` | a blocked requirement is linked to a run (`PlanningService.linkRequirementTx`) |
+| `ProductionEtaChanged` | same, version 1 | `{ order_ref, requirement_id, ready_by (YYYY-MM-DD, India), basis ∈ plan, rest, queue, previous_ready_by (or null), changed_at }` | the worker's ready-date sweep (`api/src/produce/eta-signal-sweep.service.ts`, every 10 min) reads the `ready_date` fact for a PLANNED requirement and the India date differs from the last one sent (`bridge.production_requirement.eta_told_ready_by`) by a day or more. `maceration`→`rest`, `floor_prediction`→`queue`, `cover_lead_time`→`plan`. Not sent before a requirement is planned, nor while it awaits QC release (no prediction) |
+| `procurement.debit_note.raised` | `purchase_order` (the ROOT po id) | `{ debit_note_id, debit_note_number, po_id, vendor (as in the PO facts), grn_id?, amount_paise (integer > 0), reason, lines: [{ po_line_id, material_code, qty (decimal string, PO unit), uom, amount_paise }], raised_at }` | the receiving kiosk writes a debit note (`ReceivingService.submit`) |
+| `procurement.vendor_credit.qc_rejected` | `purchase_order` (the ROOT po id) | `{ grn_id, grn_line_id, po_id, vendor, material_code, rejected_qty, uom, inspection_ref (the QC inspection id), rejected_at }`; no amount | incoming QC fails a lot received on a GRN line of a PO (`IncomingQcOutcomeService`); the DRAFT vendor credit note stays a draft |
+| `staff.attendance.changed` (inbound) | `staff_access` (the RAC OS staff id) | `{ staff_id (the assertion sub), date (YYYY-MM-DD), status ∈ present, absent, leave, checked_out, at }` | recorded in `bridge.staff_attendance`; the latest `at` for a person and a day wins. `suggestMixer` skips, and `mixerAvailable` refuses, a mixer whose latest mark TODAY (India) is not `present`; no mark is not absence. Each open batch held by such a mixer raises one `mixer_away` floor alert (production, compounding) on arrival and from the worker's minute sweep. Nothing is reassigned automatically |
+
+**Switched off until RAC OS production accepts them.** The five outbound types are listed in
+`BRIDGE_TYPES_AWAITING_RAC_OS` (backend-kernel `events/bridge-gate.ts`) and are not even queued unless the
+emitting process (api and worker) has
+
+    RAWPROD_BRIDGE_SEND=all
+    # or a comma list, e.g. RAWPROD_BRIDGE_SEND=ProductionRequirementBlocked,ProductionRequirementUnblocked
+
+The gate is at emit time on purpose: a queued type RAC OS does not know parks there AND holds every later event
+of the same aggregate behind it (the relay sends an aggregate in order), so one early `ProductionRequirementBlocked`
+would stall that requirement's `ProductionScheduled`. Turn a type on only after the RAC OS release that accepts it
+is live; the release after that removes it from the list (then always on) and the variable can go. Events that
+happen while a type is off are not sent later. `staff.attendance.changed` needs no switch here: accepting it
+changes nothing until RAC OS sends it (RAC OS: `ALEMBIC_BRIDGE_SEND_ATTENDANCE=1`, or its own release that takes
+the type off `OUTBOUND_AWAITING_RAWPROD`).
+
 ## `fg.batch.received` — RawProd → ALEMBIC (owner requirement 2026-09-29)
 
 Sent when a QC-released finished-good batch is **put away on a rack** at the factory (the put-away

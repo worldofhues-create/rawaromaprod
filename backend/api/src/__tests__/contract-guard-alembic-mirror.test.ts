@@ -23,6 +23,9 @@ const ALEMBIC_OUTBOUND_EVENT_TYPES = [
   'customer.return.authorised', 'compliance.documents.available',
   // REV-1 (+MAS-2): alembic lane/p0-bridge packages/domain/src/bridge/envelope.ts OUTBOUND_EVENT_TYPES, migration 1972.
   'staff.access.revoked',
+  // FA-15: alembic lane/p1-f @ 0aa9a861e packages/domain/src/bridge/envelope.ts OUTBOUND_EVENT_TYPES (attendanceChangedPayload).
+  // RAC OS queues it only with ALEMBIC_BRIDGE_SEND_ATTENDANCE=1 until it leaves OUTBOUND_AWAITING_RAWPROD there.
+  'staff.attendance.changed',
 ];
 /* Receive-first, the inbound mirror of the "ALEMBIC accepts first, then RawProd sends" rule below: a type
  * RawProd ACCEPTS before ALEMBIC sends it changes nothing (nothing arrives), and lets ALEMBIC ship its sender
@@ -68,6 +71,11 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
   // BR-2: alembic lane/p0-bridge @ 9552e787b envelope.ts INBOUND_EVENT_TYPES (handleFactoryRecall). Not yet on
   // ALEMBIC's release branch: until it is, a sent recall parks there and is re-sent.
   'fg.lot.recall.started',
+  // BR-3, BR-4, BR-5: alembic lane/p1-f @ 2b3797613 packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES
+  // (requirement-signals.ts, payable-adjustments.ts; migrations 1990, 1991). NOT DEPLOYED on RAC OS yet: RawProd
+  // queues them only when RAWPROD_BRIDGE_SEND turns them on (backend-kernel events/bridge-gate.ts).
+  'ProductionRequirementBlocked', 'ProductionRequirementUnblocked', 'ProductionEtaChanged',
+  'procurement.debit_note.raised', 'procurement.vendor_credit.qc_rejected',
 ];
 const ALEMBIC_RAWPROD_FACT_KINDS = [
   'production_requirement_status', 'material_availability', 'po_status', 'grn_status', 'qc_status', 'fg_atp', 'dispatch_status',
@@ -81,6 +89,14 @@ const ALEMBIC_EMITTED_UOMS = ['mg'];
 const ALEMBIC_BELIEVED_RP_UOMS = ['mg', 'g', 'kg', 't', 'ml', 'l', 'pcs', 'nos', 'ea'];
 
 const sorted = (a: readonly string[]) => [...a].sort();
+
+test('every type RawProd sends that RAC OS production does not accept yet is gated, and off by default', async () => {
+  const { BRIDGE_TYPES_AWAITING_RAC_OS, bridgeSendOn } = await import('@core/backend-kernel');
+  for (const t of BRIDGE_TYPES_AWAITING_RAC_OS) {
+    assert.ok((OUTBOUND_TO_ALEMBIC as readonly string[]).includes(t), `${t} is gated but not an outbound type`);
+    assert.equal(bridgeSendOn(t, {}), false, `${t} must be off with no setting`);
+  }
+});
 
 test('what ALEMBIC sends is exactly what RawProd accepts, plus the pinned receive-first types', () => {
   assert.deepEqual(sorted(INBOUND_FROM_ALEMBIC), sorted([...ALEMBIC_OUTBOUND_EVENT_TYPES, ...RAWPROD_ACCEPTS_AHEAD_OF_ALEMBIC]));

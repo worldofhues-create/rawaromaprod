@@ -47,6 +47,8 @@ const PRODUCE_TYPES: Record<string, { cta: string; screen: string }> = {
   // FA-13
   'production.produce.changed_after_plan': { cta: 'Top up the planned run, or re-plan it, to the new quantity and product.', screen: 'Produce next' },
   'production.produce.changed_unknown_sku': { cta: 'Add the SKU on Product SKUs and link it to its product; the order can then be planned.', screen: 'Product SKUs' },
+  // FA-15
+  'production.produce.mixer_away': { cta: 'Reassign the batch: open it and use Assign mixer (or let the system pick an available mixer).', screen: 'Floor · Mix' },
 };
 const TYPES = [...Object.keys(RULES), COND_TYPE, ...Object.keys(PRODUCE_TYPES)];
 const SCHEMAS = ['procurement', 'quality', 'production', 'packaging', 'sales', 'formula', 'inventory'];
