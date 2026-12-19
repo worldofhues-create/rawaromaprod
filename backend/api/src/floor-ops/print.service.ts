@@ -15,7 +15,7 @@
  */
 import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { DevicesService, type PairedDevice } from './devices.service.js';
@@ -236,7 +236,7 @@ export class PrintService {
       const why = typeof req.reason === 'string' ? req.reason.trim() : '';
       if (!why) {
         const [u] = first.requested_by ? await this.sql<{ n: string | null }[]>`select coalesce(user_name, email) as n from iam.user_master where user_id::text = ${first.requested_by}` : [];
-        throw new ConflictException(`This sheet of ${sorted.length} bin label(s) was already printed${u?.n ? ` by ${u.n}` : ''} on ${first.created_at.toISOString().slice(0, 10)}. A reprint needs a reason (it is logged with your name): a second label on a bin is a mis-shelving risk.`);
+        throw new ConflictException(`This sheet of ${sorted.length} bin label(s) was already printed${u?.n ? ` by ${u.n}` : ''} on ${indiaDay(first.created_at)}. A reprint needs a reason (it is logged with your name): a second label on a bin is a mis-shelving risk.`);
       }
       return { reprint: true, bins: sorted.length, subjectRef, job: await this.reprint(first.print_job_id, why, principal) };
     }

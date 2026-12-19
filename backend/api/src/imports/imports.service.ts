@@ -5,7 +5,7 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { DomainError, IMPORT_MAX_BYTES, ImportEngine, PG_CLIENT, type AuthPrincipal, type ImportContext } from '@core/backend-kernel';
+import { DomainError, IMPORT_MAX_BYTES, ImportEngine, PG_CLIENT, type AuthPrincipal, type ImportContext, indiaDay } from '@core/backend-kernel';
 import { MaterialImportService } from '../floor/material-import.service.js';
 import { factoryKinds } from './factory-kinds.js';
 import { PurchasePriceService } from './purchase-price.service.js';
@@ -21,7 +21,7 @@ export function fileBytes(fileBase64: unknown): Buffer {
   return Buffer.from(fileBase64, 'base64');
 }
 /** Today in India (the factory's day), read once at the edge. */
-export const todayIst = (now = new Date()): string => new Date(now.getTime() + 330 * 60_000).toISOString().slice(0, 10);
+export const todayIst = (now = new Date()): string => indiaDay(now);
 export const contextOf = (principal: AuthPrincipal): ImportContext => ({ principal, today: todayIst() });
 
 @Injectable()

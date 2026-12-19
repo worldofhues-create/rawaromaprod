@@ -5,7 +5,7 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { DomainError, IMPORT_MAX_BYTES, ImportEngine, type AuthPrincipal, type ImportContext } from '@core/backend-kernel';
+import { DomainError, IMPORT_MAX_BYTES, ImportEngine, type AuthPrincipal, type ImportContext, indiaDay } from '@core/backend-kernel';
 import { FORMULA_PG_CLIENT } from '../formula.tokens.js';
 import { FormulaSetupService } from '../setup/formula-setup.service.js';
 import { formulasKind } from './formula-import.kind.js';
@@ -19,7 +19,7 @@ export function fileBytes(fileBase64: unknown): Buffer {
   return Buffer.from(fileBase64, 'base64');
 }
 export const contextOf = (principal: AuthPrincipal): ImportContext =>
-  ({ principal, today: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10) });
+  ({ principal, today: indiaDay() });
 
 @Injectable()
 export class FormulaImportService {

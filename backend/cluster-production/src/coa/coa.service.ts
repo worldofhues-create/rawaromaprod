@@ -42,7 +42,7 @@ import {
 } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
 import { bridge as bridgeContracts } from '@core/contracts';
-import { bridgeProductCode, emitBridgeManualEvent, emitBridgeOutbound, qcPromiseBlockOf, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { bridgeProductCode, emitBridgeManualEvent, emitBridgeOutbound, qcPromiseBlockOf, recordProduceAlert, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { PRODUCTION_DB, productionSchema, type ProductionDb } from '../production.tokens.js';
 import type { AttachBatchGcms, ListCoaQuery, RecordBatchCoa, UpsertProductQcSpec } from './coa.dtos.js';
@@ -56,7 +56,7 @@ type Tx = Parameters<Parameters<ProductionDb['transaction']>[0]>[0];
 
 /** yyyy-mm-dd of a date-ish value (a postgres `date` string, a Date, an ISO timestamp). */
 export function ymd(v: string | Date): string {
-  if (v instanceof Date) return v.toISOString().slice(0, 10);
+  if (v instanceof Date) return indiaDay(v); // REV-7b: a timestamp is read as the day in India
   return String(v).slice(0, 10);
 }
 

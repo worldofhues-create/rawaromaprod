@@ -29,7 +29,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaMonth } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { BodyFields } from '../body-fields.js';
@@ -297,7 +297,7 @@ export class ProcAnalyticsService {
     if (!lines.length) throw new BadRequestException('This GRN has no rejected/short/damaged lines to replace');
 
     const poId = uuidv7();
-    const poNumber = 'PO-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-R' + String(Date.now()).slice(-5);
+    const poNumber = 'PO-' + indiaMonth().replace('-', '') + '-R' + String(Date.now()).slice(-5);
     let total = 0;
     const items = lines.map((l) => {
       const ordered = Number(l.ordered_qty ?? 0);

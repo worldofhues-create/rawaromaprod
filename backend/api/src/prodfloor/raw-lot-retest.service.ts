@@ -14,13 +14,13 @@
  */
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { resolveRmLot } from './lot-trace.service.js';
 
 type Row = Record<string, unknown>;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 /** Today in India (the plant's calendar), as YYYY-MM-DD. */
-const todayIndia = () => new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10);
+const todayIndia = () => indiaDay();
 function realDate(v: unknown): string | null {
   if (typeof v !== 'string' || !ISO_DATE.test(v)) return null;
   const d = new Date(`${v}T00:00:00Z`);

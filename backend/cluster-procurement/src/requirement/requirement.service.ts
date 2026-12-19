@@ -28,6 +28,7 @@ import type {
   SubmitPurchaseRequest,
 } from '../cluster-procurement.dtos.js';
 import { ensure, paginate } from '../_helpers.js';
+import { indiaMonth } from '@core/backend-kernel';
 
 const {
   stockRequirement,
@@ -147,7 +148,7 @@ export class RequirementService {
         await this.db
           .insert(purchaseRequest)
           .values({
-            prNumber: (body.prNumber && String(body.prNumber).trim()) || ('PR-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-' + String(Date.now()).slice(-9)),
+            prNumber: (body.prNumber && String(body.prNumber).trim()) || ('PR-' + indiaMonth().replace('-', '') + '-' + String(Date.now()).slice(-9)),
             stockRequirementId: body.stockRequirementId ?? null,
             requestLocationId: body.requestLocationId ?? null,
             deliveryLocationId: body.deliveryLocationId ?? null,

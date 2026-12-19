@@ -19,6 +19,7 @@ import type {
   CreateGateEntryDocument,
 } from '../cluster-inventory.dtos.js';
 import { ensure, paginate } from '../_helpers.js';
+import { indiaMonth } from '@core/backend-kernel';
 
 const { gateEntryMaster, gateEntryDocuments } = inventorySchema;
 
@@ -37,7 +38,7 @@ export class GateService {
             .insert(gateEntryMaster)
             .values({
               gateEntryId,
-              gateEntryNumber: (body.gateEntryNumber && String(body.gateEntryNumber).trim()) || ('GE-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-' + String(Date.now()).slice(-9)),
+              gateEntryNumber: (body.gateEntryNumber && String(body.gateEntryNumber).trim()) || ('GE-' + indiaMonth().replace('-', '') + '-' + String(Date.now()).slice(-9)),
               vendorId: body.vendorId ?? null,
               purchaseOrderId: body.purchaseOrderId ?? null,
               locationId: body.locationId ?? null,

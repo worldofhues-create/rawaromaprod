@@ -18,7 +18,7 @@ import {
 } from '@nestjs/common';
 import { and, desc, eq, lt, sql } from 'drizzle-orm';
 import type { AuthPrincipal } from '@core/backend-kernel';
-import { recordOutbox, emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitPurchaseOrderDeliveryDateChanged } from '@core/backend-kernel';
+import { recordOutbox, emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitPurchaseOrderDeliveryDateChanged, indiaMonth } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import {
   PROCUREMENT_DB,
@@ -199,7 +199,7 @@ export class PoService {
             .insert(purchaseOrder)
             .values({
               purchaseOrderId: poId,
-              poNumber: (body.poNumber && String(body.poNumber).trim()) || ('PO-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-' + String(Date.now()).slice(-9)),
+              poNumber: (body.poNumber && String(body.poNumber).trim()) || ('PO-' + indiaMonth().replace('-', '') + '-' + String(Date.now()).slice(-9)),
               vendorId: vendorId ?? null,
               quotationId: body.quotationId ?? null,
               purchaseRequestId: body.purchaseRequestId ?? null,

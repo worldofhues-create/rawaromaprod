@@ -23,7 +23,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { bridge as bridgeContracts } from '@core/contracts';
-import { assertNotHeld, activeFinishedHold, assertNotMacerating, bridgeProductCode, emitBridgeManualEvent, fgPromiseBlockOf, parsePackSizeMg, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, activeFinishedHold, assertNotMacerating, bridgeProductCode, emitBridgeManualEvent, fgPromiseBlockOf, parsePackSizeMg, recordProduceAlert, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { SHELF_DB, type ShelfDb, type ShelfTx } from './shelf.tokens.js';
 import { ShelfLayoutService, WALK_ORDER_SQL, type BinLocation } from './shelf-layout.service.js';
 import { PickLightService, colourFor, type PickLightCommand } from './pick-light.service.js';
@@ -85,7 +85,7 @@ export interface ShelfTaskRow {
 /** The task QR a sheet prints; the put-away/pick screen accepts it in the scan field. */
 export const taskQr = (id: string) => `RAWTASK:${id}`;
 const taskNo = (kind: string, seq: number | string) => `${kind === 'PICK' ? 'PK' : kind === 'MOVE' ? 'MV' : 'PA'}-${seq}`;
-const ymd = (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ? String(v).slice(0, 10) : null);
+const ymd = (v: unknown) => (v instanceof Date ? indiaDay(v) : v ? String(v).slice(0, 10) : null);
 
 /**
  * Pure: the `fg.batch.received` payload for one put-away. Returns the problems instead when it

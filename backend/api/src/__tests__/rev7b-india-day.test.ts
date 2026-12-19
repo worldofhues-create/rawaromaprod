@@ -84,5 +84,9 @@ test('expiry: a lot expiring on 5 December reads 4 days to go at 01:30 on 1 Dece
   assert.equal(Number(row.daysToExpiry), 4);
 });
 
+test('numbers: a gate entry made at 01:30 on 1 December in India is numbered for December', async () => {
+  const g = await at0130(() => new GateService(inventoryDb()).createGateEntry({ purchaseOrderId: randomUUID(), vendorId: randomUUID(), documents: [] } as never, who));
+  assert.match(String(g.gateEntry.gateEntryNumber), /^GE-202612-/);
+});
 
 // The guard over these files lives with lane C's, in rev7-india-day.test.ts (one list, one rule).

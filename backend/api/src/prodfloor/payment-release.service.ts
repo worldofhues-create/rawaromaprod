@@ -35,8 +35,8 @@ export class PaymentReleaseService {
                    join inventory.grn_master g on g.grn_id = gi.grn_id
                    join procurement.purchase_order_items p2 on p2.purchase_order_item_id = gi.purchase_order_item_id
                   where g.purchase_order_id = $1), 0)::bigint::text as accepted,
-        (select min(coalesce(g.grn_date, g.created_dt::date))::text from inventory.grn_master g where g.purchase_order_id = $1) as grn_date,
-        (select min(ge.entry_dt)::date::text from inventory.gate_entry_master ge where ge.purchase_order_id = $1 and ge.invoice_number is not null) as invoice_date
+        (select min(coalesce(g.grn_date, (g.created_dt at time zone 'Asia/Kolkata')::date))::text from inventory.grn_master g where g.purchase_order_id = $1) as grn_date,
+        (select (min(ge.entry_dt) at time zone 'Asia/Kolkata')::date::text from inventory.gate_entry_master ge where ge.purchase_order_id = $1 and ge.invoice_number is not null) as invoice_date
        from procurement.purchase_order_items poi where poi.purchase_order_id = $1`, [poId]))[0]!;
     const rel = await run(`select kind, status, amount_paise::text as amount from procurement.po_payment_release where purchase_order_id = $1`, [poId]);
     const committed = { ADVANCE: 0, BALANCE: 0 } as Record<ReleaseKind, number>;

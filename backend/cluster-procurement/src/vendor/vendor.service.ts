@@ -19,6 +19,7 @@ import type {
   CreateVendorRmMapping,
 } from '../cluster-procurement.dtos.js';
 import { ensure, paginate } from '../_helpers.js';
+import { indiaMonth } from '@core/backend-kernel';
 
 const { vendorDetails, vendorContact, vendorRmMapping } = procurementSchema;
 
@@ -38,7 +39,7 @@ export class VendorService {
             // Vendor code auto-generates (VEN-YYYYMM-#####) when the form leaves it blank.
             vendorCode:
               (body.vendorCode && String(body.vendorCode).trim()) ||
-              'VEN-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-' + String(Date.now()).slice(-9),
+              'VEN-' + indiaMonth().replace('-', '') + '-' + String(Date.now()).slice(-9),
             vendorName: body.vendorName ?? null,
             addressId: body.addressId ?? null,
             baseCurrencyId: body.baseCurrencyId ?? null,

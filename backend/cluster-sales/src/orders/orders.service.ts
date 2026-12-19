@@ -28,7 +28,7 @@
  */
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { desc, eq, lt } from 'drizzle-orm';
-import { emitBridgeManualEvent, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
+import { emitBridgeManualEvent, recordOutbox, type AuthPrincipal, indiaMonth } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { SALES_DB, salesSchema, type SalesDb } from '../sales.tokens.js';
 import { salesEvents } from '../sales.events.js';
@@ -69,7 +69,7 @@ export class OrdersService {
             salesOrderId,
             // Audit LOW: base36 of the full epoch (no truncation) — the last-5-digit form collided
             // every ~100s. Unique per millisecond; the so_number unique index backstops same-ms ties.
-            soNumber: (body.soNumber && String(body.soNumber).trim()) || ('SO-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-' + Date.now().toString(36).toUpperCase()),
+            soNumber: (body.soNumber && String(body.soNumber).trim()) || ('SO-' + indiaMonth().replace('-', '') + '-' + Date.now().toString(36).toUpperCase()),
             customerId: body.customerId,
             orderDate: body.orderDate ?? null,
             deliveryLocationId: body.deliveryLocationId ?? null,

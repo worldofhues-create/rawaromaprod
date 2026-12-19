@@ -78,7 +78,7 @@ async function rootOf(tx: BridgeEmitTx, poId: string): Promise<{ rootId: string;
 export async function emitPurchaseOrderFact(tx: BridgeEmitTx, type: 'procurement.po.issued' | 'procurement.po.amended',
   poId: string): Promise<void> {
   const head = ((await tx.execute(sql`
-    select p.purchase_order_id, p.po_number, p.vendor_id, coalesce(p.order_date, p.created_dt::date)::text as order_date, p.total_amount::text as total_amount,
+    select p.purchase_order_id, p.po_number, p.vendor_id, coalesce(p.order_date, (p.created_dt at time zone 'Asia/Kolkata')::date)::text as order_date, p.total_amount::text as total_amount,
            p.currency_id, c.currency_code
       from procurement.purchase_order p left join platform.currency_master c on c.currency_id = p.currency_id
      where p.purchase_order_id = ${poId}
@@ -128,7 +128,7 @@ export async function emitGoodsReceiptFact(tx: BridgeEmitTx, grnId: string): Pro
       -- The receipt form takes no vendor; it is the order's. Reading only the receipt's own column dropped
       -- every on-screen GRN here without a word, so Books never saw goods the factory had received.
       coalesce(g.vendor_id, (select p.vendor_id from procurement.purchase_order p where p.purchase_order_id = g.purchase_order_id)) as vendor_id,
-      coalesce(g.grn_date, g.created_dt::date)::text as grn_date from inventory.grn_master g where grn_id = ${grnId}
+      coalesce(g.grn_date, (g.created_dt at time zone 'Asia/Kolkata')::date)::text as grn_date from inventory.grn_master g where grn_id = ${grnId}
   `)) as unknown as { grn_id: string; grn_number: string | null; purchase_order_id: string | null; vendor_id: string | null;
     grn_date: string | null }[])[0];
   if (!head || !head.vendor_id || !head.grn_number || !head.grn_date) return;
