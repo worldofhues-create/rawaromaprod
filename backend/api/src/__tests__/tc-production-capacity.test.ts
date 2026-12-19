@@ -35,14 +35,17 @@ before(async () => {
   // Measured capacity: three finished floor jobs, one day per station, and two QC approvals two
   // days after their batches were produced. Other files' jobs on this database may also count;
   // the assertions below are relative to whatever was measured, never to a fixed figure.
+  // Both measures read only the NEWEST 50 rows, so these finish at NOW itself (this file's start):
+  // in a full run, other files' fixtures (finished "now", often with no pick or verify time) filled
+  // the 50 and pushed these out, leaving nothing measured and no suggestion or date at all.
   for (let i = 0; i < 3; i++) {
-    const t0 = NOW.getTime() - (10 + i) * DAY;
+    const t0 = NOW.getTime() - 3 * DAY - i;
     await sql()`insert into production.floor_job (floor_job_id, job_no, production_order_id, material_pick_list_id, stage, created_dt, picked_dt, verified_dt, mixed_dt)
       values (${randomUUID()}, ${'TCM-' + randomUUID().slice(0, 8)}, ${randomUUID()}, ${randomUUID()}, 'DONE',
               ${new Date(t0).toISOString()}, ${new Date(t0 + DAY).toISOString()}, ${new Date(t0 + 2 * DAY).toISOString()}, ${new Date(t0 + 3 * DAY).toISOString()})`;
   }
   for (let i = 0; i < 2; i++) {
-    const ob = randomUUID(), produced = NOW.getTime() - (6 + i) * DAY;
+    const ob = randomUUID(), produced = NOW.getTime() - 2 * DAY - i;
     await sql()`insert into production.oil_batch_master (oil_batch_id, production_order_id, batch_number, produced_dt) values (${ob}, ${randomUUID()}, ${'TCQ-' + randomUUID().slice(0, 8)}, ${new Date(produced).toISOString()})`;
     await sql()`insert into quality.batch_qc_round (oil_batch_id, round_no, qc_checkpoint_set_id, inspector_id, results, decision, reasons, policy_version, created_dt)
       values (${ob}, 1, ${randomUUID()}, 'qc', '[]'::jsonb, 'APPROVE', '[]'::jsonb, 1, ${new Date(produced + 2 * DAY).toISOString()})`;
