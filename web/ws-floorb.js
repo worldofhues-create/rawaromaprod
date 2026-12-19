@@ -684,6 +684,41 @@
         card('Batches that used it (' + d.batches.length + ')', tbl(d.batches, [['Batch', 'batchNumber'], ['Status', 'status'], ['How', 'via']])) +
         card('Finished goods (' + d.finishedGoods.length + ')', tbl(d.finishedGoods, [['FG batch', 'batchNumber'], ['Status', 'status']])) +
         card('Shipped orders (' + d.shippedOrders.length + ')', tbl(d.shippedOrders, [['Sales order', 'salesOrderNumber'], ['Dispatched', 'dispatchDate'], ['Qty', 'dispatchedQty'], ['Status', 'status']]), d.shippedOrders.length ? 'These customers hold product made from this lot.' : '');
+      // FA-4: retest and re-date, by two people. QC proposes the date with the evidence; another person decides.
+      if (can('quality:qc_inspections:read')) {
+        var rt = await tunnel('/v1/prodfloor/raw-lots/' + encodeURIComponent(d.lot.rmBatchId) + '/retests').catch(function () { return null; });
+        var rd = rt && rt.status < 400 ? data(rt) : null, canQc = can('quality:qc_inspections:write');
+        var box = document.createElement('div'); box.className = 'c12';
+        if (rd && rd.pending) {
+          var pd = rd.pending;
+          box.innerHTML = card('Re-date waiting for a second person', '<p>New expiry ' + esc(pd.newExpiry) + ' (was ' + esc(pd.oldExpiry || 'none') + '). Evidence: ' + esc(pd.evidence) + '</p>' +
+            (canQc ? '<button type="button" class="btn p" id="fb-rtok">Approve re-date</button> <button type="button" class="btn" id="fb-rtno">Refuse</button>' : ''));
+        } else if (canQc) {
+          box.innerHTML = card('Expiry ' + esc(d.lot.expiryDate || 'not on file'), '<button type="button" class="btn" id="fb-rtnew">Retest and re-date</button>');
+        }
+        host.appendChild(box);
+        var ok = $('fb-rtok'); if (ok) ok.onclick = function () {
+          tunnel('/v1/prodfloor/raw-lot-retests/' + encodeURIComponent(rd.pending.retestId) + '/approve', { method: 'POST' }).then(function (r) {
+            if (r.status >= 400) { toast(err(r, 'Not approved.'), 'bad'); return; }
+            toast('Re-dated. Reprint the raw-lot label: it prints the new date.', 'good'); trace();
+          });
+        };
+        var no = $('fb-rtno'); if (no) no.onclick = function () {
+          askReason('Refuse the re-date', 'Why is the new date refused?', 'Refuse', function (why) {
+            return tunnel('/v1/prodfloor/raw-lot-retests/' + encodeURIComponent(rd.pending.retestId) + '/refuse', { method: 'POST', body: { reason: why } }).then(function (r) { if (r.status < 400) { toast('Re-date refused', 'good'); trace(); } return r; });
+          });
+        };
+        var nw = $('fb-rtnew'); if (nw) nw.onclick = function () {
+          askForm({ title: 'Retest and re-date ' + d.lot.lotNumber, submit: 'Propose new date', intro: 'A second person approves it before the lot is re-dated.',
+            fields: [{ n: 'date', l: 'New expiry (YYYY-MM-DD)', req: true }, { n: 'ev', l: 'Evidence: the retest report and its result', t: 'textarea', req: true }],
+            onSubmit: function (v, fail, close) {
+              tunnel('/v1/prodfloor/raw-lots/' + encodeURIComponent(d.lot.rmBatchId) + '/retests', { method: 'POST', body: { newExpiry: String(v.date || '').trim(), evidence: String(v.ev || '').trim() } }).then(function (r) {
+                if (r.status >= 400) { fail(err(r, 'Not proposed.')); return; }
+                close(); toast('Proposed: waiting for a second person', 'good'); trace();
+              }).catch(function () { fail('Can\'t connect. Try again.'); });
+            } });
+        };
+      }
       var cb = $('fb-coa'); if (cb) cb.onclick = function () {
         askForm({ title: 'Record the CoA received', submit: 'Record CoA', fields: [{ n: 'ref', l: 'CoA reference, as printed on the certificate', req: true }],
           onSubmit: function (v, fail, close) {

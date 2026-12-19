@@ -9,6 +9,7 @@ import { ReceivingService } from './receiving.service.js';
 import { PaymentReleaseService } from './payment-release.service.js';
 import { QcFloorService } from './qc-floor.service.js';
 import { LotTraceService } from './lot-trace.service.js';
+import { RawLotRetestService } from './raw-lot-retest.service.js';
 
 type B = Record<string, unknown>;
 
@@ -19,6 +20,7 @@ export class ProdfloorController {
     private readonly pay: PaymentReleaseService,
     private readonly qc: QcFloorService,
     private readonly lots: LotTraceService,
+    private readonly retests: RawLotRetestService,
   ) {}
 
   /* receiving */
@@ -112,6 +114,23 @@ export class ProdfloorController {
   @Permissions('inventory:batch_genealogy_history:read')
   @Get('v1/prodfloor/recall/rm-lot/:id')
   recall(@Param('id') id: string) { return this.lots.recall(id); }
+
+  // FA-4: QC proposes a new expiry with its evidence; a second person approves or refuses it.
+  @Permissions('quality:qc_inspections:read')
+  @Get('v1/prodfloor/raw-lots/:id/retests')
+  retestsFor(@Param('id') id: string) { return this.retests.forLot(id); }
+
+  @Permissions('quality:qc_inspections:write')
+  @Post('v1/prodfloor/raw-lots/:id/retests')
+  proposeRetest(@Param('id') id: string, @Body() b: B, @CurrentUser() p: AuthPrincipal) { return this.retests.propose(id, b, p); }
+
+  @Permissions('quality:qc_inspections:write')
+  @Post('v1/prodfloor/raw-lot-retests/:id/approve')
+  approveRetest(@Param('id') id: string, @CurrentUser() p: AuthPrincipal) { return this.retests.approve(id, p); }
+
+  @Permissions('quality:qc_inspections:write')
+  @Post('v1/prodfloor/raw-lot-retests/:id/refuse')
+  refuseRetest(@Param('id') id: string, @Body() b: B, @CurrentUser() p: AuthPrincipal) { return this.retests.refuse(id, b, p); }
 
   // FA-3: the CoA a vendor sent after the drum (the lot was received "CoA owed").
   @Permissions('inventory:rm_batch_master:write')

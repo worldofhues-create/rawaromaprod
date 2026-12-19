@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { uuidv7 } from '@core/data-kernel';
 import { ensureSchema, testClient, inventoryDb, qualityDb, principal, closeTestClient } from '../../../test-support/db.js';
 import { GateService } from '../../../cluster-inventory/src/gate/gate.service.js';
 import { InspectionsService } from '../../../cluster-quality/src/inspections/inspections.service.js';
@@ -86,9 +87,17 @@ test('Ruh: a lot owed its CoA past the threshold raises receiving.coa_owed for Q
 test('Test queue: the inspection of a lot owed its CoA says so, with the receiver\'s words', async () => {
   const { withCoa, owed } = await delivered();
   const s = sql();
-  for (const l of [withCoa, owed]) await s`insert into quality.qc_inspections (qc_inspection_id, rm_batch_id, overall_result, status) values (${randomUUID()}, ${l.id as string}, 'PENDING', 'PENDING')`;
-  const page = await new InspectionsService(qualityDb()).listInspections({ limit: 200 } as never);
-  const by = new Map(page.items.map((r) => [String(r.rmBatchId), r]));
+  // uuidv7 like the service mints, so the newest sit on the Test queue's first page however full the DB is.
+  for (const l of [withCoa, owed]) await s`insert into quality.qc_inspections (qc_inspection_id, rm_batch_id, overall_result, status) values (${uuidv7()}, ${l.id as string}, 'PENDING', 'PENDING')`;
+  // Every page (the shared test DB holds other files' inspections, with random ids that sort anywhere).
+  const svcQ = new InspectionsService(qualityDb());
+  const by = new Map<string, Record<string, unknown>>();
+  let cursor: string | undefined;
+  do {
+    const page = await svcQ.listInspections({ limit: 200, cursor } as never);
+    for (const r of page.items) by.set(String(r.rmBatchId), r);
+    cursor = (page as unknown as { nextCursor?: string | null }).nextCursor ?? undefined;
+  } while (cursor && !(by.has(owed.id as string) && by.has(withCoa.id as string)));
   assert.equal(by.get(owed.id as string)!.coaOwed, 'CoA owed: Vendor to mail the CoA');
   assert.equal(by.get(withCoa.id as string)!.coaOwed, null);
 });

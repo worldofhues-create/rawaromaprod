@@ -4086,3 +4086,23 @@ do $$ begin
       and (settled_paise = amount_paise or length(trim(coalesce(settle_note, ''))) > 0)));
 exception when duplicate_object then null; end $$;
 create index if not exists debit_note_open_idx on procurement.debit_note (created_dt desc) where status <> 'SETTLED';
+
+-- FA-4: scripts/migrations/2026-12-19-fa4-raw-lot-retest.sql (a raw lot retested and re-dated by two people).
+create table if not exists inventory.rm_lot_retest (
+  rm_lot_retest_id uuid primary key default gen_random_uuid(),
+  rm_batch_id      uuid not null,
+  old_expiry       date,
+  new_expiry       date not null,
+  evidence         text not null check (length(btrim(evidence)) > 0),
+  status           varchar(10) not null default 'PROPOSED' check (status in ('PROPOSED', 'APPROVED', 'REFUSED')),
+  proposed_by      varchar(255) not null,
+  proposed_dt      timestamptz not null default now(),
+  decided_by       varchar(255),
+  decided_dt       timestamptz,
+  refuse_reason    text,
+  constraint rm_lot_retest_decided_chk check (
+    status = 'PROPOSED' or (decided_by is not null and decided_dt is not null and decided_by <> proposed_by)),
+  constraint rm_lot_retest_refused_chk check (status <> 'REFUSED' or length(btrim(coalesce(refuse_reason, ''))) > 0)
+);
+create unique index if not exists rm_lot_retest_open_uq on inventory.rm_lot_retest (rm_batch_id) where status = 'PROPOSED';
+create index if not exists rm_lot_retest_lot_idx on inventory.rm_lot_retest (rm_batch_id, proposed_dt desc);

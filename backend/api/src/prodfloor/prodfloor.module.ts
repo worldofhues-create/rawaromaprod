@@ -15,10 +15,11 @@ import { ReferenceStandardController } from './reference-standard.controller.js'
 import { ReferenceStandardService } from './reference-standard.service.js';
 import { DebitNoteController } from './debit-note.controller.js';
 import { DebitNoteService } from './debit-note.service.js';
+import { RawLotRetestService } from './raw-lot-retest.service.js';
 
 @Module({
   imports: [PolicyModule, FloorModule, FloorOpsModule], // SCAN-5: FloorCodeService mints the raw-lot label's L- code; FLOOR-FIX-2: PrintService queues it
   controllers: [ProdfloorController, QcReviewController, ReferenceStandardController, DebitNoteController], // PROM-3: the retained reference; NEW-RP-1: debit notes
-  providers: [ReceivingService, PaymentReleaseService, QcFloorService, LotTraceService, QcReviewService, ReferenceStandardService, DebitNoteService],
+  providers: [ReceivingService, PaymentReleaseService, QcFloorService, LotTraceService, QcReviewService, ReferenceStandardService, DebitNoteService, RawLotRetestService], // FA-4: raw-lot retest and re-date
 })
 export class ProdfloorModule {}

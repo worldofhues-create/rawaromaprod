@@ -274,8 +274,8 @@ export function detectQc(f: QcFacts, s: RuhSettings): InsightDraft[] {
       kind: 'receiving.coa_owed', severity: oldest.ageHours >= owedH * 3 ? 'urgent' : 'warn', audienceRoles: ['qc', 'procurement'], console: 'factory',
       subject: { type: 'rm_batch', id: oldest.rmBatchId, code: oldest.lotNumber },
       title: `${plural(owed.length, 'raw lot', 'raw lots')} still owed a supplier CoA`,
-      body: `Oldest: ${oldest.lotNumber ?? 'unnumbered lot'}, received ${Math.round(oldest.ageHours)} h ago. At receipt: "${oldest.reason}". Ask the vendor for it, then record its reference on Lot hold & recall.`,
-      deepLink: '#/go/lotrecall', prediction: null, dedupeKey: 'receiving.coa_owed', mirror: true,
+      body: `Oldest: ${oldest.lotNumber ?? 'unnumbered lot'}, received ${Math.round(oldest.ageHours)} h ago. At receipt: "${oldest.reason}". Ask the vendor for it, then record its reference on Lot hold & recall (the Test queue marks the lot).`,
+      deepLink: '#/go/queue', prediction: null, dedupeKey: 'receiving.coa_owed', mirror: true,
     });
   }
   const relH = s['qc.releaseWaitHours'];
