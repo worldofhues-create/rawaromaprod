@@ -20,7 +20,7 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Sql, TransactionSql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { indiaDay, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { massFactorMg } from '@core/data-kernel';
 import { scanCode } from './scan-code.js';
 import { receiptReasonsOf } from '../prodfloor/receipt-reasons.js';
@@ -201,7 +201,7 @@ export class FloorCodeService {
        where lb.barcode = ${barcode}`;
     if (!r) throw new NotFoundException('This lot label is not known here.');
     const fc = r.material_id ? await this.codeFor(r.material_id) : null;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = indiaDay(); // REV-7: a lot expiring today in India is not usable at 01:00
     const expired = !!r.expiry_date && r.expiry_date < today;
     const released = !!r.rm_batch_id && ['ACCEPT', 'PASS', 'LEGACY_RELEASE'].includes(String(r.qc ?? '').toUpperCase());
     // FLOOR-QC-IN-1 / FLOOR-TEMP-1: a released lot on hold (recall, temperature excursion) read RELEASED

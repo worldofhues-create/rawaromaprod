@@ -40,3 +40,6 @@ export * from './decorators/index.js';
 
 // Health
 export * from './health/index.js';
+
+// Time (REV-7: dates the factory writes are India's day, not the UTC day)
+export * from './time/india-day.js';

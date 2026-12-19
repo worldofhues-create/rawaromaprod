@@ -8,7 +8,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { desc, eq, lt, sql } from 'drizzle-orm';
 import type { AuthPrincipal } from '@core/backend-kernel';
-import { recordOutbox, emitGoodsReceiptFact } from '@core/backend-kernel';
+import { recordOutbox, emitGoodsReceiptFact, indiaMonth } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import {
   INVENTORY_DB,
@@ -58,7 +58,7 @@ export class GrnService {
             .insert(grnMaster)
             .values({
               grnId,
-              grnNumber: (body.grnNumber && String(body.grnNumber).trim()) || ('GRN-' + new Date().toISOString().slice(0, 7).replace('-', '') + '-' + String(Date.now()).slice(-9)),
+              grnNumber: (body.grnNumber && String(body.grnNumber).trim()) || ('GRN-' + indiaMonth().replace('-', '') + '-' + String(Date.now()).slice(-9)),
               gateEntryId: body.gateEntryId ?? null,
               purchaseOrderId: body.purchaseOrderId ?? null,
               vendorId: body.vendorId ?? null,

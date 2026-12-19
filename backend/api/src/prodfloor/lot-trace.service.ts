@@ -14,7 +14,7 @@
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
-import { PG_CLIENT, emitLotHeld, emitLotHoldReleased, type AuthPrincipal, type LotHoldSubject } from '@core/backend-kernel';
+import { PG_CLIENT, emitLotHeld, emitLotHoldReleased, indiaDay, type AuthPrincipal, type LotHoldSubject } from '@core/backend-kernel';
 import { drizzleExec } from '../floor-ops/floor-util.js';
 import { receiptReasonsOf } from './receipt-reasons.js';
 import { scanCode } from '../floor/scan-code.js';
@@ -248,7 +248,7 @@ export class LotTraceService {
     const bin = await this.binRef(body.storageLocationId);
     const label = await this.sql.begin(async (tx) => {
       const b = (await tx`select rb.rm_batch_id::text as id, rb.batch_number, rb.status, rb.expiry_date::text as expiry, rb.received_qty::text as qty, u.uom_code,
-                                 rb.storage_location_id::text as loc, ra.alias_name as floor_code, rb.created_dt::date::text as received,
+                                 rb.storage_location_id::text as loc, ra.alias_name as floor_code, (rb.created_dt at time zone 'Asia/Kolkata')::date::text as received,
                                  nullif(btrim(rb.supplier_lot_ref), '') as supplier_lot
                             from inventory.rm_batch_master rb
                             left join platform.uom_master u on u.uom_id = rb.uom_id
@@ -263,7 +263,7 @@ export class LotTraceService {
       // FLOOR-QC-IN-1-LEGACY: a pre-sample-rule LEGACY_RELEASE is a release too (inventory.rm_lot_qc_result).
       const [qc] = await tx`select r from (select inventory.rm_lot_qc_result(${rmBatchId}::uuid) as r) x where r is not null`;
       if (!qc || !['ACCEPT', 'PASS', 'LEGACY_RELEASE'].includes(String(qc.r))) throw new ConflictException(`This lot is not released by QC (${qc ? `latest result ${qc.r || 'none'}` : 'no QC result on file'}): it is put away after incoming QC accepts it.`);
-      if (b.expiry && String(b.expiry) < new Date().toISOString().slice(0, 10)) throw new ConflictException('This lot is past its expiry: QC must retest and re-date it first.');
+      if (b.expiry && String(b.expiry) < indiaDay()) throw new ConflictException('This lot is past its expiry: QC must retest and re-date it first.');
       const lastLoc = (await tx`select storage_location_id::text as loc from inventory.raw_lot_label where rm_batch_id = ${rmBatchId} order by printed_dt desc limit 1`)[0]?.loc as string | undefined;
       const loc = bin?.id ?? (b.loc as string) ?? lastLoc ?? null;
       if (!loc) throw new BadRequestException('Scan the bin first: the label carries where the lot sits.');

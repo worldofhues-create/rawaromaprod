@@ -17,7 +17,7 @@
  *                   does not match the invoice (hold and alert).
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException, Optional } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { indiaDay, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { DispatchService } from '@ra/cluster-sales';
 import type { Sql } from 'postgres';
@@ -221,7 +221,7 @@ export class LogisticsService {
         const d = await this.dispatch.createDispatch({
           salesOrderId: String(s.sales_order_id),
           customerId: (s.customer_id as string | null) ?? undefined,
-          dispatchDate: new Date().toISOString().slice(0, 10),
+          dispatchDate: indiaDay(), // REV-7: India's day
           transporterId: (transporter?.transporter_id as string | undefined) ?? undefined,
           awb: String(s.awb), courier: String(s.courier_code),
           lots: lines.map((l) => String(l.batch_number ?? l.finished_good_batch_id)),
@@ -244,7 +244,7 @@ export class LogisticsService {
           await tx`
             insert into sales.dispatch_document (dispatch_document_id, dispatch_id, sales_order_id, document_type, document_number, document_date,
                                                  amount, reference, notes, status, created_by, updated_by)
-            values (${uuidv7()}::uuid, ${dispatchId}::uuid, ${s.sales_order_id}::uuid, ${d.type}, ${d.documentNumber}, current_date,
+            values (${uuidv7()}::uuid, ${dispatchId}::uuid, ${s.sales_order_id}::uuid, ${d.type}, ${d.documentNumber}, ${indiaDay()}::date,
                     ${d.type === 'INVOICE' && d.fields.amount !== null ? String(d.fields.amount) : null}::numeric, ${String(s.shipment_no)},
                     ${[d.note, d.blanks.length ? `Not held: ${d.blanks.join(', ')}` : null].filter(Boolean).join(' ') || null}, 'ISSUED', ${principal.userId}, ${principal.userId})`;
         }

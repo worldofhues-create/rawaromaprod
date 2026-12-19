@@ -26,7 +26,7 @@
  * `procurement.vendor_credit_reason_master` (insert-if-missing, one fixed reason row).
  */
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PG_CLIENT, emitVendorQcRejected } from '@core/backend-kernel';
+import { PG_CLIENT, emitVendorQcRejected, indiaDay } from '@core/backend-kernel';
 import { drizzleExec } from '../floor-ops/floor-util.js';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql, TransactionSql } from 'postgres';
@@ -226,7 +226,7 @@ export class IncomingQcOutcomeService implements OnModuleInit, OnModuleDestroy {
     await tx`
       insert into procurement.vendor_credit_note
         (vendor_credit_note_id, vendor_id, grn_id, vendor_credit_reason_id, credit_note_number, credit_note_date, amount, status, created_by, updated_by)
-      values (${creditNoteId}, ${vendorId}, ${grnId}, ${reasonId ?? null}, ${creditNoteNumber}, current_date, ${amount}, 'DRAFT', ${SYSTEM_ACTOR}, ${SYSTEM_ACTOR})
+      values (${creditNoteId}, ${vendorId}, ${grnId}, ${reasonId ?? null}, ${creditNoteNumber}, ${indiaDay()}::date, ${amount}, 'DRAFT', ${SYSTEM_ACTOR}, ${SYSTEM_ACTOR})
     `;
     // BR-5: RAC OS Books takes the rejected quantity off what the three-way match counts as received, so a
     // bill for these goods is not paid in full. The rejection only, never the draft credit's amount.

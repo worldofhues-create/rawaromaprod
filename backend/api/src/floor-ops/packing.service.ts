@@ -16,7 +16,7 @@
  *                logistics station's queue.
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { assertNotHeld, assertNotMacerating, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { assertNotHeld, assertNotMacerating, indiaDay, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { drizzleExec, iso, UUID_RE } from './floor-util.js';
@@ -185,7 +185,7 @@ export class PackingService {
         title: unit.info.productName ?? unit.info.productCode ?? unit.info.skuCode ?? 'Product',
         lines: [
           ['Size', unit.info.packSize], ['Lot', unit.info.batchNumber], ['QC', 'APPROVED'],
-          ['Packed', new Date().toISOString().slice(0, 10)], ['Hazard', unit.info.hazard],
+          ['Packed', indiaDay() /* REV-7: India's day */], ['Hazard', unit.info.hazard],
         ],
         code: unitCode,
       },

@@ -16,7 +16,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Inject, Inj
 import { sql as dsql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, emitDebitNoteRaised, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, emitDebitNoteRaised, indiaDay, type AuthPrincipal } from '@core/backend-kernel';
 import * as inventorySchema from '@ra/data-inventory';
 import { GrnService } from '@ra/cluster-inventory';
 import { PolicyService, evaluateOrHold, shortfallFrom } from './policy-port.js';
@@ -141,7 +141,7 @@ export class ReceivingService {
 
       // The GRN, in the PO's own unit, through the existing service (savepoint inside this transaction).
       const grn = await new GrnService(tx as never).createGrn({
-        gateEntryId, purchaseOrderId: poId, vendorId: po.vendor as string, locationId: (gate.loc as string) ?? null, grnDate: new Date().toISOString().slice(0, 10),
+        gateEntryId, purchaseOrderId: poId, vendorId: po.vendor as string, locationId: (gate.loc as string) ?? null, grnDate: indiaDay(), // REV-7: the day in India, not the UTC day
         items: decided.lines.map((r, i) => {
           const pl = byId.get(r.poItemId)!, f = rates[r.poItemId]!.factor, src = input[i]!;
           return {
