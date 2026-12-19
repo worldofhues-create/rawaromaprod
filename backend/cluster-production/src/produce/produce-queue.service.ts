@@ -22,7 +22,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { bridge as bridgeContracts } from '@core/contracts';
-import { recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { recordProduceAlert, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { VaultApiClient } from '@ra/cluster-formula';
 import { PRODUCTION_DB, type ProductionDb } from '../production.tokens.js';
 
@@ -330,7 +330,7 @@ export class ProduceQueueService {
         const isNew = await recordProduceAlert(tx, {
           kind: 'overdue_requirement', severity: 'high',
           title: `Overdue: ${r.mapped_sku}${r.pack_size ? ` (${r.pack_size})` : ''}`,
-          detail: `${kg !== null ? `${kg} kg` : `${r.qty} ${r.uom}`} for ${refs} was needed by ${iso(r.needed_by).slice(0, 10)}`,
+          detail: `${kg !== null ? `${kg} kg` : `${r.qty} ${r.uom}`} for ${refs} was needed by ${indiaDay(new Date(iso(r.needed_by)))}`,
           roles: PRODUCE_ALERT_ROLES, refType: 'production_requirement', refId: r.id,
           dedupeKey: `overdue:${r.id}`,
         });

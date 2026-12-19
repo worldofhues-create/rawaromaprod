@@ -12,7 +12,7 @@
  */
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
-import { PG_CLIENT, recordProduceAlert, emitRequirementUnblocked } from '@core/backend-kernel';
+import { PG_CLIENT, recordProduceAlert, emitRequirementUnblocked, indiaDay } from '@core/backend-kernel';
 import { bridge as bridgeContracts } from '@core/contracts';
 import { PRODUCE_ALERT_ROLES } from '@ra/cluster-production';
 import { uuidv7 } from '@core/data-kernel';
@@ -374,7 +374,7 @@ export class ImporterService {
     const what = `${n.mappedSku ?? ''}${n.packSize ? ` (${n.packSize})` : ''}`;
     const qty = n.qtyKg ? `${Number(n.qtyKg)} kg` : `${n.qty ?? ''} ${n.uom ?? ''}`.trim();
     const orders = ImporterService.forWhom(n);
-    const due = (neededBy ?? (n.neededBy ? new Date(n.neededBy) : null))?.toISOString().slice(0, 10) ?? 'the agreed date';
+    const due = ((d) => (d ? indiaDay(d) : 'the agreed date'))(neededBy ?? (n.neededBy ? new Date(n.neededBy) : null));
     if (bridgeContracts.isHighValue(n.priorityReason, n.orderValueInr)) {
       const value = n.orderValueInr ? ` · ₹${Number(n.orderValueInr).toLocaleString('en-IN')}` : '';
       await recordProduceAlert(tx, {

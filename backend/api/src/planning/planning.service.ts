@@ -11,7 +11,7 @@ import { availableIn, stockPosition, unitOf } from '../inventory-view/stock-posi
 import { incomingSupply } from '../inventory-view/incoming-supply.js';
 import { evaluateSuppliers, supplierPerformanceFact } from '../facts/supplier-facts.js';
 import { Inject, Injectable } from '@nestjs/common';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
 
 @Injectable()
@@ -34,8 +34,8 @@ export class PlanningService {
              pv.vendor_id::text as "suggestedVendorId",
              pv.lead_time_days as "leadTimeDays",
              pv.min_order_qty::text as "minOrderQty",
-             current_date::text as today,
-             case when pv.lead_time_days is null then null else (current_date + pv.lead_time_days)::text end as "expectedBy",
+             ${indiaDay()}::date::text as today,
+             case when pv.lead_time_days is null then null else (${indiaDay()}::date + pv.lead_time_days)::text end as "expectedBy",
              m.material_code as "materialCode",
              m.material_name as "materialName",
              coalesce(m.reorder_level, m.min_stock, 0)::text as level,

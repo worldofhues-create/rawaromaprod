@@ -217,7 +217,7 @@ export class RuhFactsService {
          group by 1, 2),
       used as (select material_id, json_agg(json_build_object('qty', qty, 'uom', uom)) as parts from used_u group by 1),
       days as (
-        select ib.material_id, count(distinct date_trunc('day', t.transaction_dt))::int as days
+        select ib.material_id, count(distinct (t.transaction_dt at time zone 'Asia/Kolkata')::date)::int as days
           from inventory.inventory_transaction t
           join inventory.inventory_batch ib on ib.inventory_batch_id = t.inventory_batch_id
           left join inventory.inventory_transaction_type_master tt on tt.inventory_transaction_type_id = t.inventory_transaction_type_id

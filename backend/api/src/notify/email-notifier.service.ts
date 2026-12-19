@@ -15,7 +15,7 @@
  * sending domain and gives the role users real addresses, unset NOTIFY_TO and it delivers directly.
  */
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
 import { createHash, randomUUID } from 'node:crypto';
 import { EmailTransport } from './email-transport.service.js';
@@ -297,7 +297,7 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
   private async scan(): Promise<void> {
     if (this.scanning) return;
     this.scanning = true;
-    const day = new Date().toISOString().slice(0, 10);
+    const day = indiaDay(); // REV-7b: one digest per India day, not per UTC day
     try {
       // -- daily digests (one email/day/condition while the condition holds) --
       const low = ((await this.sql`select count(*)::int c from procurement.stock_requirement where status is null or upper(status) <> 'CLOSED'`) as Array<{ c: number }>)[0] ?? { c: 0 };
@@ -306,7 +306,7 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
           `${low.c} material(s) are below reorder level and need a purchase request.`, { openRequirements: low.c }, ['procurement', 'owner'],
           'Raise purchase requests for the short materials.', 'Stock planning');
       }
-      const exp = ((await this.sql`select count(*)::int c, min(expiry_date)::text soonest from inventory.rm_batch_master where expiry_date is not null and expiry_date <= (now() + interval '30 days')`) as Array<{ c: number; soonest: string | null }>)[0] ?? { c: 0, soonest: null };
+      const exp = ((await this.sql`select count(*)::int c, min(expiry_date)::text soonest from inventory.rm_batch_master where expiry_date is not null and expiry_date <= ${day}::date + 30`) as Array<{ c: number; soonest: string | null }>)[0] ?? { c: 0, soonest: null };
       if (exp.c > 0) {
         await this.condition(`expiry:${day}`, 'inventory.expiry', 'Expiry warning — RM batches expiring soon',
           `${exp.c} raw-material batch(es) expire within 30 days (soonest ${exp.soonest ?? '?'}). Use or quarantine them first (FEFO).`, { batchesExpiring: exp.c, soonest: exp.soonest }, ['warehouse', 'owner'],
@@ -319,7 +319,7 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       // stuck-PO/auto-approve/vendor-ack blocks further down: one missing table was silently
       // killing every real, working condition that runs after it in this function, every scan.
       try {
-        const doc = ((await this.sql`select count(*)::int c, min(expiry_date)::text soonest from platform.document_registry where status = 'ACTIVE' and expiry_date is not null and expiry_date <= (now() + interval '45 days')`) as Array<{ c: number; soonest: string | null }>)[0] ?? { c: 0, soonest: null };
+        const doc = ((await this.sql`select count(*)::int c, min(expiry_date)::text soonest from platform.document_registry where status = 'ACTIVE' and expiry_date is not null and expiry_date <= ${day}::date + 45`) as Array<{ c: number; soonest: string | null }>)[0] ?? { c: 0, soonest: null };
         if (doc.c > 0) {
           await this.condition(`docexpiry:${day}`, 'document.expiry', 'Document expiry — compliance docs lapsing soon',
             `${doc.c} document(s) (vendor licences / COAs / contracts) expire within 45 days (soonest ${doc.soonest ?? '?'}). Renew them before they lapse.`, { documentsExpiring: doc.c, soonest: doc.soonest }, ['admin', 'owner'],

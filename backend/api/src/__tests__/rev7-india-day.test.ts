@@ -73,9 +73,20 @@ const SCOPE = [
   'backend/api/src/prodfloor/lot-trace.service.ts',
   'backend/api/src/floor/floor-code.service.ts',
   'web/ws-mfg.js',
+  // REV-7b: everything else that read a business day (planning, RFQ, notifier, expiry and overdue reads,
+  // document numbers, money dates). The tests for these are in rev7b-india-day.test.ts.
+  'backend/cluster-production/src/produce/produce-plan.service.ts',
+  'backend/cluster-production/src/produce/produce-queue.service.ts',
+  'backend/api/src/automation/material-shortage.service.ts',
+  'backend/api/src/bridge/importer.service.ts',
+  'backend/api/src/floor/pipeline.ts',
+  'backend/api/src/notify/email-notifier.service.ts',
+  'backend/api/src/planning/planning.service.ts',
+  'backend/api/src/ruh/ruh-facts.service.ts',
+  'backend/api/src/ruh/ruh.contract.ts',
 ];
 
-test('guard: receiving, packing and logistics take no date from the UTC day or from the database session\'s zone', () => {
+test('guard: receiving, packing, logistics and (REV-7b) every other business day take no date from the UTC day or from the database session\'s zone', () => {
   const root = new URL('../../../../', import.meta.url);
   for (const f of SCOPE) {
     const src = readFileSync(new URL(f, root), 'utf8').split('\n')
@@ -83,5 +94,11 @@ test('guard: receiving, packing and logistics take no date from the UTC day or f
     assert.ok(!/new Date\(\)\.toISOString\(\)\.slice\(0, ?(7|10)\)/.test(src), `${f}: the UTC day`);
     assert.ok(!/\bcurrent_date\b/.test(src), `${f}: current_date is the session's day`);
     assert.ok(!/created_dt::date/.test(src), `${f}: a timestamp cast to a date in the session's zone`);
+    // REV-7b
+    assert.ok(!/\b\w+_dt::date/.test(src), `${f}: a timestamp cast to a date in the session's zone`);
+    assert.ok(!/\b(min|max)\([\w.]+\)::date/.test(src), `${f}: an aggregated timestamp cast to a date in the session's zone`);
+    assert.ok(!/date_trunc\('day'/.test(src), `${f}: a day boundary in the session's zone`);
+    assert.ok(!/(_date|expiry)\w* <=? \(?now\(\)/.test(src), `${f}: a date compared with the session's instant`);
+    assert.ok(f.startsWith('web/') || !/330 \* 60/.test(src), `${f}: a second India-day helper; use indiaDay from backend-kernel`);
   }
 });

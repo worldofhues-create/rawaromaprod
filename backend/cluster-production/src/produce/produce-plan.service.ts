@@ -28,7 +28,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { emitBridgeToRequirement, markRequirementBlocked, recordProduceAlert, type AuthPrincipal } from '@core/backend-kernel';
+import { emitBridgeToRequirement, markRequirementBlocked, recordProduceAlert, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { VaultApiClient } from '@ra/cluster-formula';
 import { PRODUCTION_DB, productionSchema, type ProductionDb } from '../production.tokens.js';
@@ -245,12 +245,12 @@ export class ProducePlanService {
       // BR-3: recorded on the requirement and, when the reason is new, told to RAC OS (gated, RAWPROD_BRIDGE_SEND).
       await markRequirementBlocked(tx, req.alembic_requirement_id, reason, BLOCK_MESSAGES[reason]!);
       const what = `${product.product_code ?? req.mapped_sku} (SKU ${req.mapped_sku}${req.pack_size ? `, ${req.pack_size}` : ''})`;
-      const day = new Date().toISOString().slice(0, 10);
+      const day = indiaDay(); // REV-7b: once per product per India day
       const kg = requirementKg(req.qty_kg, req.qty, req.uom);
       await recordProduceAlert(tx, {
         kind: 'formula_needed', severity: 'high',
         title: `Formula needed: ${what}`,
-        detail: `${BLOCK_MESSAGES[reason]}. ${kg !== null ? `${kg} kg` : `${req.qty} ${req.uom}`} is waiting, needed by ${new Date(req.needed_by).toISOString().slice(0, 10)}.`,
+        detail: `${BLOCK_MESSAGES[reason]}. ${kg !== null ? `${kg} kg` : `${req.qty} ${req.uom}`} is waiting, needed by ${indiaDay(new Date(req.needed_by))}.`,
         roles: FORMULA_ALERT_ROLES, refType: 'product', refId: product.product_id,
         dedupeKey: `formula_needed:${product.product_id ?? req.mapped_sku}:${day}`,
       });
@@ -259,7 +259,7 @@ export class ProducePlanService {
 
   /** Today's open (DRAFT) production plan, created when there is none. */
   private async todaysPlan(tx: Parameters<Parameters<ProductionDb['transaction']>[0]>[0], principal: AuthPrincipal): Promise<string> {
-    const today = new Date().toISOString().slice(0, 10);
+    const today = indiaDay(); // REV-7b: the night shift plans into today's plan, not yesterday's
     const existing = (await tx.select({ id: productionPlan.productionPlanId }).from(productionPlan)
       .where(and(eq(productionPlan.planDate, today), eq(productionPlan.status, 'DRAFT'))).limit(1))[0];
     if (existing) return existing.id;

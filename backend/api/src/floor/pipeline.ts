@@ -17,6 +17,7 @@
  *                   jobs stay where the rule put them.
  */
 import type { RankedJob, QueueJob } from './floor-queue.types.js';
+import { indiaDay } from '@core/backend-kernel';
 
 const DAY = 86_400_000;
 export const STAGES = ['PICK', 'VERIFY', 'MIX'] as const;
@@ -80,7 +81,7 @@ export function predictLate(jobs: PipelineJob[], m: Medians, qcDays: number | nu
     const floorDone = t;
     t += j.macerationDays * DAY + (qcDays ?? 0) * DAY;
     const parts = [`floor done in ${days(floorDone - now.getTime())} days`];
-    if (j.stockReadyAt) parts.push(`stock for ${j.waitingOn.join(', ') || 'it'} due ${j.stockReadyAt.slice(0, 10)}`);
+    if (j.stockReadyAt) parts.push(`stock for ${j.waitingOn.join(', ') || 'it'} due ${indiaDay(new Date(j.stockReadyAt))}`);
     if (j.macerationDays) parts.push(`${j.macerationDays} days maceration`);
     if (qcDays) parts.push(`${qcDays} days QC`);
     const promise = j.promiseDt ? Date.parse(j.promiseDt) : NaN;

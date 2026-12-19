@@ -13,6 +13,8 @@
  * Words on screen are operator words. Nothing here ever carries formula content: a Vault insight is
  * a count (vaultSafe() refuses anything else before it leaves this box).
  */
+import { indiaDay } from '@core/backend-kernel';
+
 export const RUH_SEVERITIES = ['info', 'suggest', 'warn', 'urgent'] as const;
 export type RuhSeverity = (typeof RUH_SEVERITIES)[number];
 export const SEVERITY_RANK: Readonly<Record<RuhSeverity, number>> = { info: 0, suggest: 1, warn: 2, urgent: 3 };
@@ -201,5 +203,6 @@ export function vaultSafe(s: C3Signal): C3Signal {
 
 export const plural = (n: number, one: string, many?: string) => `${n} ${n === 1 ? one : (many ?? `${one}s`)}`;
 export const round1 = (n: number) => Math.round(n * 10) / 10;
-export const ymd = (d: Date) => d.toISOString().slice(0, 10);
+/** REV-7b: the day a person reads is the day in India. */
+export const ymd = (d: Date) => indiaDay(d);
 export const hoursBetween = (a: Date, b: Date) => (b.getTime() - a.getTime()) / 3_600_000;

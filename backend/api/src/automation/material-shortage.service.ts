@@ -38,7 +38,7 @@ import { netQty, notTotalled } from '@core/data-kernel';
 import { stockPosition } from '../inventory-view/stock-position.js';
 import { incomingSupply } from '../inventory-view/incoming-supply.js';
 import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from '@nestjs/common';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql, TransactionSql } from 'postgres';
 import { AUTO_RFQ_ENABLED, AUTOMATION_POLL_MS, RULE, SYSTEM_ACTOR, autoNumberSuffix } from './automation.constants.js';
@@ -224,7 +224,7 @@ export async function raiseShortageTx(
       const rfqId = uuidv7();
       await tx`
         insert into procurement.rfq_master (rfq_id, rfq_number, purchase_request_id, rfq_date, status, created_by, updated_by)
-        values (${rfqId}, ${'RFQ-AUTO-' + autoNumberSuffix(rfqId)}, ${purchaseRequestId}, current_date, 'DRAFT', ${actor}, ${actor})
+        values (${rfqId}, ${'RFQ-AUTO-' + autoNumberSuffix(rfqId)}, ${purchaseRequestId}, ${indiaDay()}::date, 'DRAFT', ${actor}, ${actor})
       `;
       for (const item of items) {
         await tx`
