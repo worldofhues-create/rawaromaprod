@@ -111,10 +111,10 @@ export class ProducePlanService {
       throw new ConflictException(`This requirement is ${req.lifecycle_status}; only an accepted, open requirement can be planned.`);
     }
     // PROM-9: ALEMBIC holds it until the customer confirms a change to this product. Nothing is created.
-    if (req.customer_hold_reason) throw new PlanBlockedException('CUSTOMER_HOLD', BLOCK_MESSAGES.CUSTOMER_HOLD!);
+    if (req.customer_hold_reason) return this.refuse(req, 'CUSTOMER_HOLD');
 
     const kg = requirementKg(req.qty_kg, req.qty, req.uom);
-    if (kg === null || !(kg > 0)) throw new PlanBlockedException('QTY_NOT_IN_KG', BLOCK_MESSAGES.QTY_NOT_IN_KG!);
+    if (kg === null || !(kg > 0)) return this.refuse(req, 'QTY_NOT_IN_KG');
 
     const product = ((await this.db.execute(sql`
       select s.product_id::text, p.product_code, p.formula_id::text
@@ -123,7 +123,7 @@ export class ProducePlanService {
        where s.sku_code = ${req.mapped_sku}
        order by s.product_sku_id limit 1
     `)) as unknown as Array<{ product_id: string | null; product_code: string | null; formula_id: string | null }>)[0];
-    if (!product) throw new PlanBlockedException('UNKNOWN_SKU', BLOCK_MESSAGES.UNKNOWN_SKU!);
+    if (!product) return this.refuse(req, 'UNKNOWN_SKU');
     if (!product.formula_id) {
       await this.block(req, product, 'NO_FORMULA_LINK');
       throw new PlanBlockedException('NO_FORMULA_LINK', BLOCK_MESSAGES.NO_FORMULA_LINK!);
@@ -220,6 +220,19 @@ export class ProducePlanService {
     const f = labels.formulas.find((x) => x.formulaId === formulaId);
     if (!f?.approvedVersion) return null;
     return { formulaVersionId: f.approvedVersion.formulaVersionId, versionNumber: f.approvedVersion.versionNumber, formulaCode: f.formulaCode };
+  }
+
+  /**
+   * BR-3b: a refusal that is not about the formula (unknown SKU, customer hold, quantity not in kg) is
+   * recorded on the requirement and, when the code is new, told to RAC OS, exactly as a formula block is.
+   * These used to throw and record nothing, so RAC OS showed the order accepted and on its way while the
+   * floor showed it blocked. No alert here: Produce next and the setup checklist already say each of them.
+   * A requirement the factory rejected at arrival (REJECTED_MAPPING) is not sent through here: RAC OS
+   * already holds that rejection, and planning refuses it before this point.
+   */
+  private async refuse(req: RequirementRow, code: 'UNKNOWN_SKU' | 'CUSTOMER_HOLD' | 'QTY_NOT_IN_KG'): Promise<never> {
+    await this.db.transaction((tx) => markRequirementBlocked(tx, req.alembic_requirement_id, code, BLOCK_MESSAGES[code]!));
+    throw new PlanBlockedException(code, BLOCK_MESSAGES[code]!);
   }
 
   /** Records the block on the requirement and alerts the formula roles (once per product per day). */

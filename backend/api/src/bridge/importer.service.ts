@@ -12,7 +12,7 @@
  */
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
-import { PG_CLIENT, recordProduceAlert } from '@core/backend-kernel';
+import { PG_CLIENT, recordProduceAlert, emitRequirementUnblocked } from '@core/backend-kernel';
 import { bridge as bridgeContracts } from '@core/contracts';
 import { PRODUCE_ALERT_ROLES } from '@ra/cluster-production';
 import { uuidv7 } from '@core/data-kernel';
@@ -439,6 +439,7 @@ export class ImporterService {
       ...holdColumns(requirementHoldOf(p)),
       lastAppliedVersion: sql`${productionRequirement.lastAppliedVersion} + 1`,
     }).where(eq(productionRequirement.alembicRequirementId, env.aggregate.id));
+    if (requirementHoldOf(p) === null) await this.clearHoldBlock(tx, env.aggregate.id);
     if (before) await this.alertOnChange(tx, env, before);
     if (bridgeContracts.isHighValue(n.priorityReason, n.orderValueInr)) {
       const req = (await tx.select().from(productionRequirement)
@@ -452,6 +453,20 @@ export class ImporterService {
         }, null); // high value only: overdue after a change is the overdue sweep's job
       }
     }
+  }
+
+  /**
+   * BR-3b: RAC OS released its customer hold. A plan refused for that hold recorded CUSTOMER_HOLD as the
+   * requirement's block; left there, Produce next went on saying "Held by RAC OS" after the hold was gone,
+   * the auto-produce sweep waited out its retry, and RAC OS kept the order marked held. Only that block is
+   * cleared (another reason, a formula say, still stands), and RAC OS hears it cleared (gated, as BR-3).
+   */
+  private async clearHoldBlock(tx: Tx, requirementId: string): Promise<void> {
+    const cleared = (await tx.execute(sql`
+      update bridge.production_requirement set produce_block_reason = null, produce_blocked_at = null
+       where alembic_requirement_id = ${requirementId}::uuid and produce_block_reason = 'CUSTOMER_HOLD' and production_order_id is null
+      returning alembic_requirement_id`)) as unknown as unknown[];
+    if (cleared.length > 0) await emitRequirementUnblocked(tx, requirementId);
   }
 
   /**
