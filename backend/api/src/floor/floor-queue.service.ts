@@ -18,7 +18,7 @@
  */
 import { Inject, Injectable } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import { PolicyService, PolicyUnresolved } from '../policy/policy.service.js';
 import { mgToQty } from '@core/data-kernel';
 import { FloorCodeService, qtyToMg } from './floor-code.service.js';
@@ -145,7 +145,7 @@ export class FloorQueueService {
                -- FLOOR-QC-IN-1: the same lots the pick station will take (floor-station.service PICKABLE_LOTS).
                and upper(coalesce(rb.status, '')) not in ('QUARANTINE', 'REJECTED', 'HOLD')
                and not exists (select 1 from inventory.lot_hold h where h.subject_type = 'RM_LOT' and h.subject_id = ib.rm_batch_id and h.released_dt is null)
-               and (rb.expiry_date is null or rb.expiry_date >= current_date)`;
+               and (rb.expiry_date is null or rb.expiry_date >= ${indiaDay()}::date)`;
           const enough = lots.some((x) => (qtyToMg(x.qty, x.uom_code) ?? -1) >= Number(l.target_mg) && mgToQty(Number(l.target_mg), x.uom_code) !== null);
           if (!enough) waitingOn.push((await this.codes.codeFor(l.material_id))?.code ?? 'an uncoded line');
         }

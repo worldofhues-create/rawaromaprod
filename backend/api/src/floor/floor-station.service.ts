@@ -37,7 +37,7 @@
  */
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { BatchService, MixingService, PickingService, settleIssued, type IssuedSql } from '@ra/cluster-production';
 import { massFactorMg, mgToQty, qtyToMgExact, uuidv7 } from '@core/data-kernel';
 import { FloorCodeService, qtyToMg, codeText } from './floor-code.service.js';
@@ -183,7 +183,7 @@ const PICKABLE_LOTS = (sql: Sql | TransactionSql, materialId: string) => sql<{
      -- directed here: only the issue refused it, after the picker had walked to the bin.
      and upper(coalesce(rb.status, '')) not in ('QUARANTINE', 'REJECTED', 'HOLD')
      and not exists (select 1 from inventory.lot_hold h where h.subject_type = 'RM_LOT' and h.subject_id = ib.rm_batch_id and h.released_dt is null)
-     and (rb.expiry_date is null or rb.expiry_date >= current_date)
+     and (rb.expiry_date is null or rb.expiry_date >= ${indiaDay()}::date)
    order by rb.expiry_date asc nulls last, rb.created_dt asc, rb.batch_number asc nulls last`;
 
 @Injectable()
@@ -487,7 +487,7 @@ export class FloorStationService {
       await this.assertRunning(tx, j);
       const fc = await this.codes.codeFor(l.material_id);
       const [scan] = await tx<{ inventory_batch_id: string; material_id: string | null; rm_batch_id: string | null; expired: boolean; qty: string | null }[]>`
-        select ib.inventory_batch_id::text, ib.material_id::text, ib.rm_batch_id::text, coalesce(rb.expiry_date < current_date, false) as expired, ib.quantity_on_hand::text as qty
+        select ib.inventory_batch_id::text, ib.material_id::text, ib.rm_batch_id::text, coalesce(rb.expiry_date < ${indiaDay()}::date, false) as expired, ib.quantity_on_hand::text as qty
           from inventory.lot_barcode lb
           join inventory.inventory_batch ib on ib.inventory_batch_id = lb.inventory_batch_id
           left join inventory.rm_batch_master rb on rb.rm_batch_id = ib.rm_batch_id

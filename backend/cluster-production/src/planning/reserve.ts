@@ -19,6 +19,7 @@ import { BadRequestException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { massFactorMg, mgToQty, qtyToMgExact } from '@core/data-kernel';
 import { randomUUID } from 'node:crypto';
+import { indiaDay } from '@core/backend-kernel';
 
 export interface ReserveTx {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -82,7 +83,7 @@ async function pickableLotsLocked(tx: ReserveTx, materialId: string): Promise<Lo
        and upper(coalesce(inventory.rm_lot_qc_result(ib.rm_batch_id), '')) in ('ACCEPT', 'PASS', 'LEGACY_RELEASE')
        and upper(coalesce(rb.status, '')) not in ('QUARANTINE', 'REJECTED', 'HOLD')
        and not exists (select 1 from inventory.lot_hold h where h.subject_type = 'RM_LOT' and h.subject_id = ib.rm_batch_id and h.released_dt is null)
-       and (rb.expiry_date is null or rb.expiry_date >= current_date)
+       and (rb.expiry_date is null or rb.expiry_date >= ${indiaDay()}::date)
      order by rb.expiry_date asc nulls last, rb.created_dt asc, rb.batch_number asc nulls last, ib.inventory_batch_id
        for update of ib`);
 }

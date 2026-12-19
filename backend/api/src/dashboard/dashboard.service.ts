@@ -20,7 +20,7 @@
  * (`formula:actual:read`) now sees the code; everyone else keeps the same masking as before.
  */
 import { ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { VaultApiClient, type FormulaLabels, type FormulaLabelsQuery } from '@ra/cluster-formula';
 import type { Sql } from 'postgres';
 
@@ -518,7 +518,7 @@ export class DashboardService {
       sql`select count(*)::int c from production.production_qc where upper(result) in ('FAIL','HOLD')`,
       sql`select count(*)::int c from packaging.packaging_qc where upper(overall_result) = 'FAIL'`,
       sql`select count(*)::int c from procurement.stock_requirement where status is null or upper(status) <> 'CLOSED'`,
-      sql`select count(*)::int c from inventory.rm_batch_master where expiry_date is not null and expiry_date <= (now() + interval '30 days')`,
+      sql`select count(*)::int c from inventory.rm_batch_master where expiry_date is not null and expiry_date <= ${indiaDay()}::date + 30`,
     ]);
     const all = [
       { kind: 'approval', severity: 'med', title: 'Pending approvals', count: num(prPend[0]?.c) + num(poPend[0]?.c), sub: 'PRs + POs awaiting sign-off', for: ['admin', 'procurement'] },

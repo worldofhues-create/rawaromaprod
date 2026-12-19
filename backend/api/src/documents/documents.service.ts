@@ -12,7 +12,7 @@
  * parameter is bound as text (see body-fields.ts) and validated before it reaches Postgres.
  */
 import { BadRequestException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { BodyFields } from '../body-fields.js';
@@ -33,7 +33,7 @@ export class DocumentsService {
              entity_type as "entityType", entity_id as "entityId", reference_no as "referenceNo",
              source_url as "sourceUrl", file_name as "fileName", version, supersedes_id as "supersedesId",
              issue_date::text as "issueDate", expiry_date::text as "expiryDate",
-             case when expiry_date is not null then (expiry_date - current_date) end as "daysToExpiry",
+             case when expiry_date is not null then (expiry_date - ${indiaDay()}::date) end as "daysToExpiry",
              notes, status, created_dt as "createdDt"
         from platform.document_registry
        where (${id}::uuid is null or document_registry_id = ${id}::uuid)

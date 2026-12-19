@@ -11,7 +11,7 @@
  * an un-inspected batch used to count as sellable ATP — only an explicit FAIL zeroed it). Quantities net only within a single batch (each batch has one uom_id).
  */
 import { Inject, Injectable } from '@nestjs/common';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
 
 @Injectable()
@@ -45,7 +45,7 @@ export class FgStockService {
                    else greatest(0, coalesce(fg.produced_qty,0) - coalesce(d.dispatched,0) - coalesce(c.consumed,0) - coalesce(r.reserved,0)) end)::float as "availableQty",
              fg.manufacturing_date     as "manufacturingDate",
              fg.expiry_date            as "expiryDate",
-             case when fg.expiry_date is not null then (fg.expiry_date - current_date) end as "daysToExpiry",
+             case when fg.expiry_date is not null then (fg.expiry_date - ${indiaDay()}::date) end as "daysToExpiry",
              fg.status                 as "status"
       from packaging.finished_good_batch_master fg
       left join packaging.product_sku sku on sku.product_sku_id = fg.product_sku_id

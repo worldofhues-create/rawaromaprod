@@ -7,7 +7,7 @@
  */
 import { netQty, notTotalled, type QtyPart } from '@core/data-kernel';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import { PG_CLIENT } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
 
 @Injectable()
@@ -42,7 +42,7 @@ export class InventoryViewService {
              qc.overall_result           as "qcStatus",
              (ib.rm_batch_id is not null and upper(coalesce(qc.overall_result,'')) not in ('ACCEPT','PASS','LEGACY_RELEASE')) as "isBlocked",
              rb.expiry_date              as "expiryDate",
-             case when rb.expiry_date is not null then (rb.expiry_date - current_date) end as "daysToExpiry",
+             case when rb.expiry_date is not null then (rb.expiry_date - ${indiaDay()}::date) end as "daysToExpiry",
              coalesce(s.status_code, rb.status) as "status",
              coalesce(rb.expiry_date, 'infinity'::date)::text as "_e", (rb.batch_number is null) as "_n", coalesce(rb.batch_number, '') as "_b"
       from inventory.inventory_batch ib

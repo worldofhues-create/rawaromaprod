@@ -73,5 +73,16 @@ test('notifier: the daily digest at 01:30 on 1 December in India is the 1 Decemb
   assert.ok(!keys.some((k) => k.endsWith(':2026-11-30')), 'no key on the UTC day');
 });
 
+test('expiry: a lot expiring on 5 December reads 4 days to go at 01:30 on 1 December in India', async () => {
+  const rm = randomUUID(), material = randomUUID();
+  await sql()`insert into inventory.rm_batch_master (rm_batch_id, material_id, batch_number, status, expiry_date)
+              values (${rm}, ${material}, ${'REV7B-' + rm.slice(0, 6)}, 'ACTIVE', '2026-12-05')`;
+  await sql()`insert into inventory.inventory_batch (inventory_batch_id, rm_batch_id, material_id, quantity_on_hand, status)
+              values (${randomUUID()}, ${rm}, ${material}, 10, 'ACTIVE')`;
+  const rows = await at0130(() => new InventoryViewService(sql() as never).availability({ materialId: material }));
+  const row = rows.items[0] as unknown as { daysToExpiry: number };
+  assert.equal(Number(row.daysToExpiry), 4);
+});
+
 
 // The guard over these files lives with lane C's, in rev7-india-day.test.ts (one list, one rule).

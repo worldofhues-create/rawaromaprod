@@ -23,6 +23,7 @@ import type {
 } from '../cluster-inventory.dtos.js';
 import { ensure, paginate } from '../_helpers.js';
 import { BORN_STATUS, recordLotQcEvent, rmLotQcRefusal } from './lot-qc.js';
+import { indiaDay } from '@core/backend-kernel';
 
 const {
   rmBatchMaster,
@@ -78,8 +79,8 @@ export class BatchService {
       select b.rm_batch_id as "rmBatchId", b.batch_number as "batchNumber", b.supplier_lot_ref as "supplierLotRef", b.material_id as "materialId",
              b.received_qty as "receivedQty", b.manufacturing_date as "manufacturingDate", b.expiry_date as "expiryDate",
              case when b.expiry_date is null then null
-                  when b.expiry_date < now() then 'EXPIRED'
-                  when b.expiry_date <= now() + interval '30 days' then 'EXPIRING'
+                  when b.expiry_date < ${indiaDay()}::date then 'EXPIRED'
+                  when b.expiry_date <= ${indiaDay()}::date + 30 then 'EXPIRING'
                   else 'OK' end as "fefoFlag",
              b.storage_location_id as "storageLocationId", b.status as "status"
         from inventory.rm_batch_master b

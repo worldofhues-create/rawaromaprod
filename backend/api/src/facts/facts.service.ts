@@ -24,6 +24,7 @@ import { verifySignedBridgeRequest } from "../bridge/signed-request.js";
 import type { FactKind } from "./facts.contract.js";
 import { manufactureNext, readyDate } from "./manufacture-facts.js";
 import { supplierPerformanceFact } from "./supplier-facts.js";
+import { indiaDay } from '@core/backend-kernel';
 
 /** S3 security review item 5's windows (300 s old, 5 s future) and the single-use nonce now live
  *  in bridge/signed-request.ts, shared with the factory catalogue endpoint. */
@@ -547,7 +548,7 @@ export class FactsService {
     const deliveryLate = (await this.sql`
       select po.po_number as "poNumber", po.status,
              coalesce(ack.accepted_delivery_date, req.expected_delivery_date) as "dueDate",
-             (current_date - coalesce(ack.accepted_delivery_date, req.expected_delivery_date))::int as "daysLate",
+             (${indiaDay()}::date - coalesce(ack.accepted_delivery_date, req.expected_delivery_date))::int as "daysLate",
              ack.accepted_delivery_date is not null as "vendorCommitted"
         from procurement.purchase_order po
         left join lateral (
@@ -556,7 +557,7 @@ export class FactsService {
            order by a.acknowledged_dt desc nulls last limit 1) ack on true
         left join procurement.purchase_request req on req.purchase_request_id = po.purchase_request_id
        where upper(coalesce(po.status, '')) in ('APPROVED', 'ISSUED', 'ACKNOWLEDGED', 'PARTIALLY_RECEIVED')
-         and coalesce(ack.accepted_delivery_date, req.expected_delivery_date) < current_date
+         and coalesce(ack.accepted_delivery_date, req.expected_delivery_date) < ${indiaDay()}::date
          and not exists (select 1 from inventory.grn_master g
                           where g.purchase_order_id = po.purchase_order_id
                             and upper(coalesce(g.status, '')) not in ('CANCELLED', 'REJECTED'))

@@ -17,6 +17,7 @@
  * (`thresholds`), so the reader can see why a supplier is on the list.
  */
 import type { Sql, TransactionSql } from 'postgres';
+import { indiaDay } from '@core/backend-kernel';
 
 /** A supplier is a concern at or above these shares (basis points of its own records). */
 export const LATE_CONCERN_BPS = 2000; // 20 % of receipts late
@@ -55,10 +56,10 @@ export async function supplierPerformance(
   const receipts = await q<{ vendorId: string; receipts: number; onTime: number; late: number; noDueDate: number; lastReceiptDate: string | null }[]>`
     select coalesce(g.vendor_id, po.vendor_id)::text as "vendorId",
            count(*)::int as receipts,
-           count(*) filter (where due.d is not null and coalesce(g.grn_date, g.created_dt::date) <= due.d)::int as "onTime",
-           count(*) filter (where due.d is not null and coalesce(g.grn_date, g.created_dt::date) > due.d)::int as late,
+           count(*) filter (where due.d is not null and coalesce(g.grn_date, (g.created_dt at time zone 'Asia/Kolkata')::date) <= due.d)::int as "onTime",
+           count(*) filter (where due.d is not null and coalesce(g.grn_date, (g.created_dt at time zone 'Asia/Kolkata')::date) > due.d)::int as late,
            count(*) filter (where due.d is null)::int as "noDueDate",
-           max(coalesce(g.grn_date, g.created_dt::date))::text as "lastReceiptDate"
+           max(coalesce(g.grn_date, (g.created_dt at time zone 'Asia/Kolkata')::date))::text as "lastReceiptDate"
       from inventory.grn_master g
       join procurement.purchase_order po on po.purchase_order_id = g.purchase_order_id
       left join procurement.purchase_request pr on pr.purchase_request_id = po.purchase_request_id
@@ -93,7 +94,7 @@ export async function supplierPerformance(
          order by a.acknowledged_dt desc nulls last, a.created_dt desc limit 1) ack on true
      where po.vendor_id = any(${ids}::uuid[])
        and upper(coalesce(po.status, '')) in ('APPROVED', 'ISSUED', 'ACKNOWLEDGED', 'PARTIALLY_RECEIVED')
-       and coalesce(ack.accepted_delivery_date, pr.expected_delivery_date) < current_date
+       and coalesce(ack.accepted_delivery_date, pr.expected_delivery_date) < ${indiaDay()}::date
        and not exists (select 1 from inventory.grn_master g where g.purchase_order_id = po.purchase_order_id
                         and upper(coalesce(g.status, '')) not in ('CANCELLED', 'REJECTED'))
      group by 1`;
@@ -104,7 +105,7 @@ export async function supplierPerformance(
            count(*) filter (where v.r in ('PASS', 'PASSED', 'ACCEPT', 'ACCEPTED'))::int as passed,
            count(*) filter (where v.r in ('FAIL', 'FAILED', 'REJECT', 'REJECTED'))::int as failed,
            count(*) filter (where v.r = 'HOLD')::int as held,
-           max(v.at)::date::text as "lastInspectionDate"
+           (max(v.at) at time zone 'Asia/Kolkata')::date::text as "lastInspectionDate"
       from (
         select distinct on (rb.rm_batch_id)
                coalesce(g.vendor_id, po.vendor_id)::text as vendor_id,
@@ -194,7 +195,7 @@ export async function evaluateSuppliers(q: Sql | TransactionSql, materialId: str
         select qi.quoted_rate::text as rate, qo.quotation_date::text as quoted_on
           from procurement.quotation_items qi join procurement.quotations qo on qo.quotation_id = qi.quotation_id
          where qo.vendor_id = v.vendor_id and qi.material_id = vm.material_id and qi.quoted_rate is not null
-           and (qo.valid_until_date is null or qo.valid_until_date >= current_date)
+           and (qo.valid_until_date is null or qo.valid_until_date >= ${indiaDay()}::date)
            and upper(coalesce(qo.status, '')) not in ('REJECTED', 'CANCELLED', 'EXPIRED')
          order by qo.quotation_date desc nulls last, qo.created_dt desc limit 1) qt on true
       left join lateral (

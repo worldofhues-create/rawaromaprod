@@ -34,7 +34,7 @@ async function rows<T>(tx: BridgeEmitTx, q: unknown): Promise<T[]> {
   return Array.from((await tx.execute(q)) as unknown as T[]);
 }
 
-export interface ActiveHold { subjectType: LotHoldSubject; batchNumber: string | null; heldDt: string }
+export interface ActiveHold { subjectType: LotHoldSubject; batchNumber: string | null; heldDt: string; /** REV-7b: the day in India it was held */ heldDay: string }
 
 /**
  * The active hold that stops this batch, or null. A finished-goods batch is stopped by its own hold
@@ -53,15 +53,15 @@ export async function activeFinishedHold(
        where f.finished_good_batch_id = ${fg}::uuid`))[0]?.oil ?? null;
   }
   if (!fg && !oil) return null;
-  const r = (await rows<{ subject_type: LotHoldSubject; number: string | null; held: string }>(tx, sql`
-    select h.subject_type, coalesce(f.batch_number, ob.batch_number) as number, h.held_dt::text as held
+  const r = (await rows<{ subject_type: LotHoldSubject; number: string | null; held: string; held_day: string }>(tx, sql`
+    select h.subject_type, coalesce(f.batch_number, ob.batch_number) as number, h.held_dt::text as held, (h.held_dt at time zone 'Asia/Kolkata')::date::text as held_day
       from inventory.lot_hold h
       left join packaging.finished_good_batch_master f on h.subject_type = 'FG_BATCH' and f.finished_good_batch_id = h.subject_id
       left join production.oil_batch_master ob on h.subject_type = 'OIL_BATCH' and ob.oil_batch_id = h.subject_id
      where h.released_dt is null
        and ((h.subject_type = 'FG_BATCH' and h.subject_id = ${fg}::uuid) or (h.subject_type = 'OIL_BATCH' and h.subject_id = ${oil}::uuid))
      order by h.held_dt limit 1`))[0];
-  return r ? { subjectType: r.subject_type, batchNumber: r.number, heldDt: r.held } : null;
+  return r ? { subjectType: r.subject_type, batchNumber: r.number, heldDt: r.held, heldDay: r.held_day } : null;
 }
 
 /** Throws when the batch is on hold. `action` finishes the sentence "it cannot …". */
@@ -74,7 +74,7 @@ export async function assertNotHeld(
   if (!h) return;
   const what = h.subjectType === 'FG_BATCH' ? 'Finished-goods lot' : 'Oil batch';
   throw new ConflictException(
-    `${what} ${h.batchNumber ?? '(no number)'} is on hold (since ${h.heldDt.slice(0, 10)}). It cannot ${action} until QA releases the hold, with the evidence.`,
+    `${what} ${h.batchNumber ?? '(no number)'} is on hold (since ${h.heldDay}). It cannot ${action} until QA releases the hold, with the evidence.`,
   );
 }
 
