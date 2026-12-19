@@ -22,6 +22,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { bridge as contracts } from '@core/contracts';
+import { indiaDay } from '@core/backend-kernel';
 import { pickLinesMg, type PickLine, type VaultPort } from '@ra/cluster-formula';
 import { PlanningService } from '../../../cluster-production/src/planning/planning.service.js';
 import { ProducePlanService, PlanBlockedException } from '../../../cluster-production/src/produce/produce-plan.service.js';
@@ -121,7 +122,7 @@ test('created: plan item + run for the requirement\'s kg, pre-filled, linked, Pr
   const [item] = await testClient()`select i.formula_id::text, i.planned_qty::float, p.plan_date::text, p.status
                                       from production.production_plan_items i join production.production_plan p on p.production_plan_id = i.production_plan_id
                                      where i.production_plan_item_id = ${res.productionPlanItemId}`;
-  assert.deepEqual({ ...item }, { formula_id: p.formulaId, planned_qty: 75, plan_date: new Date().toISOString().slice(0, 10), status: 'DRAFT' });
+  assert.deepEqual({ ...item }, { formula_id: p.formulaId, planned_qty: 75, plan_date: indiaDay(), status: 'DRAFT' }); // REV-7b: the plan is for the day in India
   const [req] = await testClient()`select production_order_id::text from bridge.production_requirement where alembic_requirement_id = ${r.id}`;
   assert.equal(req!.production_order_id, res.productionOrderId);
 
