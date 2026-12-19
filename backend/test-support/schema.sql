@@ -3581,6 +3581,24 @@ create table if not exists inventory.stock_adjustment (
   created_by varchar(255), updated_by varchar(255)
 );
 
+-- FA-16: the stock count (packages/data-inventory/src/schema/stock.ts, created by db:push in production;
+-- missing from this harness until the blind count was tested).
+create table if not exists inventory.stock_audit (
+  stock_audit_id uuid primary key default gen_random_uuid(),
+  audit_code varchar(50), audit_type varchar(30), location_id uuid, audit_start_dt timestamptz, audit_end_dt timestamptz,
+  initiated_by uuid, approved_by uuid, approved_dt timestamptz, remarks text,
+  status varchar(30), created_dt timestamptz not null default now(), updated_dt timestamptz not null default now(),
+  created_by varchar(255), updated_by varchar(255)
+);
+create unique index if not exists stock_audit_code_uq on inventory.stock_audit (audit_code);
+create table if not exists inventory.stock_audit_details (
+  stock_audit_detail_id uuid primary key default gen_random_uuid(),
+  stock_audit_id uuid references inventory.stock_audit(stock_audit_id), material_id uuid, inventory_batch_id uuid, storage_location_id uuid,
+  system_qty numeric(18,4), counted_qty numeric(18,4), variance_qty numeric(18,4), uom_id uuid, counted_by uuid, counted_dt timestamptz, variance_reason text,
+  status varchar(30), created_dt timestamptz not null default now(), updated_dt timestamptz not null default now(),
+  created_by varchar(255), updated_by varchar(255)
+);
+
 -- IMPORT-RP-COST (scripts/migrations/2026-11-25-material-purchase-price.sql).
 create table if not exists procurement.material_purchase_price (
   material_purchase_price_id uuid primary key, material_id uuid not null, vendor_id uuid,

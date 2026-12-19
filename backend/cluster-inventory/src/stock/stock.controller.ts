@@ -79,6 +79,17 @@ export class StockController {
     return this.stock.createStockAudit(body, principal);
   }
 
+  // FA-16: a second person posts the count's variances as adjustments (each with its reason).
+  @Permissions('inventory:stock_adjustment:write')
+  @Post('v1/stock-audits/:id/post')
+  postStockAudit(
+    @Param('id') id: string,
+    @Body() body: { reasons?: Record<string, unknown>; reason?: unknown } | undefined,
+    @CurrentUser() principal: AuthPrincipal,
+  ) {
+    return this.stock.postStockAudit(id, body ?? {}, principal);
+  }
+
   /* ── stock_audit_details ────────────────────────────────────────────── */
 
   @Permissions('inventory:stock_audit_details:read')

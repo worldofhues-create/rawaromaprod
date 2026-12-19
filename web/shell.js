@@ -360,6 +360,20 @@
     '/v1/inventory-batches': ['rmBatchId', 'availableQty', 'reservedQty', 'status'],
     '/v1/inventory-availability': ['batchNumber', 'available', 'onHand', 'reserved', 'uom', 'unitNote', 'expiryDate', 'daysToExpiry'],
     '/v1/document-registry': ['title', 'documentType', 'entityType', 'expiryDate', 'daysToExpiry', 'version', 'status'],
+    // FA-16: a count is posted by a second person (never whoever counted), with the reason for the
+    // difference; the server reads the book, computes the variance and moves the stock.
+    '/v1/stock-audits': [
+      { label: 'Post the count', perm: 'inventory:stock_adjustment:write', tone: 'accent', when: function (r) { return UP(r.status) !== 'POSTED'; }, run: function (r) {
+        askForm({ title: 'Post count ' + (r.auditCode || ''), submit: 'Post the count', intro: 'Each line that differs from the book becomes a stock adjustment in your name. You cannot post a count you started or counted.',
+          fields: [{ n: 'reason', l: 'Why the stock differs (for lines with no reason of their own)', t: 'textarea' }],
+          onSubmit: function (v, fail, close) {
+            tunnel('/v1/stock-audits/' + r.stockAuditId + '/post', { method: 'POST', body: { reason: String(v.reason || '').trim() } }).then(function (res) {
+              if (res.status >= 400) { fail((res.json && res.json.error && res.json.error.message) || 'That did not go through. Try again.'); return; }
+              close(); toast('Count posted: ' + ((res.json && res.json.data && res.json.data.posted) || 0) + ' line(s) adjusted', 'good'); if (typeof loadView === 'function') loadView();
+            }).catch(function () { fail('Can\'t connect. Try again.'); });
+          } });
+      } }
+    ],
     '/v1/reorder-suggestions': ['materialCode', 'materialName', 'available', 'reorderLevel', 'shortage', 'uom', 'unitNote', 'suggestedVendor'],
     '/v1/login-history': ['when', 'who', 'how', 'result', 'ip'],
     '/v1/contacts': ['contactName', 'email', 'mobileNumber', 'status'],

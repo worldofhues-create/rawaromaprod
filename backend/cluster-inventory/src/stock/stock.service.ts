@@ -4,7 +4,7 @@
  * createStockAudit writes the audit header + its detail lines in one transaction. numeric →
  * String(n); timestamps → Date; date columns kept as ISO strings.
  */
-import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import type { AuthPrincipal } from '@core/backend-kernel';
 import { netQty, notTotalled, signOf, uuidv7 } from '@core/data-kernel';
@@ -40,7 +40,12 @@ export class StockService {
 
   /* ── stock_adjustment ───────────────────────────────────────────────── */
 
-  async createStockAdjustment(body: CreateStockAdjustment, principal: AuthPrincipal) {
+  async createStockAdjustment(body: CreateStockAdjustment, principal: AuthPrincipal, approvedBy: string | null = null) {
+    // FA-16: stock never moves without a reason on file, and nobody approves by typing a name: the
+    // client's `approvedBy` is ignored. An approver is recorded only when this service knows one (a
+    // count posted by a second person: postStockAudit passes that person).
+    const reason = typeof body.adjustmentReason === 'string' ? body.adjustmentReason.trim() : '';
+    if (!reason) throw new BadRequestException('Say why the stock is adjusted: an adjustment needs a reason.');
     // Ledger→balance: the adjustment qty (signed) is applied to the batch on-hand in the same
     // transaction, so a physical-count correction actually moves the stock figure.
     return this.db.transaction(async (tx) => {
@@ -52,9 +57,9 @@ export class StockService {
               inventoryBatchId: body.inventoryBatchId ?? null,
               adjustmentQty: body.adjustmentQty != null ? String(body.adjustmentQty) : null,
               uomId: body.uomId ?? null,
-              adjustmentReason: body.adjustmentReason ?? null,
+              adjustmentReason: reason,
               adjustmentDt: body.adjustmentDt ? new Date(body.adjustmentDt) : new Date(),
-              approvedBy: body.approvedBy ?? null,
+              approvedBy,
               status: 'ACTIVE',
               createdBy: principal.userId,
               updatedBy: principal.userId,
@@ -139,6 +144,18 @@ export class StockService {
 
   /* ── FLOW: stock_audit (+ details) create ───────────────────────────── */
 
+  /** FA-16: the book figure for a counted lot, read by the server at the moment of the count (locked so
+   *  a move in flight is judged before or after it, never half-way), and the variance computed exactly
+   *  in numeric. The client's systemQty, varianceQty and countedBy are never stored. */
+  private async blindLine(tx: Parameters<Parameters<InventoryDb['transaction']>[0]>[0], inventoryBatchId: string | null | undefined, countedQty: unknown) {
+    if (!inventoryBatchId || countedQty == null) return { systemQty: null as string | null, varianceQty: null as string | null };
+    const [r] = (await tx.execute(sql`
+      select quantity_on_hand::text as book, (${String(countedQty)}::numeric - coalesce(quantity_on_hand, 0))::text as variance
+        from inventory.inventory_batch where inventory_batch_id = ${inventoryBatchId} for update`)) as unknown as Array<{ book: string | null; variance: string }>;
+    if (!r) throw new NotFoundException(`No stock row ${inventoryBatchId} to count.`);
+    return { systemQty: r.book ?? '0', varianceQty: r.variance };
+  }
+
   async createStockAudit(body: CreateStockAudit, principal: AuthPrincipal) {
     return this.db.transaction(async (tx) => {
       const stockAuditId = uuidv7();
@@ -153,9 +170,9 @@ export class StockService {
               locationId: body.locationId ?? null,
               auditStartDt: body.auditStartDt ? new Date(body.auditStartDt) : null,
               auditEndDt: body.auditEndDt ? new Date(body.auditEndDt) : null,
-              initiatedBy: body.initiatedBy ?? principal.userId,
-              approvedBy: body.approvedBy ?? null,
-              approvedDt: body.approvedDt ? new Date(body.approvedDt) : null,
+              initiatedBy: principal.userId, // FA-16: who started it is who is signed in
+              approvedBy: null, // FA-16: approved only by posting it (postStockAudit), never by a typed name
+              approvedDt: null,
               remarks: body.remarks ?? null,
               status: 'ACTIVE',
               createdBy: principal.userId,
@@ -167,6 +184,7 @@ export class StockService {
 
       const details: (typeof stockAuditDetails.$inferSelect)[] = [];
       for (const d of body.details) {
+        const blind = await this.blindLine(tx, d.inventoryBatchId, d.countedQty);
         const row = ensure(
           (
             await tx
@@ -177,11 +195,11 @@ export class StockService {
                 materialId: d.materialId ?? null,
                 inventoryBatchId: d.inventoryBatchId ?? null,
                 storageLocationId: d.storageLocationId ?? null,
-                systemQty: d.systemQty != null ? String(d.systemQty) : null,
+                systemQty: blind.systemQty,
                 countedQty: d.countedQty != null ? String(d.countedQty) : null,
-                varianceQty: d.varianceQty != null ? String(d.varianceQty) : null,
+                varianceQty: blind.varianceQty,
                 uomId: d.uomId ?? null,
-                countedBy: d.countedBy ?? null,
+                countedBy: principal.userId,
                 countedDt: d.countedDt ? new Date(d.countedDt) : null,
                 varianceReason: d.varianceReason ?? null,
                 status: 'ACTIVE',
@@ -195,6 +213,43 @@ export class StockService {
       }
 
       return { stockAudit: audit, details };
+    });
+  }
+
+  /**
+   * FA-16: post a count's variances as stock adjustments. A second person's act: never whoever started
+   * the count or counted a line. Every line with a variance needs its reason (`reasons[detailId]`); each
+   * posts through createStockAdjustment (the one door: over-issue and reservation guards apply) with this
+   * person as the approver. All or nothing; a count is posted once.
+   */
+  async postStockAudit(stockAuditId: string, body: { reasons?: Record<string, unknown>; reason?: unknown }, principal: AuthPrincipal) {
+    const [a] = (await this.db.execute(sql`
+      select stock_audit_id::text as id, audit_code, initiated_by::text as by, created_by, status from inventory.stock_audit where stock_audit_id = ${stockAuditId}`)) as unknown as Array<{ id: string; audit_code: string | null; by: string | null; created_by: string | null; status: string | null }>;
+    if (!a) throw new NotFoundException('No such stock count.');
+    if (a.status === 'POSTED') throw new ConflictException('This count is already posted.');
+    const lines = (await this.db.execute(sql`
+      select stock_audit_detail_id::text as id, inventory_batch_id::text as lot, variance_qty::text as variance, uom_id::text as uom, counted_by::text as counted_by, variance_reason
+        from inventory.stock_audit_details where stock_audit_id = ${stockAuditId} order by stock_audit_detail_id`)) as unknown as Array<{ id: string; lot: string | null; variance: string | null; uom: string | null; counted_by: string | null; variance_reason: string | null }>;
+    if ([a.by, a.created_by, ...lines.map((l) => l.counted_by)].includes(principal.userId)) {
+      throw new ForbiddenException('A second person posts a count: not the person who started it or counted a line.');
+    }
+    const moves = lines.filter((l) => l.lot && l.variance !== null && Number(l.variance) !== 0);
+    const reasons = body?.reasons && typeof body.reasons === 'object' ? body.reasons : {};
+    // A line's own reason first (given now, or at the count), else the one reason given for the rest.
+    const all = typeof body?.reason === 'string' ? body.reason : '';
+    const why = (l: (typeof moves)[number]) => String(reasons[l.id] ?? l.variance_reason ?? all).trim();
+    const missing = moves.filter((l) => !why(l));
+    if (missing.length) throw new BadRequestException(`Give the reason for each line that differs from the book (${missing.length} without one).`);
+    return this.db.transaction(async (tx) => {
+      const [lock] = (await tx.execute(sql`select status from inventory.stock_audit where stock_audit_id = ${stockAuditId} for update`)) as unknown as Array<{ status: string | null }>;
+      if (lock?.status === 'POSTED') throw new ConflictException('This count is already posted.');
+      const svc = new StockService(tx as unknown as InventoryDb);
+      for (const l of moves) {
+        await svc.createStockAdjustment({ inventoryBatchId: l.lot, adjustmentQty: Number(l.variance), uomId: l.uom, adjustmentReason: `Count ${a.audit_code ?? a.id.slice(0, 8)}: ${why(l)}` } as never, principal, principal.userId);
+        await tx.execute(sql`update inventory.stock_audit_details set variance_reason = ${why(l)}, updated_by = ${principal.userId} where stock_audit_detail_id = ${l.id}`);
+      }
+      await tx.execute(sql`update inventory.stock_audit set status = 'POSTED', approved_by = ${principal.userId}, approved_dt = now(), updated_by = ${principal.userId} where stock_audit_id = ${stockAuditId}`);
+      return { stockAuditId, posted: moves.length };
     });
   }
 
@@ -223,20 +278,27 @@ export class StockService {
   /* ── stock_audit_details ────────────────────────────────────────────── */
 
   async createStockAuditDetail(body: CreateStockAuditDetail, principal: AuthPrincipal) {
+    // FA-16: a line added to a count is blind too, and never to a count already posted.
+    return this.db.transaction(async (tx) => {
+    if (body.stockAuditId) {
+      const [a] = (await tx.execute(sql`select status from inventory.stock_audit where stock_audit_id = ${body.stockAuditId} for update`)) as unknown as Array<{ status: string | null }>;
+      if (a?.status === 'POSTED') throw new ConflictException('This count is already posted: start a new count.');
+    }
+    const blind = await this.blindLine(tx, body.inventoryBatchId, body.countedQty);
     return ensure(
       (
-        await this.db
+        await tx
           .insert(stockAuditDetails)
           .values({
             stockAuditId: body.stockAuditId ?? null,
             materialId: body.materialId ?? null,
             inventoryBatchId: body.inventoryBatchId ?? null,
             storageLocationId: body.storageLocationId ?? null,
-            systemQty: body.systemQty != null ? String(body.systemQty) : null,
+            systemQty: blind.systemQty,
             countedQty: body.countedQty != null ? String(body.countedQty) : null,
-            varianceQty: body.varianceQty != null ? String(body.varianceQty) : null,
+            varianceQty: blind.varianceQty,
             uomId: body.uomId ?? null,
-            countedBy: body.countedBy ?? null,
+            countedBy: principal.userId,
             countedDt: body.countedDt ? new Date(body.countedDt) : null,
             varianceReason: body.varianceReason ?? null,
             status: 'ACTIVE',
@@ -246,6 +308,7 @@ export class StockService {
           .returning()
       )[0],
     );
+    });
   }
 
   async listStockAuditDetails(
