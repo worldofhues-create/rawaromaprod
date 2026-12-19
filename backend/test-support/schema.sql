@@ -4141,3 +4141,8 @@ create table if not exists bridge.staff_attendance (
 );
 create index if not exists staff_attendance_staff_day_idx on bridge.staff_attendance (staff_id, day, at desc);
 
+-- SYS-6b: scripts/migrations/2026-12-20-sys6b-worker-heartbeat.sql (the worker's last-loop stamp).
+create table if not exists platform.worker_heartbeat (
+  worker  varchar(40) primary key,
+  beat_at timestamptz not null default now()
+);

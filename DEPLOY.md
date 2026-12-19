@@ -17,6 +17,10 @@ but may not have deployed: `ProductionRequirementBlocked`, `ProductionRequiremen
 names. Set it only once the RAC OS release that accepts them (alembic lane/p1-f) is live in production, then
 restart both services. Details and payloads: `docs/bridge/EVENT_CONTRACT.md` (BR-3, BR-4, BR-5 section).
 
+The worker also stamps `platform.worker_heartbeat` every minute (SYS-6b); the public `GET /health` then carries
+`worker: { last_loop_at, age_s }`. An age well over 60 s means the worker is stopped or stuck. `status` stays `ok`
+while the API and database answer.
+
 ## The demo environment (lane D1)
 
 A SEPARATE RawProd deployment of the same release artifact, on its own database, paired with the

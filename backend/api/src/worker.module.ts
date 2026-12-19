@@ -46,6 +46,7 @@ import { ShelfModule } from './shelf/shelf.module.js';
 import { ProduceSweepModule } from './produce/produce-sweep.module.js';
 import { RuhWorkerModule } from './ruh/ruh.module.js';
 import { FloorOpsWorkerModule } from './floor-ops/floor-ops.module.js';
+import { WorkerHeartbeatModule } from './heartbeat/worker-heartbeat.module.js';
 
 @Module({
   imports: [
@@ -93,6 +94,8 @@ import { FloorOpsWorkerModule } from './floor-ops/floor-ops.module.js';
     RuhWorkerModule,
     // Lane pf-c: offline devices, stale print jobs, maceration alarms.
     FloorOpsWorkerModule,
+    // SYS-6b: the worker's last-loop stamp, shown (time and age only) on the public /health.
+    WorkerHeartbeatModule,
   ],
 })
 export class WorkerModule {}

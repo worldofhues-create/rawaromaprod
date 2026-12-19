@@ -1,6 +1,6 @@
 /**
- * BR-3, BR-4, BR-5, FA-15: RawProd's side of the four bridge contracts RAC OS built on lane/p1-f
- * (RAC OS docs/platform/17-cross-system-contracts.md 2.2a). Real Postgres.
+ * BR-3, BR-4, BR-5, FA-15, SYS-6b: RawProd's side of the four bridge contracts RAC OS built on lane/p1-f
+ * (RAC OS docs/platform/17-cross-system-contracts.md 2.2a), and the worker heartbeat. Real Postgres.
  *
  *   BR-3   a requirement planning refused tells RAC OS why (ProductionRequirementBlocked), once per new code,
  *          and that it cleared (ProductionRequirementUnblocked) when it is planned; version 1, outside the
@@ -11,6 +11,7 @@
  *          accept them yet: an unknown type parks, and holds that aggregate's later events behind it).
  *   FA-15  staff.attendance.changed is accepted like staff.access.revoked; a mixer RAC OS marks away today is
  *          not suggested and reads as unavailable; their open batch is flagged for reassignment, not moved.
+ *   SYS-6b the public /health carries the worker's last-loop time and its age, and nothing else new.
  */
 import { test, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +20,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import {
   bridgeSendOn, BRIDGE_SEND_ENV, BRIDGE_TYPES_AWAITING_RAC_OS, markRequirementBlocked, noteRequirementEta,
 } from '@core/backend-kernel';
+import { HealthController } from '../../../backend-kernel/src/health/health.controller.js';
 import { BLOCK_MESSAGES, PickingService, MixingService, BatchService } from '@ra/cluster-production';
 import { PlanningService } from '../../../cluster-production/src/planning/planning.service.js';
 import { ImporterService } from '../bridge/importer.service.js';
@@ -26,6 +28,7 @@ import { validateInboundPayload } from '../bridge/contract.js';
 import { sealSecret } from '../bridge/secret-box.js';
 import { signBody } from '../bridge/signing.js';
 import { etaOf, indiaDay } from '../produce/eta-signal-sweep.service.js';
+import { WorkerHeartbeatService } from '../heartbeat/worker-heartbeat.service.js';
 import { FloorCodeService } from '../floor/floor-code.service.js';
 import { FloorStationService } from '../floor/floor-station.service.js';
 import { GateService } from '../../../cluster-inventory/src/gate/gate.service.js';
@@ -314,6 +317,19 @@ test('FA-15: a mixer RAC OS marks away today is not suggested, reads unavailable
     await sql()`update iam.user_master set is_active = true where user_id::text = any(${others.map((o) => o.id)}::text[])`;
     await sql()`update production.floor_job set stage = 'DONE' where mixer_assigned_to in (${a}, ${b})`;
   }
+});
+
+/* ── SYS-6b ───────────────────────────────────────────────────────────────────────────────────────── */
+
+test('SYS-6b: /health shows the worker\'s last loop and its age, and nothing else new', async () => {
+  await new WorkerHeartbeatService(sql()).beat();
+  const h = await new HealthController(sql()).check();
+  assert.equal(h.status, 'ok');
+  assert.ok(h.worker, 'the worker field is there once a stamp exists');
+  assert.deepEqual(Object.keys(h.worker!).sort(), ['age_s', 'last_loop_at']);
+  assert.ok(Math.abs(Date.parse(h.worker!.last_loop_at) - Date.now()) < 60_000);
+  assert.ok(Number.isInteger(h.worker!.age_s) && h.worker!.age_s >= 0 && h.worker!.age_s < 60);
+  assert.deepEqual(Object.keys(h).sort(), ['at', 'deps', 'status', 'worker']);
 });
 
 /* ── on the wire ──────────────────────────────────────────────────────────────────────────────────── */
