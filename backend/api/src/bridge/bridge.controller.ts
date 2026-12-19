@@ -90,6 +90,15 @@ export class BridgeController {
     return result.body;
   }
 
+  /* BRIDGE-SCREEN: what the Platform console's Connection card shows -- on/off, the address, and
+   * whether a secret is held, never the secret. The same permission as the write: whoever may set
+   * the connection may see how it is set, and nobody else. */
+  @Permissions('platform:flag:write')
+  @Get('v1/bridge/config')
+  configStatus() {
+    return this.configAdmin.status();
+  }
+
   @Permissions('platform:flag:write')
   @Put('v1/bridge/config')
   async configure(

@@ -826,11 +826,49 @@
         mix.length ? h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Message']), h('th', {}, ['Sent']), h('th', {}, ['Delivered'])])]), h('tbody', {}, mix)]) : h('div', { class: 'empty' }, [h('h3', {}, ['Nothing sent in the last 24 hours'])])]));
       if (reasons.length) content.appendChild(h('div', { class: 'card' }, [h('div', { class: 'card-hd' }, [h('h2', {}, ['Held back, and why'])]),
         h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Reason']), h('th', {}, ['How many'])])]), h('tbody', {}, reasons.map(function (r) { return h('tr', {}, [h('td', { 'data-label': 'Reason' }, [String(r.reason)]), h('td', { 'data-label': 'How many' }, [String(r.count)])]); }))])]));
+      if (hasPerm('platform:flag:write')) content.appendChild(await connectionCard());
       if (b.inbound.parked) content.appendChild(await heldInCard());
       if (hasPerm('platform:flag:write')) content.appendChild(await heldBackCard());
     } catch (e) {
       content.innerHTML = ''; content.appendChild(notBuilt('Sales system link didn\'t load', e.message));
     }
+  }
+
+  /* BRIDGE-SCREEN: the connection itself (GET/PUT /v1/bridge/config). Before this card the address and
+   * the shared secret could only be set by an API call, so nobody could connect the link. Built like the
+   * Pick-to-light screen: the secret field is masked, never filled back in, and blank keeps the secret
+   * held; the server keeps it sealed, never returns it, and audits every save. */
+  async function connectionCard() {
+    var s = await api('/v1/bridge/config');
+    var on = h('select', { class: 'fld', style: 'width:100%' }, [
+      h('option', { value: 'on' }, ['On: send and receive updates']),
+      h('option', { value: 'off' }, ['Off: nothing is sent; updates wait here']),
+    ]);
+    on.value = s.enabled ? 'on' : 'off';
+    var url = h('input', { class: 'fld', style: 'width:100%', placeholder: 'The sales system\'s address for updates, starting https://', value: s.webhookUrl || '' });
+    var secret = h('input', { class: 'fld', style: 'width:100%', type: 'password', autocomplete: 'new-password', placeholder: s.hasSecret ? 'set — leave blank to keep' : 'at least 16 characters, the same as in the sales system' });
+    var err = h('div', { class: 'err', role: 'alert' });
+    var save = h('button', { class: 'btn p', onclick: async function () {
+      err.textContent = '';
+      var body = { enabled: on.value === 'on' };
+      if (url.value.trim()) body.webhookUrl = url.value.trim();
+      if (secret.value) body.hmacSecret = secret.value;
+      if (body.enabled && !body.webhookUrl) { err.textContent = 'Give the sales system\'s address before switching the link on.'; return; }
+      if (body.enabled && !s.hasSecret && !body.hmacSecret) { err.textContent = 'Give the shared secret before switching the link on.'; return; }
+      save.disabled = true;
+      try { await api('/v1/bridge/config', { method: 'PUT', body: body }); secret.value = ''; toast('Sales system link saved: ' + (body.enabled ? 'on' : 'off')); screenBridge(); }
+      catch (e) { err.textContent = e.message; save.disabled = false; }
+    } }, ['Save']);
+    var row = function (k, el) { return h('label', { style: 'display:flex;flex-direction:column;gap:5px;margin-bottom:12px' }, [h('span', { style: 'font:var(--w-med) var(--t-cap)/1 var(--font-ui);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)' }, [k]), el]); };
+    return h('div', { class: 'card' }, [
+      h('div', { class: 'card-hd' }, [h('h2', {}, ['Connection']), h('span', { class: 'n' }, [(s.enabled ? 'On' : 'Off') + ' · secret ' + (s.hasSecret ? 'held' : 'not set')])]),
+      h('div', { style: 'padding:0 var(--pad-card) var(--pad-card-btm);max-width:560px' }, [
+        h('p', { class: 't-cap' }, ['Every update between the factory and the sales system is signed with the shared secret. Set the same secret in the sales system\'s connector for RawProd.']),
+        row('Link', on), row('Sales system address (https)', url), row('Shared secret', secret), err,
+        h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [save]),
+        h('p', { class: 't-cap', style: 'margin-top:10px' }, ['Last set up ' + fmtDt(s.configuredAt) + '. The secret is stored locked and never shown again. Every change is kept in the audit log.']),
+      ]),
+    ]);
   }
 
   /* PL-1: updates FROM the sales system that were held back (GET /v1/bridge/inbound/parked, no
