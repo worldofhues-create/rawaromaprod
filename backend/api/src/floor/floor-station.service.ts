@@ -42,7 +42,7 @@ import { BatchService, MixingService, PickingService, settleIssued, type IssuedS
 import { massFactorMg, mgToQty, qtyToMgExact, uuidv7 } from '@core/data-kernel';
 import { FloorCodeService, qtyToMg, codeText } from './floor-code.service.js';
 import { clearAlert, raiseAlert } from '../floor-ops/floor-alerts.js';
-import { SCALE_READING_FRESH_MS } from '../floor-ops/scale.service.js';
+import { SCALE_PRECISION_MG, SCALE_READING_FRESH_MS } from '../floor-ops/scale.service.js';
 import { gramsText } from './lot-split.service.js';
 import { scanCode } from './scan-code.js';
 import { capability, isStage, placeJob, type Placement } from './station-queue.js';
@@ -89,6 +89,18 @@ export function withinToleranceMg(actualMg: number, targetMg: number, ppm: numbe
 /** Tolerance window in mg, rounded down so the window shown is never wider than the check. */
 export function toleranceMg(targetMg: number, ppm: number): number {
   return Number((BigInt(targetMg) * BigInt(ppm)) / 1_000_000n);
+}
+
+/**
+ * FA-8: the lines (1-based) whose tolerance window is finer than a floor scale can read. A 2 g line at
+ * 1 % has a 20 mg window and a floor scale reads to 100 mg: it can almost never verify there, and the
+ * floor used to fall back to signed typed weights. Such a job needs a `lab-scale` station at VERIFY.
+ * A window of exactly one floor step can verify (the reading lands on the target), so only a window
+ * strictly under the floor resolution counts. Integer mg; toleranceMg rounds down, like the check.
+ */
+export const LAB_SCALE = 'lab-scale';
+export function labScaleLines(lines: Array<{ targetMg: number; ppm: number }>): number[] {
+  return lines.flatMap((l, i) => (toleranceMg(l.targetMg, l.ppm) < SCALE_PRECISION_MG.floor ? [i + 1] : []));
 }
 
 /** mg → a decimal string in grams with 3 places (exact: 1 mg = 0.001 g). */
@@ -246,6 +258,10 @@ export class FloorStationService {
        where production_order_id = ${productionOrderId}`;
     const promise = opts.promiseDt ?? req?.needed_by ?? null;
     const ppm = defaultTolerancePpm();
+    // FA-8: a line too fine for a floor scale sends the job to a lab-scale station at VERIFY, added to
+    // whatever the request asked for there. No such station: the queue holds the job and says why.
+    const fine = labScaleLines(lines.map((l) => ({ targetMg: l.mg, ppm })));
+    if (fine.length) needs.VERIFY = [...new Set([...(needs.VERIFY ?? []), LAB_SCALE])].sort();
     const steps = [
       ...lines.map((l, i) => `Add line ${i + 1}: ${l.code}, the verified weight, in this order`),
       ...(opts.steps ?? []).map((s) => String(s).trim()).filter(Boolean),
@@ -288,7 +304,7 @@ export class FloorStationService {
       }
       // E090: the system queues the job at a pick station (or holds it, saying why).
       const station = placed(await placeJob(tx, jobId, principal.userId));
-      return { floorJobId: jobId, jobNo, lines: lines.length, steps: steps.length, promiseDt: promise, source, station };
+      return { floorJobId: jobId, jobNo, lines: lines.length, steps: steps.length, promiseDt: promise, source, station, labScaleLines: fine };
     }).catch(onFloor);
   }
 

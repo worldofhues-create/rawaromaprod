@@ -849,7 +849,9 @@
       if (!$('fl-po').value) { $('fl-nerr').textContent = 'Choose the run.'; return; }
       var r = await call('/v1/floor/jobs', { method: 'POST', body: { productionOrderId: $('fl-po').value, steps: steps, coverSuggestionId: ($('fl-cs') && $('fl-cs').value) || undefined } });
       if (r.status >= 400) { $('fl-nerr').textContent = err(r, 'The job was not opened.'); return; }
-      toast('On the floor as ' + data(r).jobNo, 'good'); loadView();
+      // FA-8: a line too fine for a floor scale is verified at a lab-scale station; say which lines.
+      var ls = data(r).labScaleLines || [];
+      toast('On the floor as ' + data(r).jobNo + (ls.length ? '. Line' + (ls.length > 1 ? 's ' : ' ') + ls.join(', ') + ' must be verified on a lab scale.' : ''), 'good'); loadView();
     };
   }
 
