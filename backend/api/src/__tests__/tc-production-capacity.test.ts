@@ -20,6 +20,8 @@ import { manufactureNext, readyDate } from '../facts/manufacture-facts.js';
 const sql = () => testClient();
 const DAY = 86_400_000;
 const NOW = new Date();
+/** The measures read the newest 50 finished jobs and QC approvals (cover.service.ts). */
+const SAMPLES = 50;
 const SECRET = 'tc-capacity-bridge-secret-' + 'x'.repeat(16);
 const MATERIAL_NAME = 'Capacity Test Secret Absolute';
 const admin = principal({ userId: '00000000-0000-7000-8000-0000000000e1', roles: ['admin'] });
@@ -32,19 +34,23 @@ before(async () => {
   process.env.BRIDGE_HMAC_KEK = Buffer.alloc(32, 5).toString('base64');
   policies = new PolicyService(sql());
   controller = new FactsController(new FactsService(sql(), bridgeDb()));
-  // Measured capacity: three finished floor jobs, one day per station, and two QC approvals two
-  // days after their batches were produced. Other files' jobs on this database may also count;
-  // the assertions below are relative to whatever was measured, never to a fixed figure.
-  // Both measures read only the NEWEST 50 rows, so these finish at NOW itself (this file's start):
-  // in a full run, other files' fixtures (finished "now", often with no pick or verify time) filled
-  // the 50 and pushed these out, leaving nothing measured and no suggestion or date at all.
-  for (let i = 0; i < 3; i++) {
+  // The floor queue's own default, as production has it from 2026-11-05-pfa-floor.sql (strict
+  // alternation). The test database is built from schema.sql, which seeds no policy, so without
+  // this the E024 on-floor job was HELD on a fresh database and only passed after some earlier
+  // file or run had published one.
+  await policies.publish('floor.queue', { rules: [], hasDefault: true, defaultValue: { mode: 'alternate' } }, 'E024: the production default', admin);
+  // Measured capacity: finished floor jobs at one day per station, and QC approvals two days after
+  // their batches were produced. Both measures are medians over the NEWEST 50 rows, so this seeds a
+  // full 50 of each, finishing at NOW itself (this file's start). With three, a full run failed:
+  // other files' fixtures finish within milliseconds, outnumbered these, and the medians came out
+  // 0 days, so no suggestion was made and a ready date equalled NOW instead of following it.
+  for (let i = 0; i < SAMPLES; i++) {
     const t0 = NOW.getTime() - 3 * DAY - i;
     await sql()`insert into production.floor_job (floor_job_id, job_no, production_order_id, material_pick_list_id, stage, created_dt, picked_dt, verified_dt, mixed_dt)
       values (${randomUUID()}, ${'TCM-' + randomUUID().slice(0, 8)}, ${randomUUID()}, ${randomUUID()}, 'DONE',
               ${new Date(t0).toISOString()}, ${new Date(t0 + DAY).toISOString()}, ${new Date(t0 + 2 * DAY).toISOString()}, ${new Date(t0 + 3 * DAY).toISOString()})`;
   }
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < SAMPLES; i++) {
     const ob = randomUUID(), produced = NOW.getTime() - 2 * DAY - i;
     await sql()`insert into production.oil_batch_master (oil_batch_id, production_order_id, batch_number, produced_dt) values (${ob}, ${randomUUID()}, ${'TCQ-' + randomUUID().slice(0, 8)}, ${new Date(produced).toISOString()})`;
     await sql()`insert into quality.batch_qc_round (oil_batch_id, round_no, qc_checkpoint_set_id, inspector_id, results, decision, reasons, policy_version, created_dt)
@@ -196,14 +202,22 @@ test('E024: an order on the floor reads the floor queue\'s own prediction; over 
   const p = await product();
   const po = randomUUID();
   await sql()`insert into production.production_order (production_order_id, order_qty, status) values (${po}, 10, 'INPROGRESS')`;
-  const ref = await demand(p.sku, 10, 1, po, 'ORD-E024F-' + randomUUID().slice(0, 6), 60);
+  // Promised ten years out: this test is about WHICH prediction an on-floor job reads and how it is
+  // worded, not about the floor being empty. In a full run other files leave ~75 open jobs on it, and
+  // at a measured day per station a 60-day promise is correctly predicted late.
+  const PROMISE_DAYS = 3650;
+  const ref = await demand(p.sku, 10, 1, po, 'ORD-E024F-' + randomUUID().slice(0, 6), PROMISE_DAYS);
   await sql()`insert into production.floor_job (floor_job_id, job_no, production_order_id, material_pick_list_id, stage, order_ref, promise_dt)
-    values (${randomUUID()}, ${'TCF-' + randomUUID().slice(0, 8)}, ${po}, ${randomUUID()}, 'VERIFY', ${ref}, ${new Date(NOW.getTime() + 60 * DAY).toISOString()})`;
-  const r = (await readyDate(sql(), ref, NOW))!;
+    values (${randomUUID()}, ${'TCF-' + randomUUID().slice(0, 8)}, ${po}, ${randomUUID()}, 'VERIFY', ${ref}, ${new Date(NOW.getTime() + PROMISE_DAYS * DAY).toISOString()})`;
+  // As of now, not NOW: the floor queue reads its policy as of the instant it is given, and the
+  // floor.queue default was published in before(), AFTER this file's NOW. Asked as of NOW, a fresh
+  // database had no policy in force yet and the job was held.
+  const at = new Date();
+  const r = (await readyDate(sql(), ref, at))!;
   assert.equal(r.stage, 'ON_FLOOR');
   // Station times are measured (before()), so the floor queue predicts a finish for the job.
   assert.equal(r.basis, 'floor_prediction', r.evidence);
-  assert.ok(Date.parse(r.readyBy!) > NOW.getTime());
+  assert.ok(Date.parse(r.readyBy!) > at.getTime());
   assert.match(r.evidence, /^On time: floor done in [\d.]+ days.*\(from \d+ measured jobs?\)\.$/);
   assert.equal(r.atRisk, false);
   const staffId = await boundCaller('production:production_order:read');
