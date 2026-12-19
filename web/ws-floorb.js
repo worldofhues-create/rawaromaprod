@@ -329,7 +329,10 @@
   }
   function dnSent(n, status) {
     var id = n.debitNoteId;
-    askForm({ title: 'Mark ' + n.debitNoteNumber + ' sent', submit: 'Mark sent', fields: [
+    // RP-DN-SEND: RawProd sends no email or message to vendors. Say so here, so "Mark sent" is never read
+    // as "the system sent it": the person sends it, then records how and to whom.
+    askForm({ title: 'Mark ' + n.debitNoteNumber + ' sent', submit: 'Mark sent',
+      intro: 'RawProd does not send debit notes to vendors. Send it yourself (email, WhatsApp, post or by hand), then record here how and to whom.', fields: [
       { n: 'via', l: 'How it was sent', t: 'select', opts: DN_VIA, req: true },
       { n: 'to', l: 'To whom (email, number or person)', req: true }],
       onSubmit: function (v, fail, close) {
