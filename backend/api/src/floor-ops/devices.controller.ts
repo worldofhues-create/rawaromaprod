@@ -7,6 +7,9 @@
  *   POST  /v1/devices/:id/pairing-code      a fresh code (re-pair)                  platform:device:write
  *   PATCH /v1/devices/:id {name,station,config}                                     platform:device:write
  *   POST  /v1/devices/:id/revoke            instant unpair, {reason}, step-up         platform:device:write
+ *   GET   /v1/devices/:id/calibrations      FA-9: a scale's calibrations + check-weights platform:device:read
+ *   POST  /v1/devices/:id/calibration {dueDate,certificateRef}                       platform:device:write
+ *   POST  /v1/devices/:id/check-weight {checkWeightMg,readMg}  daily check          production:floor_queue:read
  *   GET   /v1/floor/alerts?station=         open station alerts                     any signed-in person
  *   POST  /v1/floor/alerts/:id/ack                                                  any signed-in person
  *
@@ -22,6 +25,7 @@ import type { Sql } from 'postgres';
 import { DevicesService } from './devices.service.js';
 import { DisplayService } from './display.service.js';
 import { ackAlert } from './floor-alerts.js';
+import { listCalibrations, recordCalibration, recordCheckWeight } from './scale-calibration.js';
 
 @Controller('v1')
 export class DevicesController {
@@ -53,6 +57,27 @@ export class DevicesController {
 
   // Step-up: a revoke stops a station's kiosk, printer or scale at once, so the person must have
   // signed in within five minutes (RAC OS's relay maps the refusal to its own step-up ask).
+  // FA-9: a scale's calibration (certificate + next due date, entered by whoever runs devices) and its
+  // daily check-weight (done on the floor, so any floor-queue reader may record it). Entering the first
+  // calibration switches the refusal on for that scale: scale-calibration.ts.
+  @Permissions('platform:device:read')
+  @Get('devices/:id/calibrations')
+  calibrations(@Param('id', new ParseUUIDPipe()) id: string) {
+    return listCalibrations(this.sql, id);
+  }
+
+  @Permissions('platform:device:write')
+  @Post('devices/:id/calibration')
+  calibrate(@Param('id', new ParseUUIDPipe()) id: string, @Body() b: Record<string, unknown>, @CurrentUser() principal: AuthPrincipal) {
+    return recordCalibration(this.sql, id, { dueDate: b?.dueDate, certificateRef: b?.certificateRef }, principal, new Date());
+  }
+
+  @Permissions('production:floor_queue:read')
+  @Post('devices/:id/check-weight')
+  checkWeight(@Param('id', new ParseUUIDPipe()) id: string, @Body() b: Record<string, unknown>, @CurrentUser() principal: AuthPrincipal) {
+    return recordCheckWeight(this.sql, id, { checkWeightMg: b?.checkWeightMg, readMg: b?.readMg }, principal, new Date());
+  }
+
   @Permissions('platform:device:write')
   @FreshAuth(300)
   @Post('devices/:id/revoke')

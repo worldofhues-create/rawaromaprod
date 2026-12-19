@@ -2873,6 +2873,24 @@ create table if not exists platform.scale_reading (
 );
 create index if not exists scale_reading_device_idx on platform.scale_reading (device_id, read_at desc);
 
+-- FA-9 (scripts/migrations/2026-12-19-fa9-scale-calibration.sql)
+create table if not exists platform.scale_calibration (
+  scale_calibration_id uuid primary key default gen_random_uuid(),
+  device_id        uuid not null references platform.device_master (device_id),
+  kind             varchar(12) not null check (kind in ('CALIBRATION', 'CHECK_WEIGHT')),
+  due_date         date,
+  certificate_ref  varchar(120),
+  check_weight_mg  bigint check (check_weight_mg > 0),
+  read_mg          bigint check (read_mg > 0),
+  passed           boolean not null,
+  recorded_by      varchar(255) not null,
+  recorded_at      timestamptz not null default now(),
+  constraint scale_calibration_shape_chk check (
+    (kind = 'CALIBRATION' and due_date is not null and length(btrim(coalesce(certificate_ref, ''))) > 0)
+    or (kind = 'CHECK_WEIGHT' and check_weight_mg is not null and read_mg is not null))
+);
+create index if not exists scale_calibration_device_idx on platform.scale_calibration (device_id, kind, recorded_at desc);
+
 create table if not exists platform.floor_alert (
   floor_alert_id uuid primary key default gen_random_uuid(),
   kind           varchar(40)  not null,

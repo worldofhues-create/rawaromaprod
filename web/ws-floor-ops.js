@@ -172,7 +172,7 @@
       var cfg = x.config || {};
       return '<tr><td>' + escHtml(x.name) + '</td><td>' + escHtml((KINDS.filter(function (k) { return k[0] === x.kind; })[0] || [0, x.kind])[1]) + '</td><td>' + escHtml(x.station) + '</td><td>' + chip(tone, word) + '</td>' +
         '<td class="t-cap">' + escHtml([cfg.language, cfg.size, cfg.screen, cfg.resolutionMg ? cfg.resolutionMg + ' mg' : '', x.kind === 'scanner' ? symWords(cfg.symbologies) : '', x.agentVersion ? 'agent ' + x.agentVersion + (x.rendererVersion ? ', labels ' + String(x.rendererVersion).slice(0, 7) : '') : '', cfg.connection === 'usb_wedge' ? 'USB keyboard' : cfg.connection === 'bluetooth' ? 'Bluetooth' : cfg.connection === 'camera' ? 'Camera' : ''].filter(Boolean).join(' · ')) + '</td><td>' + escHtml(when(x.lastSeenAt)) + '</td>' +
-        '<td style="white-space:nowrap">' + (canWrite && x.status !== 'revoked' ? (x.kind === 'scanner' ? '' : btn('', 'New code', 'sm', ' data-code="' + x.deviceId + '"') + ' ') + btn('', 'Revoke', 'sm', ' data-revoke="' + x.deviceId + '"') : '') + '</td></tr>';
+        '<td style="white-space:nowrap">' + (x.kind === 'scale' && x.status !== 'revoked' ? (canWrite ? btn('', 'Calibration', 'sm', ' data-calib="' + x.deviceId + '"') + ' ' : '') + btn('', 'Check weight', 'sm', ' data-checkw="' + x.deviceId + '"') + ' ' : '') + (canWrite && x.status !== 'revoked' ? (x.kind === 'scanner' ? '' : btn('', 'New code', 'sm', ' data-code="' + x.deviceId + '"') + ' ') + btn('', 'Revoke', 'sm', ' data-revoke="' + x.deviceId + '"') : '') + '</td></tr>';
     });
     var form = canWrite ? card('Add a device', 'one station per device', '<form id="fo-add">' + grid([
       sel('fo-kind', 'Kind', KINDS, FV.kind || 'label_printer'), fld('fo-station', 'Station', 'placeholder="Packing 1" required'), fld('fo-name', 'Name', 'placeholder="Zebra ZD421" required'),
@@ -221,6 +221,26 @@
         var dev = (d.items || []).filter(function (x) { return x.deviceId === b.getAttribute('data-code'); })[0];
         var r = await call('/v1/devices/' + dev.deviceId + '/pairing-code', 'POST'); if (!r) return;
         FV.pair = pairBlock(dev, r); viewDevices(item, V);
+      });
+    });
+    // FA-9: a scale's calibration (certificate + next due date) and its daily check-weight. Once a scale
+    // has a calibration on file, its weights are refused when it is past due or has no passing check today.
+    V.querySelectorAll('[data-calib]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var a = await ask('Record the calibration', 'From the calibration certificate. Once recorded, this scale also needs a passing check-weight each day before its weights are accepted.', [{ n: 'certificateRef', l: 'Certificate number', req: true }, { n: 'dueDate', l: 'Next calibration due (YYYY-MM-DD)', req: true }], 'Record');
+        if (!a) return;
+        if (await call('/v1/devices/' + b.getAttribute('data-calib') + '/calibration', 'POST', { certificateRef: String(a.certificateRef || '').trim(), dueDate: String(a.dueDate || '').trim() })) { toast('Calibration recorded.', 'good'); viewDevices(item, V); }
+      });
+    });
+    V.querySelectorAll('[data-checkw]').forEach(function (b) {
+      b.addEventListener('click', async function () {
+        var W = window.RaWeight;
+        var a = await ask('Daily check-weight', 'Put the test weight on the scale. Enter the test weight and what the scale shows, both in grams.', [{ n: 'nominal', l: 'Test weight (g)', req: true }, { n: 'read', l: 'Scale shows (g)', req: true }], 'Record');
+        if (!a) return;
+        var nominal = W ? W.parseToMg(String(a.nominal || ''), 'g') : null, read = W ? W.parseToMg(String(a.read || ''), 'g') : null;
+        if (!nominal || !read) { toast('Enter both weights in grams, for example 100 or 100.01.', 'bad'); return; }
+        var r = await call('/v1/devices/' + b.getAttribute('data-checkw') + '/check-weight', 'POST', { checkWeightMg: nominal, readMg: read });
+        if (r) toast(r.passed ? 'Check-weight passed.' : 'Check-weight failed: the scale is off by more than one division. Its weights are refused until it passes.', r.passed ? 'good' : 'bad');
       });
     });
     V.querySelectorAll('[data-revoke]').forEach(function (b) {

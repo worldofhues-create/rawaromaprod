@@ -43,6 +43,7 @@ import { massFactorMg, mgToQty, qtyToMgExact, uuidv7 } from '@core/data-kernel';
 import { FloorCodeService, qtyToMg, codeText } from './floor-code.service.js';
 import { clearAlert, raiseAlert } from '../floor-ops/floor-alerts.js';
 import { SCALE_PRECISION_MG, SCALE_READING_FRESH_MS } from '../floor-ops/scale.service.js';
+import { scaleUnfitReason } from '../floor-ops/scale-calibration.js';
 import { gramsText } from './lot-split.service.js';
 import { scanCode } from './scan-code.js';
 import { capability, isStage, placeJob, type Placement } from './station-queue.js';
@@ -602,12 +603,15 @@ export class FloorStationService {
     const id = typeof ref === 'string' ? ref : '';
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException('A weight from the scale names its reading (scaleRef).');
     const [r] = await this.sql`
-      select sr.mg, sr.read_at > now() - (${SCALE_READING_FRESH_MS} * interval '1 millisecond') as fresh
+      select sr.device_id, sr.mg, sr.read_at > now() - (${SCALE_READING_FRESH_MS} * interval '1 millisecond') as fresh
         from platform.scale_reading sr join platform.device_master dm on dm.device_id = sr.device_id
        where sr.scale_reading_id = ${id}::uuid and sr.stable and dm.status <> 'revoked'`;
     if (!r) throw new BadRequestException('That scale reading was not found.');
     if (!r.fresh) throw new ConflictException('That scale reading is too old. Put it on the scale again.');
     if (Number(r.mg) !== mg) throw new ConflictException('The weight does not match the scale reading.');
+    // FA-9: a calibrated scale past due, or without a passing check-weight today, is not a scale source.
+    const unfit = await scaleUnfitReason(this.sql, String(r.device_id), new Date());
+    if (unfit) throw new ConflictException(unfit);
   }
 
   async verifyLine(jobId: string, lineId: string, body: { actualMg?: unknown; source?: string; scaleRef?: string; weightCheckId?: string }, principal: AuthPrincipal) {

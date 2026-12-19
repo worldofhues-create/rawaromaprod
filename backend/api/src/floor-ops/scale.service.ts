@@ -20,6 +20,7 @@ import type { Sql } from 'postgres';
 import type { PairedDevice } from './devices.types.js';
 import { FLOOR_CLOCK } from './floor.tokens.js';
 import { iso, systemClock, type Clock } from './floor-util.js';
+import { scaleUnfitReason } from './scale-calibration.js';
 
 export const SCALE_READING_FRESH_MS = 60 * 1000;
 /** FLOOR-FIX-4 (owner decision): lab and QC scales read to 0.01 g, floor scales to 0.1 g. Stored in mg. */
@@ -197,8 +198,11 @@ export class ScaleService {
     if (body.weightSource !== 'scale') throw new BadRequestException('weightSource must be scale or typed.');
     const id = typeof body.scaleReadingId === 'string' ? body.scaleReadingId : '';
     if (!/^[0-9a-f-]{36}$/i.test(id)) throw new BadRequestException('A weight from the scale names its reading (scaleReadingId).');
-    const [r] = await this.sql`select station, mg, read_at from platform.scale_reading where scale_reading_id = ${id}::uuid`;
+    const [r] = await this.sql`select device_id, station, mg, read_at from platform.scale_reading where scale_reading_id = ${id}::uuid`;
     if (!r) throw new BadRequestException('That scale reading was not found.');
+    // FA-9: a calibrated scale past due, or without a passing check-weight today, is not a scale source.
+    const unfit = await scaleUnfitReason(this.sql, String(r.device_id), this.clock());
+    if (unfit) throw new ConflictException(unfit);
     if (String(r.station) !== station) throw new ConflictException('That reading came from a scale at another station, not this station.');
     if (this.clock().getTime() - new Date(iso(r.read_at)!).getTime() > SCALE_READING_FRESH_MS) {
       throw new ConflictException('That scale reading is too old. Put it on the scale again.');
