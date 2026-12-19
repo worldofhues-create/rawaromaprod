@@ -36,8 +36,8 @@ const src = readFileSync(SHIP, 'utf8');
 const dirs: string[] = [];
 after(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
-const MAIN = 'i-04e7dc4e5edcc1ff7';
-const VAULT = 'i-0edad222a96eeed07';
+const MAIN = 'i-0cdd6aeb0989c2337';
+const VAULT = 'i-0a11a43e0682e1975';
 const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest('hex');
 
 function stub(bin: string, name: string, body: string) {
@@ -182,10 +182,10 @@ test('a dry run proves the commit locally and makes no AWS call of any kind: not
   assert.deepEqual(r.calls(), [], 'not a command to the box, not a status read, not an S3 or RDS call');
   assert.match(x.out, /unread\s+host lock .*dry run: the box was not asked\. --apply reads both locks and takes the ship lock/);
   assert.match(x.out, /dry run: production was not read\. The base is --base/);
-  assert.match(x.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: take the ship lock/);
-  assert.match(x.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: pg_dump -Fc of rawprod/);
-  assert.match(x.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: install [0-9a-f]{8}'s own deploy\.sh/);
-  assert.match(x.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: infra\/aws\/nginx\/install-static\.sh prod/);
+  assert.match(x.out, /WOULD RUN on i-0cdd6aeb0989c2337: take the ship lock/);
+  assert.match(x.out, /WOULD RUN on i-0cdd6aeb0989c2337: pg_dump -Fc of rawprod/);
+  assert.match(x.out, /WOULD RUN on i-0cdd6aeb0989c2337: install [0-9a-f]{8}'s own deploy\.sh/);
+  assert.match(x.out, /WOULD RUN on i-0cdd6aeb0989c2337: infra\/aws\/nginx\/install-static\.sh prod/);
   assert.match(x.out, /WOULD CHECK: https:\/\/rawfactory\.huecycle\.in\/health, https:\/\/rawplatform\.huecycle\.in\/health, https:\/\/rawvault\.huecycle\.in\/health/);
   assert.match(x.out, /VERDICT: DRY RUN PASSED/);
   // The local steps ran for real: install, typecheck, and the build the box runs, in a fresh worktree.
@@ -201,7 +201,7 @@ test('a dry run has to be told what production runs, or to have seen it: it refu
   const blank = { RAWPROD_DEPLOYED_SHA: '' };
   const noBase = r.run([r.head], blank);
   assert.notEqual(noBase.code, 0);
-  assert.match(noBase.out, /a dry run makes no AWS call, so it cannot ask i-04e7dc4e5edcc1ff7 what production runs/);
+  assert.match(noBase.out, /a dry run makes no AWS call, so it cannot ask i-0cdd6aeb0989c2337 what production runs/);
   assert.match(noBase.out, /--base <deployed sha>/);
   assert.equal(r.pnpm(), '', 'nothing was built against a base nobody named');
   // --offline is what a dry run already is. It is still accepted, and still cannot deploy.
@@ -254,7 +254,7 @@ test('--apply refuses while another ship holds the lock, names the holder and it
   r.reply('ship_lock', 'system=other role=main sha=0123abcd started=2026-11-12T08:00:00Z by=op@laptop');
   const x = r.run([r.head, '--apply']);
   assert.notEqual(x.code, 0);
-  assert.match(x.out, /REFUSED: the ship lock on i-04e7dc4e5edcc1ff7 is held: system=other role=main sha=0123abcd started=2026-11-12T08:00:00Z/);
+  assert.match(x.out, /REFUSED: the ship lock on i-0cdd6aeb0989c2337 is held: system=other role=main sha=0123abcd started=2026-11-12T08:00:00Z/);
   assert.match(x.out, /One deploy per host/);
   assert.match(x.out, /that lock was taken \d+ min ago\. A ship holds it for at most about 100 min, so this one is STALE unless a deploy is running/);
   assert.match(x.out, /ship\.sh --unlock --role main --apply/);
@@ -291,7 +291,7 @@ test('two ships that both saw a free lock: the one the box refuses stops before 
   r.reply('lock-take.out', 'REFUSED: the ship lock is held: system=other role=main sha=0123abcd started=2026-11-12T08:00:00Z by=op@laptop');
   const x = r.run([r.head, '--apply']);
   assert.notEqual(x.code, 0);
-  assert.match(x.out, /REFUSED: the ship lock is held: system=other.*One deploy per host\. Nothing on i-04e7dc4e5edcc1ff7 was changed/);
+  assert.match(x.out, /REFUSED: the ship lock is held: system=other.*One deploy per host\. Nothing on i-0cdd6aeb0989c2337 was changed/);
   assert.deepEqual(r.order(), ['status', 'lock-take'], 'no backup, no deploy, and no release of a lock that was never ours');
 });
 
@@ -388,14 +388,14 @@ test('--unlock is the manual override: it shows the lock, refuses while a deploy
   r.reply('ship_lock', 'system=rawprod role=main sha=dead started=2026-11-11T08:00:00Z by=gone@laptop');
   const dry = r.run(['--unlock']);
   assert.equal(dry.code, 0, dry.out);
-  assert.match(dry.out, /WOULD READ on i-04e7dc4e5edcc1ff7: \/run\/lock\/raw-host-ship\.lock/);
-  assert.match(dry.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: remove \/run\/lock\/raw-host-ship\.lock/);
+  assert.match(dry.out, /WOULD READ on i-0cdd6aeb0989c2337: \/run\/lock\/raw-host-ship\.lock/);
+  assert.match(dry.out, /WOULD RUN on i-0cdd6aeb0989c2337: remove \/run\/lock\/raw-host-ship\.lock/);
   assert.deepEqual(r.calls(), [], 'without --apply the box is not even read');
 
   r.reply('deploy_flock', 'held by alembic pid 42 since then');
   const busy = r.run(['--unlock', '--apply']);
   assert.notEqual(busy.code, 0);
-  assert.match(busy.out, /ship lock on i-04e7dc4e5edcc1ff7 : system=rawprod role=main sha=dead/);
+  assert.match(busy.out, /ship lock on i-0cdd6aeb0989c2337 : system=rawprod role=main sha=dead/);
   assert.match(busy.out, /the lock was taken \d+ min ago\..* STALE unless a deploy is running/);
   assert.match(busy.out, /a deploy is running .* The lock is not stale/);
   assert.deepEqual(r.order(), ['status'], 'nothing was removed');
@@ -589,8 +589,8 @@ test('--rollback without --apply says what it would do and asks AWS nothing', ()
   const x = r.run(['--rollback']);
   assert.equal(x.code, 0, x.out);
   assert.match(x.out, /The DATABASE does not move/);
-  assert.match(x.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: RAWPROD_ROLE=main \/usr\/local\/sbin\/rawprod-deploy --rollback/);
-  assert.match(x.out, /WOULD RUN on i-04e7dc4e5edcc1ff7: infra\/aws\/nginx\/install-static\.sh prod/);
+  assert.match(x.out, /WOULD RUN on i-0cdd6aeb0989c2337: RAWPROD_ROLE=main \/usr\/local\/sbin\/rawprod-deploy --rollback/);
+  assert.match(x.out, /WOULD RUN on i-0cdd6aeb0989c2337: infra\/aws\/nginx\/install-static\.sh prod/);
   assert.match(x.out, /VERDICT: DRY RUN: nothing was read and nothing was sent/);
   assert.deepEqual(r.calls(), []);
   assert.equal(r.pnpm(), '');
@@ -608,7 +608,7 @@ test('--rollback --apply after a finished deploy: lock, the wrapper\'s own rollb
   assert.equal(x.code, 0, x.out);
   assert.deepEqual(r.order(), ['status', 'lock-take', 'rollback', 'static', 'status', 'lock-release']);
   assert.match(x.out, /the last deploy finished: back is previous-sha/);
-  assert.match(x.out, /VERDICT: ROLLED BACK GREEN: [0-9a-f]{8} on i-04e7dc4e5edcc1ff7 \(main\), was [0-9a-f]{8}\. The database was not touched/);
+  assert.match(x.out, /VERDICT: ROLLED BACK GREEN: [0-9a-f]{8} on i-0cdd6aeb0989c2337 \(main\), was [0-9a-f]{8}\. The database was not touched/);
   assert.equal(r.pnpm(), '', 'a rollback builds nothing here');
 
   const sent = r.sent('rollback');
@@ -685,7 +685,7 @@ test('--rollback --apply refuses with nothing to go back to, under a held host, 
   held.reply('deploy_flock', 'held by alembic pid 4242 since 2026-11-12T08:00:00Z');
   const b = held.run(['--rollback', '--apply']);
   assert.notEqual(b.code, 0);
-  assert.match(b.out, /REFUSED: a deploy is running on i-04e7dc4e5edcc1ff7 right now/);
+  assert.match(b.out, /REFUSED: a deploy is running on i-0cdd6aeb0989c2337 right now/);
   assert.deepEqual(held.order(), ['status']);
 
   const red = rig();
@@ -846,10 +846,10 @@ test('rawprod-backup.sh: dump, read back, upload, one line for ship.sh, and the 
   const b = backupRig();
   const x = b.run();
   assert.equal(x.code, 0, x.err);
-  assert.match(x.out, /^rawprod-backup OK bucket=alembic-backups-859485559854-usw2 key=rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump bytes=600000 sha256=[0-9a-f]{64} entries=2 tables=1$/m);
+  assert.match(x.out, /^rawprod-backup OK bucket=alembic-backups-470779420292-ap-southeast-2 key=rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump bytes=600000 sha256=[0-9a-f]{64} entries=2 tables=1$/m);
   const c = b.calls();
   assert.ok(c.indexOf('pg_dump') < c.indexOf('pg_restore --list') && c.indexOf('pg_restore --list') < c.indexOf('aws s3 cp'), 'dump, read back, then upload');
-  assert.match(c, /aws s3 cp --only-show-errors --sse AES256 \S+ s3:\/\/alembic-backups-859485559854-usw2\/rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump/);
+  assert.match(c, /aws s3 cp --only-show-errors --sse AES256 \S+ s3:\/\/alembic-backups-470779420292-ap-southeast-2\/rawprod\/pg_dump\/\d{8}T\d{6}Z\.dump/);
   assert.doesNotMatch(`${x.out}${x.err}`, /not-a-real-secret/);
 });
 

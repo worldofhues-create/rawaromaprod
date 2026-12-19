@@ -103,13 +103,13 @@ SELF="$HERE/$(basename "${BASH_SOURCE[0]}")"
 TOOLS=$(cd "$HERE/../.." && pwd)                      # the checkout this script, the rule and the list come from
 REPO="${SHIP_REPO:-$TOOLS}"                           # the clone the commit is taken from
 
-MAIN_INSTANCE="${RAWPROD_MAIN_INSTANCE:-i-04e7dc4e5edcc1ff7}"
-VAULT_INSTANCE="${RAWPROD_VAULT_INSTANCE:-i-0edad222a96eeed07}"
-PROFILE="${AWS_PROFILE:-rawaroma}"
-REGION="${AWS_REGION:-us-west-2}"
+MAIN_INSTANCE="${RAWPROD_MAIN_INSTANCE:-i-0cdd6aeb0989c2337}"
+VAULT_INSTANCE="${RAWPROD_VAULT_INSTANCE:-i-0a11a43e0682e1975}"
+PROFILE="${AWS_PROFILE:-rac}"
+REGION="${AWS_REGION:-ap-southeast-2}"
 : "${AWS_USE_DUALSTACK_ENDPOINT:=true}"
 export AWS_USE_DUALSTACK_ENDPOINT
-BUCKET="${RAWPROD_BACKUP_BUCKET:-alembic-backups-859485559854-usw2}"
+BUCKET="${RAWPROD_BACKUP_BUCKET:-alembic-backups-470779420292-ap-southeast-2}"
 VAULT_DB_INSTANCE="${RAWPROD_VAULT_DB_INSTANCE:-vault-pg}"
 VAULT_PITR_MAX_AGE_S="${RAWPROD_VAULT_PITR_MAX_AGE_S:-900}"
 FACTORY_HOST="${RAWPROD_FACTORY_HOST:-rawfactory.huecycle.in}"
@@ -339,6 +339,10 @@ REMOTE
 }
 remote_backup() { remote_head
   printf 'BACKUP_B64=%q\nWANT_BACKUP_SHA256=%q\n' "$(base64 < "$TOOLS/infra/aws/backup/rawprod-backup.sh" | tr -d '\n')" "$(sha256_of "$TOOLS/infra/aws/backup/rawprod-backup.sh")"
+  # RP-SHIP-DEFAULTS: the bucket and region this laptop reads back from are the ones the box writes to.
+  # The box's own defaults named the account retired on 2 Dec, so an --apply dumped to a bucket it could
+  # not reach and the head-object read-back refused the deploy.
+  printf 'export RAWPROD_BACKUP_BUCKET=%q AWS_DEFAULT_REGION=%q\n' "$BUCKET" "$REGION"
   cat <<'REMOTE'
 install -d -m 755 /usr/local/lib/rawaroma
 tmp=$(mktemp)

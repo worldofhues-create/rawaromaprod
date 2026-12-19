@@ -15,10 +15,10 @@
 # database is not dumped here or anywhere: its restore point is RDS point-in-time recovery, which ship.sh
 # checks for `--role vault`.
 set -euo pipefail
-export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-us-west-2}"
+export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-ap-southeast-2}"
 export PGSSLROOTCERT="${PGSSLROOTCERT:-/etc/rawprod/rds-global-bundle.pem}" PGSSLMODE="${PGSSLMODE:-verify-full}"
 ENVFILE="${RAWPROD_BACKUP_ENVFILE:-/etc/rawprod/migrate.env}"
-BUCKET="${RAWPROD_BACKUP_BUCKET:-alembic-backups-859485559854-usw2}"
+BUCKET="${RAWPROD_BACKUP_BUCKET:-alembic-backups-470779420292-ap-southeast-2}"
 PREFIX="${RAWPROD_BACKUP_PREFIX:-rawprod/pg_dump}"
 # The dump of 2026-11-11 was 1.8 MB. Far below that is an empty or truncated archive, not a small one.
 MIN_BYTES="${RAWPROD_BACKUP_MIN_BYTES:-500000}"
