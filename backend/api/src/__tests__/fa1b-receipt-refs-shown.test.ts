@@ -123,3 +123,44 @@ test('the screens read the new fields: receiving history card, recall card, lot 
   const floor = readFileSync(join(root, 'web/ws-floor.js'), 'utf8');
   assert.match(floor, /x\.supplierCoaAbsentReason/);
 });
+
+/* NEW-RP-2: receiving history returned the newest 200 receipts and `nextCursor: null`, so older GRNs and
+ * their decisions vanished from the screen. Now a real keyset page, oldest pages reachable. */
+test('NEW-RP-2: receiving history pages by cursor, newest first, with no row lost or repeated', async () => {
+  const p = await po(1);
+  const ids: string[] = [];
+  for (let i = 0; i < 3; i++) {
+    const r = await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [
+      { poItemId: p.items[0], receivedBase: 1 * KG, checks: OK, supplierLotRef: 'SUP-' + i, certificateRef: 'COA-' + i },
+    ] }, receiver);
+    ids.push(r.receivingAuditId as string);
+  }
+  const one = await recv.listAudits({ purchaseOrderId: p.poId, limit: 2 });
+  assert.equal(one.items.length, 2);
+  assert.ok(one.nextCursor, 'a full page says there is more');
+  const two = await recv.listAudits({ purchaseOrderId: p.poId, limit: 2, cursor: one.nextCursor! });
+  assert.equal(two.items.length, 1);
+  assert.equal(two.nextCursor, null, 'the last page says so');
+  const seen = [...one.items, ...two.items].map((a) => (a as { receivingAuditId: string }).receivingAuditId);
+  assert.deepEqual(seen, [...ids].reverse(), 'newest first, each delivery once');
+  await assert.rejects(() => recv.listAudits({ cursor: 'not-a-cursor' }), /cursor/i);
+});
+
+test('NEW-RP-2: a date window narrows the history', async () => {
+  const p = await po(1);
+  await recv.submit({ gateEntryId: (await truck(p.poId, p.vendor)).gateEntryId, lines: [
+    { poItemId: p.items[0], receivedBase: 1 * KG, checks: OK, supplierLotRef: 'SUP-D', certificateRef: 'COA-D' },
+  ] }, receiver);
+  const today = new Date().toISOString().slice(0, 10);
+  assert.equal((await recv.listAudits({ purchaseOrderId: p.poId, from: today })).items.length, 1);
+  assert.equal((await recv.listAudits({ purchaseOrderId: p.poId, from: '2099-01-01' })).items.length, 0);
+  assert.equal((await recv.listAudits({ purchaseOrderId: p.poId, to: '2000-01-01' })).items.length, 0);
+  await assert.rejects(() => recv.listAudits({ from: '19-12-2026' }), /date/i);
+});
+
+test('NEW-RP-2: the PO view offers older deliveries from the page cursor', () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+  const floorb = readFileSync(join(root, 'web/ws-floorb.js'), 'utf8');
+  assert.match(floorb, /Show older deliveries/);
+  assert.match(floorb, /&cursor=' \+ encodeURIComponent\(/);
+});

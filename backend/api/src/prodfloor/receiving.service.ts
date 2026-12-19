@@ -211,11 +211,34 @@ export class ReceivingService {
     });
   }
 
-  async listAudits(opts: { purchaseOrderId?: string } = {}) {
-    const poId = opts.purchaseOrderId;
+  /** Receiving history, newest first. NEW-RP-2: a keyset page on (created_dt, receiving_audit_id), not
+   *  "the newest 200 and nothing more" -- after a few months the older GRNs and their decisions simply
+   *  vanished from the screen while a recall or vendor query still needed them. `from`/`to` are India
+   *  calendar days (YYYY-MM-DD), inclusive. Default page 50, at most 200. */
+  async listAudits(opts: { purchaseOrderId?: string; limit?: number; cursor?: string; from?: string; to?: string } = {}) {
+    const n = Math.min(Math.max(1, Math.floor(Number.isFinite(opts.limit) ? Number(opts.limit) : 50)), 200);
+    const where: string[] = [];
+    const params: unknown[] = [];
+    const bind = (v: unknown) => { params.push(v); return '$' + params.length; };
+    if (opts.purchaseOrderId) where.push(`a.purchase_order_id = ${bind(opts.purchaseOrderId)}::uuid`);
+    const day = (v: string | undefined, what: string) => {
+      if (v === undefined || v === '') return null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw new BadRequestException(`'${what}' is a date written YYYY-MM-DD.`);
+      return v;
+    };
+    const from = day(opts.from, 'from'), to = day(opts.to, 'to');
+    if (from) where.push(`a.created_dt >= (${bind(from)}::date::timestamp at time zone 'Asia/Kolkata')`);
+    if (to) where.push(`a.created_dt < ((${bind(to)}::date + 1)::timestamp at time zone 'Asia/Kolkata')`);
+    if (opts.cursor) {
+      const c = decodeAuditCursor(opts.cursor);
+      if (!c) throw new BadRequestException('That cursor is not one this list gave out. Start again from the first page.');
+      where.push(`(a.created_dt, a.receiving_audit_id) < (${bind(c.t)}::timestamptz, ${bind(c.id)}::uuid)`);
+    }
+    const lim = bind(n + 1);
     const rows = await this.sql.unsafe(
       `select a.receiving_audit_id::text as "receivingAuditId", a.purchase_order_id::text as "purchaseOrderId", p.po_number as "poNumber",
               a.delivery_no as "deliveryNo", a.final_delivery as "finalDelivery", a.scope, a.policy_explain as "policyExplain", a.created_dt as "createdDt",
+              a.created_dt::text as "_cursorT",
               g.grn_number as "grnNumber",
               (select json_agg(json_build_object('poItemId', l.purchase_order_item_id, 'decision', l.decision, 'unit', l.base_unit, 'acceptedBase', l.accepted_base::text,
                  'rejectedBase', l.rejected_base::text, 'excessHeldBase', l.excess_held_base::text, 'shortBase', l.short_base::text, 'overridden', l.overridden, 'explain', l.explain,
@@ -228,10 +251,31 @@ export class ReceivingService {
          from inventory.receiving_audit a
          left join procurement.purchase_order p on p.purchase_order_id = a.purchase_order_id
          left join inventory.grn_master g on g.grn_id = a.grn_id
-        ${poId ? 'where a.purchase_order_id = $1' : ''}
-        order by a.created_dt desc limit 200`,
-      (poId ? [poId] : []) as never[],
-    );
-    return { items: rows, nextCursor: null };
+        ${where.length ? 'where ' + where.join(' and ') : ''}
+        order by a.created_dt desc, a.receiving_audit_id desc
+        limit ${lim}`,
+      params as never[],
+    ) as unknown as Array<Record<string, unknown> & { _cursorT: string; receivingAuditId: string }>;
+    const more = rows.length > n;
+    const page = rows.slice(0, n);
+    const last = page[page.length - 1];
+    const items = page.map(({ _cursorT: _t, ...r }) => r);
+    // The cursor carries Postgres's own text for created_dt: a JS Date would drop the microseconds and
+    // the next page would repeat or skip a delivery saved in the same millisecond.
+    return { items, nextCursor: more && last ? encodeAuditCursor(last._cursorT, last.receivingAuditId) : null };
   }
+}
+
+/** NEW-RP-2: an opaque page cursor (the last row's created_dt text and id). */
+export function encodeAuditCursor(t: string, id: string): string {
+  return Buffer.from(JSON.stringify({ t, id }), 'utf8').toString('base64url');
+}
+export function decodeAuditCursor(c: string): { t: string; id: string } | null {
+  try {
+    const v = JSON.parse(Buffer.from(c, 'base64url').toString('utf8')) as { t?: unknown; id?: unknown };
+    if (typeof v.t !== 'string' || typeof v.id !== 'string') return null;
+    if (!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d+)?([+-]\d{2}(:?\d{2})?|Z)$/.test(v.t)) return null;
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v.id)) return null;
+    return { t: v.t, id: v.id };
+  } catch { return null; }
 }

@@ -246,11 +246,22 @@
   function recvHistoryHost(poId) {
     var box = document.createElement('div'); box.className = 'c12'; box.id = 'fb-rhist';
     box.innerHTML = '<div class="loading">Loading deliveries…</div>';
-    tunnel('/v1/prodfloor/receiving/audits?purchaseOrderId=' + encodeURIComponent(poId)).then(function (res) {
-      if (res.status >= 400) { box.innerHTML = errBox(err(res, 'Receiving history did not load.')); return; }
-      var items = data(res) || [];
-      box.innerHTML = card('Deliveries received on this PO', items.length ? recvHistoryRows(items) : '<p>Nothing received on this PO yet.</p>');
-    }).catch(function () { box.innerHTML = errBox('Can\'t connect. Try again.'); });
+    // NEW-RP-2: a page at a time, newest first; "Show older deliveries" follows the server's cursor.
+    var all = [];
+    function page(cursor) {
+      return tunnel('/v1/prodfloor/receiving/audits?purchaseOrderId=' + encodeURIComponent(poId) + (cursor ? '&cursor=' + encodeURIComponent(cursor) : '')).then(function (res) {
+        if (res.status >= 400) { box.innerHTML = errBox(err(res, 'Receiving history did not load.')); return; }
+        all = all.concat(data(res) || []);
+        var next = res.json && res.json.meta ? res.json.meta.cursor : null;
+        box.innerHTML = card('Deliveries received on this PO', all.length ? recvHistoryRows(all) : '<p>Nothing received on this PO yet.</p>');
+        if (next) {
+          var more = document.createElement('button'); more.type = 'button'; more.className = 'btn'; more.textContent = 'Show older deliveries';
+          more.onclick = function () { more.disabled = true; more.textContent = 'Loading…'; page(next); };
+          box.appendChild(more);
+        }
+      }).catch(function () { box.innerHTML = errBox('Can\'t connect. Try again.'); });
+    }
+    page(null);
     return box;
   }
   function recvRef(v, why) { return v ? esc(v) : (why ? '<span class="t-cap">None: ' + esc(why) + '</span>' : '<span class="t-cap">Not recorded</span>'); }

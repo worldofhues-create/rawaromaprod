@@ -28,7 +28,11 @@ export class ProdfloorController {
 
   @Permissions('inventory:grn_master:read')
   @Get('v1/prodfloor/receiving/audits')
-  audits(@Query('purchaseOrderId') po?: string) { return this.recv.listAudits({ purchaseOrderId: po }); }
+  audits(@Query('purchaseOrderId') po?: string, @Query('limit') limit?: string, @Query('cursor') cursor?: string,
+         @Query('from') from?: string, @Query('to') to?: string) {
+    // NEW-RP-2: a cursor page (`{ items, nextCursor }` -> data + meta.cursor), with an optional India-date window.
+    return this.recv.listAudits({ purchaseOrderId: po || undefined, limit: limit ? Number(limit) : undefined, cursor: cursor || undefined, from, to });
+  }
 
   @Permissions('inventory:grn_master:write')
   @Post('v1/prodfloor/receiving/audits')
