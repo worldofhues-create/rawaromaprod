@@ -979,6 +979,11 @@ export class FloorStationService {
    */
   async completeMix(jobId: string, principal: AuthPrincipal, output?: { outputMg?: unknown }) {
     const outputMg = output?.outputMg;
+    // FA-11: a floor screen loaded before this release still sends Mix finish with no weight. Refuse it
+    // (nothing is booked) and say how to get the new screen; never book zero or the inputs' weight.
+    if (outputMg === undefined || outputMg === null) {
+      throw new BadRequestException('This screen is out of date: reload the app (close and reopen it), then weigh the batch off the mixer and enter its weight. Nothing was booked.');
+    }
     if (typeof outputMg !== 'number' || !Number.isSafeInteger(outputMg) || outputMg <= 0) {
       throw new BadRequestException('Weigh the batch off the mixer and enter its weight: the batch is booked at what came out, not at what went in.');
     }

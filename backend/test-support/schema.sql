@@ -3599,8 +3599,8 @@ create table if not exists inventory.stock_adjustment (
   created_by varchar(255), updated_by varchar(255)
 );
 
--- FA-16: the stock count (packages/data-inventory/src/schema/stock.ts, created by db:push in production;
--- missing from this harness until the blind count was tested).
+-- FA-16: the stock count (packages/data-inventory/src/schema/stock.ts; production creates both tables in
+-- scripts/migrations/0006_inventory.sql, @target main). Missing from this harness until the blind count was tested.
 create table if not exists inventory.stock_audit (
   stock_audit_id uuid primary key default gen_random_uuid(),
   audit_code varchar(50), audit_type varchar(30), location_id uuid, audit_start_dt timestamptz, audit_end_dt timestamptz,

@@ -105,8 +105,24 @@ async function mixed(orderGrams = 1) {
 
 test('Mix finish without the weighed output is refused: the batch is booked at what came out', async () => {
   const job = await mixed();
-  await assert.rejects(() => raw.completeMix(job.floorJobId, mixerA, {} as never), /Weigh the batch/);
   await assert.rejects(() => raw.completeMix(job.floorJobId, mixerA, { outputMg: 20.5 } as never), /Weigh the batch/);
+  await assert.rejects(() => raw.completeMix(job.floorJobId, mixerA, { outputMg: 0 }), /Weigh the batch/);
+});
+
+test('an old cached screen that sends no output is told to update the app, and nothing is booked', async () => {
+  const job = await mixed();
+  await assert.rejects(() => raw.completeMix(job.floorJobId, mixerA, {} as never), /out of date.*reload/i);
+  // What the controller hands over for an old client's empty body: { outputMg: b?.outputMg }.
+  await assert.rejects(() => raw.completeMix(job.floorJobId, mixerA, { outputMg: undefined }), /out of date.*reload/i);
+  await assert.rejects(() => raw.completeMix(job.floorJobId, mixerA, { outputMg: null } as never), /out of date.*reload/i);
+  // Refused before anything was written: the job is still at MIX, nothing booked, no output on file.
+  const [j] = await testClient()`select stage, output_mg, input_mg from production.floor_job where floor_job_id = ${job.floorJobId}`;
+  assert.equal(j!.stage, 'MIX');
+  assert.equal(j!.output_mg, null);
+  assert.equal(j!.input_mg, null);
+  // The same job then finishes normally from an updated screen.
+  const done = await raw.completeMix(job.floorJobId, mixerA, { outputMg: 21_000 });
+  assert.equal(done.bookedMg, 21_000);
 });
 
 test('the batch is booked at its weighed output; input, output and yield are kept on the job', async () => {
