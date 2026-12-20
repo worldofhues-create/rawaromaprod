@@ -44,6 +44,8 @@ export interface StationRow {
   capabilities: string[];
   status: 'AVAILABLE' | 'UNAVAILABLE';
   status_reason: string | null;
+  /** FA-14: the people this station needs, a supervisor's setting; null = minimum not set. */
+  min_people?: number | null;
 }
 export interface StationLoad extends StationRow { queued: number }
 
@@ -102,7 +104,7 @@ export function chooseStation(stations: StationLoad[], stage: StationStage, need
 /** Every station of a stage with its open jobs counted (the job being placed is not counted). */
 export async function stageLoad(tx: Tx, stage: StationStage, exceptJobId: string | null): Promise<StationLoad[]> {
   const rows = await tx<(StationRow & { queued: number })[]>`
-    select s.floor_station_id::text, s.station_code, s.name, s.stage, s.capabilities, s.status, s.status_reason,
+    select s.floor_station_id::text, s.station_code, s.name, s.stage, s.capabilities, s.status, s.status_reason, s.min_people,
            (select count(*)::int from production.floor_job q
              where q.floor_station_id = s.floor_station_id and q.stage = s.stage
                ${exceptJobId ? tx`and q.floor_job_id <> ${exceptJobId}::uuid` : tx``}) as queued

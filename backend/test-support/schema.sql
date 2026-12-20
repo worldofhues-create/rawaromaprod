@@ -3824,6 +3824,15 @@ create table if not exists production.floor_station (
   constraint floor_station_unavailable_reason_chk check (status = 'AVAILABLE' or (status_reason is not null and btrim(status_reason) <> ''))
 );
 create index if not exists floor_station_stage_idx on production.floor_station (stage, status);
+-- FA-14: scripts/migrations/2026-12-20-fa14-station-min-people.sql (a station's minimum people, a supervisor's setting).
+alter table production.floor_station add column if not exists min_people integer;
+alter table production.floor_station add column if not exists min_people_by varchar(255);
+alter table production.floor_station add column if not exists min_people_dt timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'floor_station_min_people_chk') then
+    alter table production.floor_station add constraint floor_station_min_people_chk check (min_people is null or min_people between 1 and 50);
+  end if;
+end $$;
 
 alter table production.floor_job add column if not exists floor_station_id uuid references production.floor_station(floor_station_id);
 alter table production.floor_job add column if not exists station_needs jsonb not null default '{}'::jsonb;

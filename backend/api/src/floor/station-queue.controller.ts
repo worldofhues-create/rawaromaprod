@@ -26,7 +26,14 @@ export class StationQueueController {
   @Permissions('production:floor_job:write')
   @Post('v1/floor/stations')
   add(@Body() b: B, @CurrentUser() p: AuthPrincipal) {
-    return this.stations.addStation({ code: b?.code, name: b?.name, stage: b?.stage, capabilities: b?.capabilities }, p);
+    return this.stations.addStation({ code: b?.code, name: b?.name, stage: b?.stage, capabilities: b?.capabilities, minPeople: b?.minPeople }, p);
+  }
+
+  /** FA-14: the people a station needs (a whole number, or null for "minimum not set"); returns the day's staffing. */
+  @Permissions('production:floor_job:write')
+  @Put('v1/floor/stations/:id/min-people')
+  minPeople(@Param('id', ParseUUIDPipe) id: string, @Body() b: B, @CurrentUser() p: AuthPrincipal) {
+    return this.stations.setMinPeople(id, { minPeople: b?.minPeople }, p);
   }
 
   /** A reason is required; its queued jobs move to an eligible station of the stage, or are held. */

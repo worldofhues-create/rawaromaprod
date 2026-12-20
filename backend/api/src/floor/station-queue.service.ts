@@ -20,7 +20,9 @@
  *                    it can or cannot take the job, and the job's station history.
  *   board            production station by station: each station with its status, reason and queue
  *                    in the floor queue's own order, the held jobs of each stage, and the jobs of a
- *                    stage with no stations.
+ *                    stage with no stations. FA-14: and the day's staffing (shift-staffing.ts), so a
+ *                    floor planned too thin is said before a batch is stuck at mix.
+ *   setMinPeople     FA-14: the people a station needs, a supervisor's setting (null = not set).
  *
  * Job numbers, station codes and reasons only: no material, floor code, weight or share.
  */
@@ -29,6 +31,8 @@ import type { Sql } from 'postgres';
 import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { FloorQueueService } from './floor-queue.service.js';
+import { awayTodaySql } from './mixer-attendance.js';
+import { STAGE_ROLE, shiftStaffing, type Eligible } from './shift-staffing.js';
 import {
   STAGE_WORD, STATION_STAGES, cannotTake, capability, chooseStation, isStage, lockStage, needsFor, placeJob, stageLoad, stationEvent,
   type Placement, type StationRow, type StationStage,
@@ -50,8 +54,17 @@ function caps(v: unknown): string[] {
 
 const view = (s: StationRow & { queued?: number }) => ({
   floorStationId: s.floor_station_id, code: s.station_code, name: s.name, stage: s.stage, capabilities: s.capabilities,
-  status: s.status, reason: s.status_reason, ...(s.queued !== undefined ? { queued: s.queued } : {}),
+  status: s.status, reason: s.status_reason, minPeople: s.min_people ?? null, ...(s.queued !== undefined ? { queued: s.queued } : {}),
 });
+
+/** FA-14: a station's minimum people as entered: null/'' clears it (not set); else a whole number 1-50. */
+function minPeopleOf(v: unknown): number | null {
+  if (v === null || v === undefined || (typeof v === 'string' && v.trim() === '')) return null;
+  const n = typeof v === 'number' ? v : Number(String(v).trim());
+  if (!Number.isInteger(n)) throw new BadRequestException('The minimum people is a whole number, e.g. 2, or empty for not set.');
+  if (n < 1 || n > 50) throw new BadRequestException('The minimum people is at least 1 and at most 50; leave it empty for not set.');
+  return n;
+}
 
 @Injectable()
 export class StationQueueService {
@@ -62,7 +75,7 @@ export class StationQueueService {
 
   private async station(id: string): Promise<StationRow> {
     const [s] = await this.sql<StationRow[]>`
-      select floor_station_id::text, station_code, name, stage, capabilities, status, status_reason from production.floor_station where floor_station_id = ${id}`;
+      select floor_station_id::text, station_code, name, stage, capabilities, status, status_reason, min_people from production.floor_station where floor_station_id = ${id}`;
     if (!s) throw new NotFoundException('No such station.');
     return s;
   }
@@ -97,24 +110,52 @@ export class StationQueueService {
     return { items: out };
   }
 
-  async addStation(body: { code?: unknown; name?: unknown; stage?: unknown; capabilities?: unknown }, p: AuthPrincipal) {
+  async addStation(body: { code?: unknown; name?: unknown; stage?: unknown; capabilities?: unknown; minPeople?: unknown }, p: AuthPrincipal) {
     const code = text(body.code, 40).toUpperCase();
     if (!/^[A-Z0-9][A-Z0-9_.-]{0,39}$/.test(code)) throw new BadRequestException('Give the station a short code, e.g. MIX-2: letters, digits, _ . -.');
     const name = text(body.name, 120) || code;
     const stage = text(body.stage, 12).toUpperCase();
     if (!isStage(stage)) throw new BadRequestException('A station works one stage: PICK, VERIFY or MIX.');
     const capabilities = caps(body.capabilities);
+    const minPeople = minPeopleOf(body.minPeople);
     const id = uuidv7();
     await this.sql.begin(async (tx) => {
       await lockStage(tx, stage);
       const [dup] = await tx`select 1 from production.floor_station where station_code = ${code}`;
       if (dup) throw new ConflictException(`There is already a station ${code}.`);
-      await tx`insert into production.floor_station (floor_station_id, station_code, name, stage, capabilities, created_by)
-        values (${id}, ${code}, ${name}, ${stage}, ${capabilities}::text[], ${p.userId})`;
+      await tx`insert into production.floor_station (floor_station_id, station_code, name, stage, capabilities, created_by, min_people, min_people_by, min_people_dt)
+        values (${id}, ${code}, ${name}, ${stage}, ${capabilities}::text[], ${p.userId}, ${minPeople}, ${minPeople == null ? null : p.userId}, ${minPeople == null ? null : new Date().toISOString()}::timestamptz)`;
       await stationEvent(tx, { kind: 'STATION_ADDED', stationId: id, stage, reason: `${code} added to ${STAGE_WORD[stage]}${capabilities.length ? `, can do ${capabilities.join(', ')}` : ''}.`, bySystem: false, actor: p.userId });
     });
     const placed = await this.placeAll(await this.unplaced(stage), p.userId, `${code} was added.`);
     return { station: view(await this.station(id)), ...placed };
+  }
+
+  /** FA-14: how many people this station needs, entered by a supervisor. null/'' = minimum not set. */
+  async setMinPeople(id: string, body: { minPeople?: unknown }, p: AuthPrincipal) {
+    const minPeople = minPeopleOf(body.minPeople);
+    await this.station(id);
+    await this.sql`update production.floor_station set min_people = ${minPeople}, min_people_by = ${p.userId}, min_people_dt = clock_timestamp() where floor_station_id = ${id}`;
+    return { station: view(await this.station(id)), staffing: await this.staffing() };
+  }
+
+  /** FA-14: today's staffing against the stations' minimums (shift-staffing.ts holds the rule). */
+  async staffing() {
+    const stations = await this.sql<{ code: string; stage: StationStage; status: 'AVAILABLE' | 'UNAVAILABLE'; min_people: number | null }[]>`
+      select station_code as code, stage, status, min_people from production.floor_station order by station_code`;
+    // Eligible: the same rule the mixer suggestion reads (active, holds the role, not marked away today).
+    const people = await this.sql<{ role: string; id: string }[]>`
+      select distinct lower(r.role_code) as role, u.user_id::text as id
+        from iam.user_master u join iam.user_role_mapping urm on urm.user_id = u.user_id
+        join iam.role_master r on r.role_id = urm.role_id
+       where lower(r.role_code) in ${this.sql(Object.values(STAGE_ROLE))}
+         and coalesce(u.is_active, true) and upper(coalesce(u.status, 'ACTIVE')) = 'ACTIVE'
+         and coalesce(urm.status, 'ACTIVE') <> 'INACTIVE'
+         and not ${this.sql.unsafe(awayTodaySql('u.user_id'))}`;
+    const eligible: Eligible = { PICK: [], VERIFY: [], MIX: [] };
+    for (const stage of STATION_STAGES) eligible[stage] = people.filter((x) => x.role === STAGE_ROLE[stage]).map((x) => x.id);
+    const [open] = await this.sql<{ n: number }[]>`select count(*)::int as n from production.floor_job where stage <> 'DONE'`;
+    return shiftStaffing(stations.map((s) => ({ code: s.code, stage: s.stage, status: s.status, minPeople: s.min_people })), eligible, open?.n ?? 0);
   }
 
   async setUnavailable(id: string, body: { reason?: unknown }, p: AuthPrincipal) {
@@ -258,6 +299,6 @@ export class StationQueueService {
         unplaced: stations.length ? items.filter((i) => { const w = where.get(i.floorJobId); return !w?.held && !(w?.station && ids.has(w.station)); }).map(card) : [],
       });
     }
-    return { stages };
+    return { stages, staffing: await this.staffing() };
   }
 }

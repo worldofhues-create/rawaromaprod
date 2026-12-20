@@ -881,7 +881,20 @@
         '<span style="flex:1;min-width:200px;color:var(--ink-3)">' + esc(j.reason || j.why || '') + '</span>' +
         (sup ? btn('fl-mv-' + j.floorJobId, 'Move', 'sm', ' data-move="' + esc(j.floorJobId) + '" data-jobno="' + esc(j.jobNo) + '"') : '') + '</div>';
     };
-    V.innerHTML = (sup ? '<div style="margin-bottom:14px">' + btn('fl-st-add', 'Add a station', 'p', big()) + '</div>' : '') + d.stages.map(function (g) {
+    // FA-14: today's staffing against each station's minimum people (a supervisor's setting). A station
+    // with none set is named "minimum not set" and no warning is claimed for it.
+    var sf = d.staffing || { stages: [], warnings: [], notes: [] };
+    var roleWord = { picker: ['picker', 'pickers'], verifier: ['verifier', 'verifiers'], mixer: ['mixer', 'mixers'] };
+    var staffCard = '<div class="card" style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px"><b style="font-size:18px">Staffing today</b>' +
+      (sf.warnings.length ? '<div role="alert" style="display:flex;flex-direction:column;gap:6px">' + sf.warnings.map(function (w) { return '<div>' + chip('r', 'Too thin') + ' ' + esc(w) + '</div>'; }).join('') + '</div>' : '') +
+      sf.stages.map(function (g) {
+        var rw = roleWord[g.role] || [g.role, g.role + 's'];
+        return '<div>' + '<b>' + esc(word[g.stage] || g.stage) + '</b>: ' + (g.needed == null ? 'minimum not set' : 'needs at least ' + g.needed + (g.needed === 1 ? ' person' : ' people')) +
+          ', ' + g.eligible + ' ' + esc(g.eligible === 1 ? rw[0] : rw[1]) + ' eligible today' + (g.short ? ' ' + chip('r', g.short + ' short') : '') + '</div>';
+      }).join('') +
+      '<div style="color:var(--ink-3)">Eligible: holds the role, active, and not marked away today by RAW OS attendance.</div>' +
+      sf.notes.map(function (n) { return '<div style="color:var(--ink-3)">' + esc(n) + '</div>'; }).join('') + '</div>';
+    V.innerHTML = (sup ? '<div style="margin-bottom:14px">' + btn('fl-st-add', 'Add a station', 'p', big()) + '</div>' : '') + staffCard + d.stages.map(function (g) {
       return '<div class="card" style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px"><b style="font-size:18px">' + esc(word[g.stage] || g.stage) + '</b>' +
         (!g.stations.length ? '<div style="color:var(--ink-3)">No ' + esc((word[g.stage] || g.stage).toLowerCase()) + ' station is set up, so these jobs queue for the stage.</div>' + g.byStage.map(function (j, i) { return jobRow(j, i + 1); }).join('') : '') +
         g.stations.map(function (st) {
@@ -889,6 +902,8 @@
           return '<div style="border:1px solid var(--line);border-radius:12px;padding:12px">' +
             '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(st.code) + '<span>' + esc(st.name) + '</span>' + chip(up ? 'g' : 'r', up ? 'Available' : 'Unavailable') +
             (st.capabilities.length ? '<span style="color:var(--ink-3)">Can do ' + esc(st.capabilities.join(', ')) + '</span>' : '') +
+            '<span style="color:var(--ink-3)">' + (st.minPeople == null ? 'Minimum not set' : 'Needs at least ' + st.minPeople + (st.minPeople === 1 ? ' person' : ' people')) + '</span>' +
+            (sup ? btn('fl-st-min-' + st.floorStationId, 'Set minimum', 'sm', ' data-min="' + esc(st.floorStationId) + '" data-code="' + esc(st.code) + '" data-cur="' + esc(st.minPeople == null ? '' : st.minPeople) + '"') : '') +
             (sup ? (up ? btn('fl-st-dn-' + st.floorStationId, 'Mark unavailable', 'sm', ' data-down="' + esc(st.floorStationId) + '" data-code="' + esc(st.code) + '"')
               : btn('fl-st-up-' + st.floorStationId, 'Mark available', 'sm', ' data-up="' + esc(st.floorStationId) + '" data-code="' + esc(st.code) + '"')) : '') + '</div>' +
             (up ? '' : '<div style="margin-top:6px">' + esc(st.reason) + '</div>') +
@@ -903,14 +918,27 @@
     if (add) add.onclick = function () {
       askForm({ title: 'Add a station', submit: 'Add', intro: 'A station works one stage. Jobs that need nothing in particular can go to any station of their stage; a job that needs something (heated, a large vessel) goes only to a station that can do it.',
         fields: [{ n: 'code', l: 'Code', req: true, help: 'Short, e.g. MIX-2' }, { n: 'name', l: 'Name' }, { n: 'stage', l: 'Stage', t: 'select', req: true, opts: [['PICK', 'Pick'], ['VERIFY', 'Verify'], ['MIX', 'Mix']] },
-          { n: 'caps', l: 'What it can do (optional)', help: 'Comma separated, e.g. heated, large_vessel' }],
+          { n: 'caps', l: 'What it can do (optional)', help: 'Comma separated, e.g. heated, large_vessel' },
+          { n: 'minPeople', l: 'People it needs (optional)', t: 'number', help: 'At least this many people to run it. Empty: minimum not set, and no staffing warning is given for it.' }],
         onSubmit: async function (v, fail, close) {
           var caps = String(v.caps || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
-          var r = await call('/v1/floor/stations', { method: 'POST', body: { code: v.code, name: v.name, stage: v.stage, capabilities: caps } });
+          var r = await call('/v1/floor/stations', { method: 'POST', body: { code: v.code, name: v.name, stage: v.stage, capabilities: caps, minPeople: String(v.minPeople || '').trim() || null } });
           if (r.status >= 400) { fail(err(r, 'The station was not added.')); return; }
           close(); toast(data(r).station.code + ' added.', 'good'); again();
         } });
     };
+    // FA-14: a station's minimum people, entered by a supervisor; empty clears it (minimum not set).
+    V.querySelectorAll('[data-min]').forEach(function (b) { b.onclick = function () {
+      askForm({ title: 'People ' + b.getAttribute('data-code') + ' needs', submit: 'Save',
+        intro: 'The staffing card warns when the stations of a stage need more people than are eligible today. Leave it empty for minimum not set: no warning is given for this station.',
+        fields: [{ n: 'minPeople', l: 'At least this many people', t: 'number', value: b.getAttribute('data-cur') || '' }],
+        onSubmit: async function (v, fail, close) {
+          var r = await call('/v1/floor/stations/' + b.getAttribute('data-min') + '/min-people', { method: 'PUT', body: { minPeople: String(v.minPeople || '').trim() || null } });
+          if (r.status >= 400) { fail(err(r, 'The minimum was not saved.')); return; }
+          var o = data(r);
+          close(); toast(o.station.minPeople == null ? b.getAttribute('data-code') + ': minimum not set.' : b.getAttribute('data-code') + ' needs at least ' + o.station.minPeople + '.', o.staffing && o.staffing.thin ? 'bad' : 'good'); again();
+        } });
+    }; });
     V.querySelectorAll('[data-down]').forEach(function (b) { b.onclick = function () {
       askForm({ title: 'Take ' + b.getAttribute('data-code') + ' out', submit: 'Mark unavailable', tone: 'bad', intro: 'Its queued jobs move to another station of the same stage that can do what they need, with every step done kept. A job no station can take is held, with the reason, until one comes back.',
         fields: [{ n: 'reason', l: 'Why is it unavailable?', t: 'textarea', req: true }],
