@@ -4,7 +4,10 @@
  * packages/contracts/src/rac/*.ts are VERBATIM copies of ALEMBIC
  *   origin/lane/rac-codes @ f76b44a4 (2026-11-10): packages/domain/src/rac/{code,search,line,index}.ts
  * so RawProd's floor, vault, QC and label search rank and normalise exactly as the
- * storefront and the consoles do. The hashes below pin the copy: a hand edit here,
+ * storefront and the consoles do. RAW-NAME (2026-12-20): code.ts, line.ts, name.ts and
+ * search.ts re-copied from RAW OS origin/lane/g-raw @ 6f1e53411 (index.ts unchanged); they
+ * read both prefixes, RAC and RAW, as one code (`sameCode`, `currentCode`), which RawProd
+ * must do BEFORE RAW OS migration 2080 starts sending RAW codes. The hashes below pin the copy: a hand edit here,
  * or a change there that was not copied, fails this file. Update both in one release.
  *
  * What else crosses the bridge, and must NOT change with the codes (doc 17 §2.5):
@@ -22,14 +25,14 @@ import {
 
 const ROOT = new URL('../../../../', import.meta.url);
 const PINNED: Record<string, string> = {
-  'code.ts': '67c056238683af35f2a918b28eeb95c602c4eb2202ffafb42947f178118ae7d8',
+  'code.ts': '7d8ea3f16551f54178ab6b13416a7a664096d2e5c7f88d9ff632518472237bf2',
   'index.ts': '9d695129e8c3913d449fe19dbbef5a219f031048e37f9a9e32309143e2151cbd',
-  'line.ts': 'c44774fe6d901e8a23db36b908a443a1c696970fe0abf42c980d7097fe41bfb6',
-  'name.ts': '6a3257abb9c577542afe697a4a247a4dd0025d9568aef80ff3c5108175a116bb',
-  'search.ts': 'a40a3126ee4037f67fb86c54074ec1e51a897f9ae861490879f509e6cb942eff',
+  'line.ts': 'b985a602a016985f912723c2d7f446458ec7c870974c1632e3c737efa050effd',
+  'name.ts': '2cf2668293bf4f860a09af4421eea9588dd6756d164a3772cc7c7bf90e98338c',
+  'search.ts': 'e95e203c74a82215fb7ebb0930971a2b9fd06aa8a664c42ee878b3bd8af8e923',
 };
 
-test('RAC: the vendored module is byte-identical to RAC OS d4ded40f7 (R-0708)', () => {
+test('RAC: the vendored module is byte-identical to RAW OS origin/lane/g-raw 6f1e53411 (RAW-NAME)', () => {
   for (const [f, h] of Object.entries(PINNED)) {
     const got = createHash('sha256').update(readFileSync(new URL(`packages/contracts/src/rac/${f}`, ROOT))).digest('hex');
     assert.equal(got, h, `${f} drifted from ALEMBIC`);

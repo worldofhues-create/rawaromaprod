@@ -1,12 +1,12 @@
 /* NAMING-1, NAMING-3, I3 (LD-103, LD-187, LD-188; owner 7 Dec 2026): THE NAME A CUSTOMER OR USER SEES, FROM ONE FUNCTION.
  *
- *   line one   RAC Smoke & Pineapple                      "RAC" + the character + "&" + the opening
+ *   line one   RAW Smoke & Pineapple                      "RAW" + the character + "&" + the opening
  *   type       Fragrance oil                              from the category (`typeLine`)
  *   describe   Pineapple with a smoky finish.             from the same two elements, nothing else
  *   line two   Reference fragrance: Creed Aventus         digital surfaces only, approved + cleared
  *   compare    If you know Creed Aventus, the familiar elements here are pineapple and smoke.
- *   footnote   Raw Aroma Chem is not affiliated with or endorsed by <house>; ...
- *   line three Amber · Spicy · RAC 27 / 1156 · ALIKE 95%    accords (at most 3) · code · grade
+ *   footnote   Research-led Aroma Works is not affiliated with or endorsed by <house>; ...
+ *   line three Amber · Spicy · RAW 27 / 1156 · ALIKE 95%    accords (at most 3) · code · grade
  *
  * Every surface -- storefront, consoles, invoices, the digital copy of a label,
  * messages -- takes its product name from `displayName`. A surface that builds
@@ -77,7 +77,7 @@
  * (packages/contracts/src/rac), like code.ts, line.ts and search.ts.
  */
 import type { RacSurface } from "./line.ts";
-import { gradeLabel } from "./code.ts";
+import { gradeLabel, currentCode } from "./code.ts";
 
 export type RacNoteTier = "top" | "heart" | "base";
 
@@ -160,8 +160,13 @@ export interface RacDisplayOptions {
   readonly grade?: string | null;
 }
 
-export const RAC_PREFIX = "RAC ";
-export const HOUSE_NAME = "Raw Aroma Chem";
+/* RAW-NAME (owner, 20 Dec 2026): "replace all instances of RAC with RAW and Research-led Aroma Works, even in product
+   naming architecture". Line one begins RAW; a register name stored with the old "RAC " is read as RAW
+   (`registerName`), and RAC stays a search word for ever (search.ts). The export keeps its name: it is an
+   identifier, not text. */
+export const RAC_PREFIX = "RAW ";
+export const LEGACY_NAME_PREFIX = "RAC ";
+export const HOUSE_NAME = "Research-led Aroma Works";
 /* The categories that are fragrances: they carry notes and may carry a reference line. Materials, naturals,
    solvents, bases, fixatives, kits, decants and packaging carry neither. */
 export const FRAGRANCE_CATEGORIES: ReadonlySet<string> = new Set(["Oil", "RAW Original", "Attar", "Application oil"]);
@@ -185,10 +190,12 @@ export const LINE_TWO_LABEL = "Reference fragrance:";
 const squash = (s: unknown): string => String(s ?? "").replace(/\s+/g, " ").trim();
 const fold = (s: unknown): string => squash(s).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
-/* `RAC ` + the register name, exactly as stored: not re-cased, not shortened. */
+/* `RAW ` + the register name, exactly as stored: not re-cased, not shortened. A name stored with the old
+   prefix (`RAC Ambergris`) reads `RAW Ambergris` (RAW-NAME). */
 export function registerName(name: string): string {
   const n = squash(name);
-  return n.startsWith(RAC_PREFIX) ? n : RAC_PREFIX + n;
+  if (n.startsWith(RAC_PREFIX)) return n;
+  return RAC_PREFIX + (n.startsWith(LEGACY_NAME_PREFIX) ? n.slice(LEGACY_NAME_PREFIX.length) : n);
 }
 
 /* Casing is decided WORD BY WORD. A word written all in lower case reads
@@ -324,7 +331,7 @@ function stepNames(p: RacNameProduct): Step[] | NotNamed {
   if (!at.length) return { reason: "too_few_elements" };
   while (at.length < LADDER.length) at.push(at[at.length - 1]!);
   const last = at[at.length - 1]!;
-  const code = squash(p.code);
+  const code = squash(currentCode(p.code)); /* RAW-NAME: the printed form, whichever prefix the row holds */
   at.push(code ? { name: `${last.name}${DOT}${code}`, pair: last.pair } : last);
   return at;
 }
@@ -472,7 +479,7 @@ function lineThree(p: RacNameProduct, opts: RacDisplayOptions): string | null {
   if (opts.surface === "label") return null;
   const accords = lineThreeAccords(p);
   const grade = opts.grade ? gradeLabel(String(opts.grade)) : "";
-  const parts = [...accords, squash(p.code), grade].filter(Boolean);
+  const parts = [...accords, squash(currentCode(p.code)), grade].filter(Boolean); /* RAW-NAME: RAW, never a stored RAC */
   return parts.length ? parts.join(DOT) : null;
 }
 

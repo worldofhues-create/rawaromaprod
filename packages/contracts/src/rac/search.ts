@@ -49,7 +49,8 @@
  * adjacent words, same weight), so "tomford" finds what "tom ford" finds.
  *
  * RAW AND RAC ARE ONE WORD (I3, the owner, 7 Dec 2026: "in search RAW and RAC
- * both gets accepted"). The house wrote RAW before it wrote RAC, and buyers
+ * both gets accepted"; RAW-NAME, 20 Dec: codes and names are written RAW now,
+ * and RAC stays a search alias for ever). The house wrote RAW before it wrote RAC, and buyers
  * still type it: "RAW 40/4217", "raw40 4217", "raw smoke pineapple". A query's
  * "raw" (any case, alone or glued to the code's digits) is read as "rac"
  * (`racQueryAlias`), so a code finds its product exactly and a name finds it
@@ -133,7 +134,7 @@ export function normaliseText(s: unknown): string {
 
 const tokens = (s: unknown): string[] => normaliseText(s).split(" ").filter(Boolean);
 
-/* Every name starts "RAC ", so the word carries no information; "raw" is the same word (I3). */
+/* Every name starts "RAW ", so the word carries no information; "rac" is the same word (I3, RAW-NAME). */
 const STOP = new Set(["rac", "raw", "the", "of", "and", "for", "by"]);
 
 /* I3: a query's "RAW" read as "RAC" -- the word alone ("RAW 40/4217", "raw smoke") or glued to the code's digits
@@ -141,6 +142,12 @@ const STOP = new Set(["rac", "raw", "the", "of", "and", "for", "by"]);
 export function racQueryAlias(q: string): string {
   return String(q ?? "").replace(/(^|[^\p{L}\p{N}])raw(?=$|[^\p{L}]|\d)/giu, (_m, lead: string) => `${lead}RAC`);
 }
+
+/* RAW-NAME (owner, 20 Dec 2026): codes are now written RAW and RAC stays a search alias for ever. The query
+   side already reads "raw" as "rac" (above), so the INDEX keys a code the same way: a normalised code that
+   starts RAW is keyed as RAC. `RAW 27 / 1150`, `RAC 27 / 1150`, `raw271150` and `RAC-27-1150` are then one key,
+   whichever prefix the row holds. Internal only: nothing printed comes from a key. */
+const codeKey = (k: string): string => (k.startsWith("RAW") ? `RAC${k.slice(3)}` : k);
 
 /* Grade aliases, in both directions, from the one grade table. */
 const GRADE_ALIAS = new Map<string, RacGrade>();
@@ -202,12 +209,12 @@ export function buildRacSearchIndex(products: readonly RacSearchProduct[], opts:
     }
   };
   const code = (doc: number, key: unknown, w: number, field: string, grade?: RacGrade, variant?: string): void => {
-    const k = normaliseCode(key);
+    const k = codeKey(normaliseCode(key));
     if (k) push(codes, k, { doc, w, field, grade, variant });
   };
 
   docs.forEach((p, doc) => {
-    const m = /^RAC (\d{2}) \/ (\d{4})$/.exec(p.code);
+    const m = /^RA[CW] (\d{2}) \/ (\d{4})$/.exec(p.code);
     code(doc, p.code, W.code, "code");
     if (m) { code(doc, m[1]! + m[2]!, W.ffnumber, "code"); code(doc, m[2]!, W.number, "number"); }
     code(doc, p.old_primary, W.oldCode, "old_code");
@@ -303,7 +310,7 @@ export function searchRac(index: RacSearchIndex, raw: string, opts: RacSearchOpt
   };
 
   /* 1. The whole query as a code. */
-  const qc = normaliseCode(query);
+  const qc = codeKey(normaliseCode(query));
   const codeHits = qc ? index.codes.get(qc) : undefined;
   for (const p of codeHits ?? []) {
     const a = get(p.doc);

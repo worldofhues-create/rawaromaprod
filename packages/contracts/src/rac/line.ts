@@ -1,9 +1,9 @@
 /* RAC-CODES-3: the product line, the same five lines on every surface.
  *
- *   RAC Vanilla Amber                                   (name.ts displayName)
+ *   RAW Vanilla Amber                                   (name.ts displayName)
  *   Reference fragrance: Maison X Noir Epices           (approved and cleared only)
  *   Amber                                               (accords, up to 3)
- *   RAC 27 / 1150
+ *   RAW 27 / 1150
  *   ALIKE 95%
  *
  * NAMING-1 (LD-103): the name and the reference line both come from
@@ -117,7 +117,7 @@ export function racProductLine(p: LineProduct, opts: RacLineOptions): RacProduct
   };
 }
 
-/* schema.org Product. brand = RAC, always; the benchmark house is never a
+/* schema.org Product. brand = RAW, always (RAW-NAME, owner 20 Dec 2026: the storefront's short name; it was RAC); the benchmark house is never a
    brand. `sku` = variant code, `mpn` = product code. No offers here: prices
    come from the server's quote, never from this file. */
 export function racStructuredData(p: LineProduct, opts: { referenceCleared?: boolean; variant?: string; clashes?: ReadonlySet<string> } = {}): Record<string, unknown> {
@@ -129,7 +129,7 @@ export function racStructuredData(p: LineProduct, opts: { referenceCleared?: boo
     "@context": "https://schema.org",
     "@type": "Product",
     name: line.name,
-    brand: { "@type": "Brand", name: "RAC" },
+    brand: { "@type": "Brand", name: "RAW" },
     mpn: line.code,
     ...(line.variantCode ? { sku: line.variantCode } : {}),
     category: p.category,
