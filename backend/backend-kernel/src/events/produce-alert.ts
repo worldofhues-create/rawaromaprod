@@ -33,7 +33,9 @@ export type ProduceAlertKind =
   | 'changed_after_plan'
   | 'changed_unknown_sku'
   // FA-15: RAC OS says a mixer checked out, is on leave or absent today while a batch is still assigned to them.
-  | 'mixer_away';
+  | 'mixer_away'
+  // FA-12: the sales system cancelled an order whose run was already planned or on the floor.
+  | 'cancelled_after_start';
 
 export interface ProduceAlertInput {
   kind: ProduceAlertKind;

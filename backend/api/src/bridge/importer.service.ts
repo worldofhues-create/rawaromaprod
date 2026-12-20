@@ -511,6 +511,8 @@ export class ImporterService {
   }
 
   private async applyCancelled(tx: Tx, env: BridgeEnvelope): Promise<void> {
+    const before = (await tx.select().from(productionRequirement)
+      .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1))[0];
     await tx.update(productionRequirement).set({
       lifecycleStatus: 'CANCELLED',
       statusReason: env.payload.reason ? String(env.payload.reason) : 'cancelled by ALEMBIC',
@@ -522,6 +524,38 @@ export class ImporterService {
       type: 'ProductionRequirementCancelledAck',
       aggregateId: env.aggregate.id,
       payload: { requirement_id: env.aggregate.id, correlation_id: env.correlationId, _bridge_version: version },
+    });
+    if (before?.productionOrderId) await this.alertOnCancelAfterStart(tx, env, before);
+  }
+
+  /**
+   * FA-12: a cancel on a requirement already linked to a run. The run, its raw reservations and any floor
+   * job carried on with nobody told, so a batch was finished for an order that no longer exists. One high
+   * alert to production says where the run is and the decision a person must make. The cancel itself
+   * changes nothing on the floor: "finish to stock" (the batch becomes free stock) or "stop" (release the
+   * reservations, cancel the run with a reason) is the owner's rule (TASKMASTER FA-12), not set yet, so the
+   * system asks instead of choosing. One alert per requirement (dedupe), so a re-send adds none.
+   */
+  private async alertOnCancelAfterStart(tx: Tx, env: BridgeEnvelope, req: typeof productionRequirement.$inferSelect): Promise<void> {
+    const [run] = Array.from((await tx.execute(sql`
+      select po.order_number, po.status, fj.job_no, fj.stage
+        from production.production_order po
+        left join production.floor_job fj on fj.production_order_id = po.production_order_id
+       where po.production_order_id = ${req.productionOrderId}`)) as unknown as Array<{ order_number: string | null; status: string | null; job_no: string | null; stage: string | null }>);
+    const what = `${req.mappedSku}${req.packSize ? ` (${req.packSize})` : ''}`;
+    const order = req.origin === 'sales_request' ? `Sales request ${req.requestRef ?? ''}`.trim()
+      : `Order ${((req.orderRefs as string[] | null) ?? [req.orderRef]).filter(Boolean).join(', ') || 'from the sales system'}`;
+    const runName = run?.order_number ? `run ${run.order_number}` : 'its run';
+    const where = !run ? `${runName} is linked but was not found on this box`
+      : run.job_no
+        ? (run.stage === 'DONE' ? `${runName} is mixed (floor job ${run.job_no} done)` : `${runName} is on the floor at ${run.stage} (job ${run.job_no})`)
+        : `${runName} is planned but not on the floor yet; its raw stock is still reserved for it`;
+    await recordProduceAlert(tx, {
+      kind: 'cancelled_after_start', severity: 'high',
+      title: `Order cancelled after production started: ${what}`,
+      detail: `${order} was cancelled (${env.payload.reason ? String(env.payload.reason) : 'no reason given'}). ${where}. Nothing was stopped automatically. Decide: finish to stock (the batch becomes free stock) or stop (release the reserved raw stock and cancel the run with a reason).`,
+      roles: PRODUCE_ALERT_ROLES, refType: 'production_requirement', refId: env.aggregate.id,
+      dedupeKey: `cancelled_after_start:${env.aggregate.id}`,
     });
   }
 
