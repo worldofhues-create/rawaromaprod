@@ -39,7 +39,8 @@
   async function call(path, opts) {
     // WALK2-RP-28: an unreachable server answered status 0, which every `status >= 400` check read as
     // success: with the API down the picker read "Nothing waiting at this station". 503, so it is a failure.
-    try { return await tunnel(path, opts); } catch (e) { return { status: 503, json: { error: { message: 'Can\'t connect. Nothing was saved; try again.' } } }; }
+    // DV-3: the floor is told the server is out of reach and where the handbook says what to do.
+    try { return await tunnel(path, opts); } catch (e) { return { status: 503, json: { error: { message: 'No connection to the factory server. Nothing was saved. Stop at the next safe point (Floor handbook: No internet).' } } }; }
   }
 
   /* STOCK2-4: a debit the ledger refused, or a reading held over the pick, is on every floor screen until

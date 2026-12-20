@@ -32,6 +32,8 @@
     formatWeight: function (mg) { return (Math.round(Number(mg) / 10) / 100) + ' g'; },
     parseToMg: function (t, unit) { var n = Number(String(t).trim()); if (!isFinite(n) || n < 0) return null; var f = { mg: 1, g: 1000, kg: 1000000 }[unit || 'g']; var v = Math.round(n * f); return Math.abs(v - n * f) < 1e-6 ? v : null; }
   };
+  // DV-3: one sentence for a lost connection, naming what to do (docs/floor-handbook/no-internet.md).
+  var NET_DOWN = 'No connection to the factory server. Stop at the next safe point (Floor handbook: No internet).';
   function err(res, fallback) { return (res && res.json && res.json.error && res.json.error.message) || fallback; }
   function data(res) { return res && res.json && res.json.data; }
   function chip(tone, text) { return '<span class="chip ' + tone + '"><i class="dot"></i>' + escHtml(text) + '</span>'; }
@@ -51,9 +53,10 @@
   function localTime(v) { var d = new Date(v); if (!v || isNaN(d)) return v ? String(v) : ''; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function when(v) { return localTime(v); }
   async function call(path, method, body) {
-    if (method && method !== 'GET' && !navigator.onLine) { toast('No network. Nothing was saved; try again when the network is back.', 'bad'); return null; }
+    // DV-3: onLine alone missed an ISP drop on a live Wi-Fi; RA_REACH is the server itself (shell.js reach).
+    if (method && method !== 'GET' && (!navigator.onLine || window.RA_REACH === false)) { toast(NET_DOWN + ' Nothing was saved.', 'bad'); return null; }
     var res;
-    try { res = await tunnel(path, method ? { method: method, body: body || {} } : undefined); } catch (e) { toast('Can\'t connect. Try again.', 'bad'); return null; }
+    try { res = await tunnel(path, method ? { method: method, body: body || {} } : undefined); } catch (e) { toast(NET_DOWN + ' Nothing was saved.', 'bad'); return null; }
     if (res.status >= 400) { toast(err(res, 'That did not work (' + res.status + ').'), 'bad'); return null; }
     return data(res);
   }
@@ -781,25 +784,31 @@
   /* ── kiosk lock mode ─────────────────────────────────────────────────────────────────────── */
   function kiosk() { try { var k = JSON.parse(localStorage.getItem('ra.kiosk') || 'null'); return k && k.station && k.screen ? k : null; } catch (e) { return null; } }
   window.RA.floorKiosk = kiosk;
+  var wasOff = false;
   function netBanner() {
     var b = document.getElementById('fo-net');
-    if (!navigator.onLine) {
+    var off = !navigator.onLine || window.RA_REACH === false;
+    // DV-3: back after an outage. Nothing was queued, so the floor is told to press again what it pressed.
+    if (wasOff && !off) toast('The connection is back. Anything pressed while it was down was not saved: do it again.', 'good');
+    wasOff = off;
+    if (off) {
       if (!b) { b = document.createElement('div'); b.id = 'fo-net'; b.setAttribute('role', 'alert'); b.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483600;padding:10px 16px;background:#b3261e;color:#fff;font:600 16px/1.3 var(--font-ui);text-align:center'; document.body.appendChild(b); }
       // RP-NEW-UI: on a kiosk the line sits in the page under the station's header, never pinned to the
       // bottom edge of a tablet (rp-new-ui.css .rp-net-top).
       var kh = document.getElementById('ra-kiosk-head');
       if (kh && b.previousElementSibling !== kh) { b.className = 'rp-net-top'; kh.insertAdjacentElement('afterend', b); }
-      var msg = 'No network: read-only. Nothing can be completed until the network is back.';
+      var msg = NET_DOWN + ' Nothing can be completed until it is back.';
       if (b.textContent !== msg) b.textContent = msg;
     } else if (b) b.remove();
-    document.querySelectorAll('[data-net]').forEach(function (x) { if (x.disabled !== !navigator.onLine) x.disabled = !navigator.onLine; });
+    document.querySelectorAll('[data-net]').forEach(function (x) { if (x.disabled !== off) x.disabled = off; });
   }
   window.addEventListener('online', netBanner); window.addEventListener('offline', netBanner);
+  window.addEventListener('ra:reach', netBanner);
   // WALK2-RP-29: offline, the banner rewrote its own text on every mutation, which was itself a mutation:
   // the page spun at 100% CPU and stopped answering. It writes only on a change, and the observer ignores
   // the banner's own nodes.
   new MutationObserver(function (ms) {
-    if (navigator.onLine) return;
+    if (navigator.onLine && window.RA_REACH !== false) return;
     for (var i = 0; i < ms.length; i++) { var t = ms[i].target; if (!(t && (t.id === 'fo-net' || (t.closest && t.closest('#fo-net'))))) { netBanner(); return; } }
   }).observe(document.documentElement, { childList: true, subtree: true });
 

@@ -78,6 +78,22 @@
     p.then(function () { delete RA_KEYS[sig]; }, function () {}).then(function () { delete RA_INFLIGHT[sig]; if (el) { el.disabled = was; el.removeAttribute('aria-busy'); } });
     return p;
   }
+  // DV-3: whether the factory server answers. An ISP drop leaves a tablet on the plant's Wi-Fi, so
+  // navigator.onLine stays true and only a failed channel shows the server is out of reach. Set here, at
+  // the one choke point; the floor's banner and buttons (ws-floor-ops.js) and the console banner read it.
+  // While it is down /health is probed, so the screens recover without anyone reloading. Nothing is
+  // queued for replay: a replayed weighing would bypass the fresh scale reading and the second person.
+  var reachProbe = null;
+  function reach(ok) {
+    if (window.RA_REACH === ok) return;
+    window.RA_REACH = ok;
+    try { window.dispatchEvent(new Event('ra:reach')); } catch (e) { /* very old engine: banners still read onLine */ }
+    if (!ok && !reachProbe) {
+      reachProbe = setInterval(function () {
+        fetch(API + '/health', { cache: 'no-store' }).then(function (r) { if (r.ok) reach(true); }, function () {});
+      }, 15000);
+    } else if (ok && reachProbe) { clearInterval(reachProbe); reachProbe = null; }
+  }
   async function tunnel(path, opts, _retried, _ch) {
     if (_retried === undefined && !_ch && !(opts && opts.ruhConfirmed)) { var once = raOnce(path, opts, function (key) { return tunnel(path, Object.assign({}, opts, { idemKey: key }), false); }); if (once) return once; }
     opts = opts || {}; await handshake();
@@ -99,8 +115,9 @@
       outer = await r.json();
     } catch (netErr) {
       if (_ch < 2) { AES = null; hsP = null; await new Promise(function (rs) { setTimeout(rs, 350 + _ch * 400); }); return tunnel(path, opts, _retried, _ch + 1); }
-      throw new Error('channel');
+      reach(false); throw new Error('channel');
     }
+    reach(true);
     if (!outer || !outer.data || !outer.data.enc) {
       AES = null; hsP = null;
       if (_ch < 2) { await new Promise(function (rs) { setTimeout(rs, 350 + _ch * 400); }); return tunnel(path, opts, _retried, _ch + 1); }
@@ -2821,12 +2838,13 @@
   // path already surfaces "Could not reach the secure channel" on failure rather than queuing.
   function applyNetBanner() {
     var b = $('ra-net-banner'); if (!b) return;
-    b.classList.toggle('show', navigator.onLine === false);
+    b.classList.toggle('show', navigator.onLine === false || window.RA_REACH === false);
   }
   if (!window.__raNetWired) {
     window.__raNetWired = true;
     window.addEventListener('online', applyNetBanner);
     window.addEventListener('offline', applyNetBanner);
+    window.addEventListener('ra:reach', applyNetBanner); // DV-3: the server out of reach on a live Wi-Fi
   }
   window.addEventListener('resize', function () { if (st.role) { applyResponsive(); } });
 

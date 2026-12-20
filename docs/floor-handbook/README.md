@@ -10,6 +10,7 @@ screen asks you for, and what is written down so the record stays whole.
 | Floor TV | [no-tv.md](no-tv.md) | Open **Floor board** on any screen; **TV mode** fills it. |
 | Scale | [no-scale.md](no-scale.md) | Type the weight; a second person signs it before it counts. |
 | Scanner | [no-scanner.md](no-scanner.md) | Use the camera, or type the code with a reason. |
+| Internet or power | [no-internet.md](no-internet.md) | The line turns red and nothing saves: stop at the next safe point, nothing is kept for later, do the step again once it is green. |
 
 Two rules hold in every case:
 
