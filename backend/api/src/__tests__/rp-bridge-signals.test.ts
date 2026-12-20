@@ -331,7 +331,10 @@ test('SYS-6b: /health shows the worker\'s last loop and its age, and nothing els
   assert.deepEqual(Object.keys(h.worker!).sort(), ['age_s', 'last_loop_at']);
   assert.ok(Math.abs(Date.parse(h.worker!.last_loop_at) - Date.now()) < 60_000);
   assert.ok(Number.isInteger(h.worker!.age_s) && h.worker!.age_s >= 0 && h.worker!.age_s < 60);
-  assert.deepEqual(Object.keys(h).sort(), ['at', 'deps', 'status', 'worker']);
+  /* PLT-3 added `backup` (platform.backup_run's latest run and latest good one); it is the only addition, and its
+     own keys are pinned too, so "nothing else new" still holds for both levels. */
+  assert.deepEqual(Object.keys(h).sort(), ['at', 'backup', 'deps', 'status', 'worker']);
+  assert.deepEqual(Object.keys(h.backup!).sort(), ['lastOkAt', 'lastRunAt', 'ok']);
 });
 
 /* ── on the wire ──────────────────────────────────────────────────────────────────────────────────── */
