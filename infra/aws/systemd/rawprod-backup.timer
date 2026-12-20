@@ -1,0 +1,19 @@
+# PLT-3b: rawprod-backup.service every night, MAIN box only. See the service for why.
+#
+# 21:00 UTC = 02:30 IST, the quietest hour on the floor. The weekly restore drill starts at 21:30 UTC on
+# Sundays (rawprod-restore-drill.timer); the dump of 2026-11-11 took well under a minute, so the two do
+# not overlap even with the delay below.
+# Persistent: a box that was off or rebooting at 21:00 runs the missed backup as soon as it is back,
+# so a missed night shows up as a late run, never as a silent gap in /health's backup.lastOkAt.
+
+[Unit]
+Description=RawProd nightly backup, 02:30 IST (PLT-3b)
+
+[Timer]
+OnCalendar=*-*-* 21:00:00 UTC
+Persistent=true
+RandomizedDelaySec=5min
+Unit=rawprod-backup.service
+
+[Install]
+WantedBy=timers.target

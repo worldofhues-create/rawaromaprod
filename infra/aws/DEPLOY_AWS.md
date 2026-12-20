@@ -266,6 +266,17 @@ nothing local can reach production.
 | (g) health | `DEPLOYED_SHA` equals the commit; `/health` is 200 from outside on rawfactory, rawplatform and rawvault, and each console's `/` is 200 with a page in it | exits 1, `DEPLOYED BUT NOT GREEN`, prints the rollback command |
 | evidence | `~/.rawprod/ship-evidence/<sha>/<stamp>-<role>-<mode>/ship.json` (sealed) and one log per gate; one line appended to `/etc/rawprod/ship-log.jsonl` on the box | no |
 
+**The nightly backup (PLT-3b).** The backup in step (e) is not the only one. On the main role,
+`deploy.sh` installs `infra/aws/systemd/rawprod-backup.service` and `rawprod-backup.timer` after a green
+health check. It also installs a root-owned copy of the backup script to
+`/usr/local/lib/rawaroma/rawprod-backup.sh`, the same path step (e) uses. Then it runs `systemctl enable --now
+rawprod-backup.timer`. The timer runs every night at 21:00 UTC (02:30 IST), with up to 5 minutes of
+random delay. `Persistent=true` means a night the box was down runs when it comes back. So `/health`'s
+`backup.lastOkAt` is never more than about a day old while the box is up. A red deploy leaves the timer
+alone, and so does a rollback to a commit older than PLT-3b. The vault role installs no backup unit,
+because its restore point is RDS point-in-time recovery. To check it on the box, run
+`systemctl list-timers rawprod-backup.timer` and `journalctl -u rawprod-backup.service`.
+
 **One deploy per host.** The main box has 3.8 GB and no swap, and it ran out of memory when RawProd
 and Alembic built together. Two locks on the box, both read before anything is sent:
 

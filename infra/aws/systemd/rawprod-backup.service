@@ -1,0 +1,34 @@
+# PLT-3b: the nightly restore point for the `rawprod` database, MAIN box only.
+#
+# Until this unit rawprod-backup.sh ran only from infra/aws/ship.sh, minutes before a deploy, so the
+# /health field `backup.lastOkAt` meant "the last deploy's backup": after a quiet week the newest dump
+# of the factory's orders, lots and stock was a week old, and RAW OS could not tell a healthy factory
+# from one with no restore point.
+#
+# It runs /usr/local/lib/rawaroma/rawprod-backup.sh, NOT the copy in /srv/rawprod/app: that tree is
+# owned by the app user (rawprod), and a root unit that executes a file the app user can rewrite would
+# hand the app user root. infra/aws/deploy.sh installs the deployed commit's script there as root
+# (mode 755), the same path ship.sh installs its own copy to before each deploy.
+#
+# Root because the script reads /etc/rawprod/migrate.env (the owner URL, mode 600) and uploads with
+# the instance profile, as the restore drill does. Read-only on the database; it also records the run
+# in platform.backup_run, which /health reads.
+#
+# Installed and enabled by infra/aws/deploy.sh for RAWPROD_ROLE=main. The vault box has no unit: its
+# restore point is RDS point-in-time recovery.
+
+[Unit]
+Description=RawProd nightly pg_dump of rawprod to S3 (PLT-3b)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/rawaroma/rawprod-backup.sh
+# ship.sh gives its own run of the same script 900 s; at night nothing waits on it, so allow more.
+TimeoutStartSec=30min
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+PrivateTmp=true
+NoNewPrivileges=true

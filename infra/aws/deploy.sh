@@ -50,7 +50,7 @@
 # deployed 7751d6da green on 14 Nov; RAWPROD_STAGED=1 opts it in.
 set -euo pipefail
 
-RAWPROD_DEPLOY_WRAPPER_VERSION="4"
+RAWPROD_DEPLOY_WRAPPER_VERSION="5"
 ROLE="${RAWPROD_ROLE:-main}"
 
 APP="${RAWPROD_APP_DIR:-/srv/rawprod/app}"
@@ -77,6 +77,10 @@ else
   API_UNIT=rawprod-api.service
   API_PORT="${RAWPROD_API_PORT:-4100}"
 fi
+
+# PLT-3b: where the nightly backup's units and its root-owned copy of the script go (main role only).
+SYSTEMD_DIR="${RAWPROD_SYSTEMD_DIR:-/etc/systemd/system}"
+LIB_DIR="${RAWPROD_LIB_DIR:-/usr/local/lib/rawaroma}"
 
 die() { echo "FATAL: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
@@ -329,6 +333,7 @@ EOM
   say "health"
   if health; then
     record_green "$full" "$rollback"
+    install_backup_timer
   else
     echo "HEALTH CHECK FAILED. The commit that last passed this check is still in $STATE;" >&2
     echo "run '$0 --rollback' to return to it (from the laptop: infra/aws/ship.sh --rollback --apply)." >&2
@@ -343,6 +348,41 @@ EOM
 # files beside the sources).
 build_in() { # tree
   pn_in "$1" -r --workspace-concurrency=1 --filter '!@core/admin-shell' --filter '!@core/api' build
+}
+
+# PLT-3b: the nightly backup, from the tree that just went green. Main role only; the vault's restore
+# point is RDS point-in-time recovery. Until this, rawprod-backup.sh ran only from ship.sh before a
+# deploy, so /health's backup.lastOkAt meant "the last deploy's backup" and a quiet week left the newest
+# restore point a week old.
+#
+# The script is installed root-owned to $LIB_DIR and the unit runs THAT copy: the checkout belongs to
+# the app user, and a root unit executing a file the app user can rewrite would hand it root.
+# Runs after health is green, so a red deploy never changes what runs at night. A commit older than
+# PLT-3b (a --rollback) carries no units: whatever is installed is left as it is, still a working backup.
+# A failure here comes AFTER the deploy was recorded, so it says exactly that and exits non-zero.
+install_backup_timer() {
+  [ "$ROLE" = main ] || return 0
+  local src="$APP/infra/aws" u changed=0
+  if [ ! -f "$src/systemd/rawprod-backup.timer" ] || [ ! -f "$src/systemd/rawprod-backup.service" ] \
+     || [ ! -f "$src/backup/rawprod-backup.sh" ]; then
+    say "nightly backup: this commit carries no rawprod-backup units; what is installed is left as it is"
+    return 0
+  fi
+  local half="DEPLOYED and recorded, but the nightly backup timer is NOT in place"
+  mkdir -p "$LIB_DIR" "$SYSTEMD_DIR" || die "$half: cannot create $LIB_DIR or $SYSTEMD_DIR"
+  install -m 755 "$src/backup/rawprod-backup.sh" "$LIB_DIR/rawprod-backup.sh" \
+    || die "$half: cannot install the script to $LIB_DIR"
+  [ "$(id -u)" != 0 ] || chown root:root "$LIB_DIR/rawprod-backup.sh"
+  for u in rawprod-backup.service rawprod-backup.timer; do
+    if ! cmp -s "$src/systemd/$u" "$SYSTEMD_DIR/$u"; then
+      install -m 644 "$src/systemd/$u" "$SYSTEMD_DIR/$u" || die "$half: cannot install $u to $SYSTEMD_DIR"
+      changed=1
+    fi
+  done
+  [ "$changed" = 0 ] || systemctl daemon-reload || die "$half: systemctl daemon-reload failed"
+  systemctl enable --now rawprod-backup.timer >/dev/null 2>&1 \
+    || die "$half: systemctl enable --now rawprod-backup.timer failed (see: systemctl status rawprod-backup.timer)"
+  say "nightly backup: rawprod-backup.timer enabled ($([ "$changed" = 1 ] && echo 'units updated' || echo 'units unchanged')), runs $LIB_DIR/rawprod-backup.sh at 21:00 UTC"
 }
 
 record_green() { # full sha, rollback yes|no
@@ -458,6 +498,7 @@ deploy_staged() { # full sha, rollback yes|no, current sha
   if health; then
     record_green "$full" "$rollback"
     rm -rf "$prevtree"
+    install_backup_timer
   else
     swap_back "HEALTH CHECK FAILED on $full"
   fi
