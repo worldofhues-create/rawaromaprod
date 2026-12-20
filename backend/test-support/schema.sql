@@ -4203,3 +4203,33 @@ create trigger shift_handover_note_append_only before update or delete on produc
 drop trigger if exists shift_handover_note_no_truncate on production.shift_handover_note;
 create trigger shift_handover_note_no_truncate before truncate on production.shift_handover_note
   for each statement execute function production.shift_handover_note_append_only();
+
+-- PLT-4: the site tables (scripts/migrations/0003_location.sql, packages/data-location/src/schema/
+-- location.ts) and platform.operating_rule (scripts/migrations/2026-11-28-vault-factory-api.sql), which
+-- "Open a new site" (backend/api/src/platform-ops/site-setup.service.ts) writes and reads.
+create table if not exists location.location_type_master (
+  location_type_id uuid primary key default gen_random_uuid(),
+  type_code varchar(50), type_name varchar(200), status varchar(30),
+  created_dt timestamptz not null default now(), updated_dt timestamptz not null default now(),
+  created_by varchar(255), updated_by varchar(255)
+);
+create unique index if not exists location_type_master_code_uq on location.location_type_master (type_code);
+create table if not exists location.location_master (
+  location_id uuid primary key default gen_random_uuid(),
+  organization_id uuid, business_unit_id uuid, parent_location_id uuid,
+  location_type_id uuid references location.location_type_master (location_type_id),
+  location_code varchar(50), location_name varchar(200),
+  address_id uuid, geo_location_id uuid, primary_contact_id uuid, status varchar(30),
+  created_dt timestamptz not null default now(), updated_dt timestamptz not null default now(),
+  created_by varchar(255), updated_by varchar(255)
+);
+create unique index if not exists location_master_code_uq on location.location_master (location_code);
+create table if not exists platform.operating_rule (
+  operating_rule_id uuid         primary key,
+  site              varchar(80)  not null check (length(btrim(site)) > 0),
+  rule_key          varchar(80)  not null check (rule_key ~ '^[a-z][a-z0-9_.]{1,79}$'),
+  value             jsonb        not null,
+  reason            text         not null check (length(btrim(reason)) >= 3),
+  set_by            varchar(255) not null,
+  set_dt            timestamptz  not null default now()
+);

@@ -728,6 +728,32 @@
     }
   }
 
+  /* ── organizations and their sites (PLT-4: GET /v1/platform/sites, POST /v1/platform/sites) ──────────
+   * Each organization with the sites opened under it, and for each site what must be in place before it
+   * can run. The checklist comes from the server on every visit, never kept here, so it cannot go stale.
+   * "Not per site yet" is never shown as done: the floor and the sales system link do not know sites
+   * yet, and saying a site is ready when they don't would be false. Opening a site needs the console's
+   * read and `platform:flag:write` (the same two the server checks). */
+  var CHECK_CHIP = { done: 'g', missing: 'a', not_per_site: 'r' };
+  var CHECK_WORD = { done: 'Done', missing: 'To do', not_per_site: 'Not per site yet' };
+  function siteCard(o, s) {
+    var left = s.checklist.filter(function (c) { return c.state !== 'done'; }).length;
+    var rows = s.checklist.map(function (c) {
+      return h('tr', {}, [
+        h('td', { 'data-label': 'What' }, [c.label]),
+        h('td', { 'data-label': 'State' }, [h('span', { class: 'chip ' + (CHECK_CHIP[c.state] || 'a') }, [CHECK_WORD[c.state] || words(c.state)])]),
+        h('td', { 'data-label': 'Detail' }, [c.detail]),
+      ]);
+    });
+    return h('div', { class: 'card' }, [
+      h('div', { class: 'card-hd' }, [
+        h('h2', {}, [(s.siteName || s.siteCode) + ' · ' + (o.organizationName || o.organizationCode || '')]),
+        h('span', { class: 'chip ' + (s.ready ? 'g' : 'a') }, [s.ready ? 'Ready' : 'Not ready']),
+        h('span', { class: 'n' }, [s.ready ? 'Everything is in place.' : (left + ' of ' + s.checklist.length + ' still to do · opened ' + fmtDt(s.openedAt))]),
+      ]),
+      h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['What']), h('th', {}, ['State']), h('th', {}, ['Detail'])])]), h('tbody', {}, rows)]),
+    ]);
+  }
   async function screenTenants() {
     var content = h('div', {}, [skeletonCard()]);
     renderShell('tenants', content);
@@ -736,24 +762,94 @@
       return;
     }
     try {
-      var rows = await api('/v1/platform/tenants');
-      var trs = (rows || []).map(function (t) {
+      var orgs = await api('/v1/platform/sites');
+      var canOpen = hasPerm('platform:flag:write');
+      var trs = (orgs || []).map(function (t) {
         return h('tr', {}, [
           h('td', { class: 'mono', 'data-label': 'Code' }, [t.organizationCode || '—']),
           h('td', { 'data-label': 'Name' }, [t.organizationName || '—']),
-          h('td', { 'data-label': 'Status' }, [h('span', { class: 'chip ' + (t.status === 'ACTIVE' ? 'g' : 'a') }, [words(t.status) || '—'])]),
+          h('td', { 'data-label': 'Sites' }, [t.sites.length ? t.sites.map(function (s) { return s.siteCode; }).join(', ') : '—']),
+          h('td', { 'data-label': 'Status' }, [h('span', { class: 'chip ' + (t.status === 'ACTIVE' ? 'g' : 'a') }, [t.status === 'SETUP' ? 'Being set up' : (words(t.status) || '—')])]),
         ]);
       });
       var card = h('div', { class: 'card' }, [
-        h('div', { class: 'card-hd' }, [h('h2', {}, ['Organizations'])]),
+        h('div', { class: 'card-hd' }, [h('h2', {}, ['Organizations']),
+          canOpen ? h('button', { class: 'btn p sm', 'data-tutorial-target': 'platform-open-site', onclick: openSiteDialog }, ['Open a new site']) : null]),
         trs.length
-          ? h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Code']), h('th', {}, ['Name']), h('th', {}, ['Status'])])]), h('tbody', {}, trs)])
+          ? h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Code']), h('th', {}, ['Name']), h('th', {}, ['Sites']), h('th', {}, ['Status'])])]), h('tbody', {}, trs)])
           : h('div', { class: 'empty' }, [h('h3', {}, ['No companies set up yet'])]),
       ]);
       content.innerHTML = ''; content.appendChild(card);
+      (orgs || []).forEach(function (o) { o.sites.forEach(function (s) { content.appendChild(siteCard(o, s)); }); });
     } catch (e) {
       content.innerHTML = ''; content.appendChild(notBuilt('Organizations didn\'t load', e.message));
     }
+  }
+  // The wizard: the organization, then its first site, then a last look before anything is written.
+  // Codes are what the factory's per-site settings are keyed on (operating rules, devices), so they are
+  // upper-cased here as the server will, and the server refuses a code already taken.
+  var CODE_OK = /^[A-Z0-9-]{2,40}$/;
+  function openSiteDialog() {
+    openDialog('Open a new site', function (body, close) {
+      var step = 1;
+      var f = {
+        orgCode: h('input', { class: 'fld', style: 'width:100%', placeholder: 'Like RAW-PUNE', autocapitalize: 'characters', maxlength: '40' }),
+        orgName: h('input', { class: 'fld', style: 'width:100%', placeholder: 'The company\'s registered name', maxlength: '200' }),
+        siteCode: h('input', { class: 'fld', style: 'width:100%', placeholder: 'Like PUNE', autocapitalize: 'characters', maxlength: '40' }),
+        siteName: h('input', { class: 'fld', style: 'width:100%', placeholder: 'Like Pune factory', maxlength: '200' }),
+      };
+      var err = h('div', { class: 'err', role: 'alert' });
+      var pane = h('div', {});
+      var back = h('button', { class: 'btn', onclick: function () { if (step > 1) { step--; draw(); } else close(); } }, ['Cancel']);
+      var next = h('button', { class: 'btn p', 'data-tutorial-target': 'platform-open-site-next' }, ['Next']);
+      var up = function (el) { return el.value.trim().toUpperCase(); };
+      function field(label, el) { return h('label', { class: 'field' }, [h('span', { class: 'lbl' }, [label]), el]); }
+      function draw() {
+        err.textContent = '';
+        pane.innerHTML = '';
+        back.textContent = step === 1 ? 'Cancel' : 'Back';
+        next.textContent = step === 3 ? 'Open the site' : 'Next';
+        if (step === 1) {
+          pane.appendChild(h('p', { style: 'margin:0 0 10px;color:var(--ink-2)' }, ['Step 1 of 3. The organization that runs the new site.']));
+          pane.appendChild(field('Organization code', f.orgCode));
+          pane.appendChild(field('Organization name', f.orgName));
+          f.orgCode.focus();
+        } else if (step === 2) {
+          pane.appendChild(h('p', { style: 'margin:0 0 10px;color:var(--ink-2)' }, ['Step 2 of 3. Its first site. The site code is what its rules, printers and people are set against.']));
+          pane.appendChild(field('Site code', f.siteCode));
+          pane.appendChild(field('Site name', f.siteName));
+          f.siteCode.focus();
+        } else {
+          pane.appendChild(h('p', { style: 'margin:0 0 10px;color:var(--ink-2)' }, ['Step 3 of 3. Check, then open. The organization starts as being set up; the site is ready only when its checklist is done.']));
+          pane.appendChild(h('table', {}, [h('tbody', {}, [
+            h('tr', {}, [h('td', {}, ['Organization']), h('td', {}, [up(f.orgCode) + ' · ' + f.orgName.value.trim()])]),
+            h('tr', {}, [h('td', {}, ['Site']), h('td', {}, [up(f.siteCode) + ' · ' + f.siteName.value.trim()])]),
+          ])]));
+        }
+      }
+      next.addEventListener('click', async function () {
+        err.textContent = '';
+        if (step === 1) {
+          if (!CODE_OK.test(up(f.orgCode))) { err.textContent = 'The organization code is 2 to 40 letters, digits or hyphens.'; return; }
+          if (f.orgName.value.trim().length < 2) { err.textContent = 'Give the organization\'s name.'; return; }
+          step = 2; draw(); return;
+        }
+        if (step === 2) {
+          if (!CODE_OK.test(up(f.siteCode))) { err.textContent = 'The site code is 2 to 40 letters, digits or hyphens.'; return; }
+          if (f.siteName.value.trim().length < 2) { err.textContent = 'Give the site\'s name.'; return; }
+          step = 3; draw(); return;
+        }
+        next.disabled = true;
+        try {
+          var o = await api('/v1/platform/sites', { method: 'POST', body: { organizationCode: up(f.orgCode), organizationName: f.orgName.value.trim(), siteCode: up(f.siteCode), siteName: f.siteName.value.trim() } });
+          close(); toast((o && o.sites && o.sites[0] ? o.sites[0].siteCode : up(f.siteCode)) + ' is open. Its checklist shows what is still to do.'); screenTenants();
+        } catch (e) { err.textContent = e.message; next.disabled = false; }
+      });
+      body.appendChild(pane);
+      body.appendChild(err);
+      body.appendChild(h('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [next, back]));
+      draw();
+    });
   }
   async function screenProviders() {
     var content = h('div', {}, [skeletonCard()]);

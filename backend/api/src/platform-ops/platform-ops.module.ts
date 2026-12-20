@@ -12,13 +12,14 @@ import { PlatformOpsService } from './platform-ops.service.js';
 import { BridgeHealthService } from './bridge-health.service.js';
 import { PlatformReadsService } from './platform-reads.service.js';
 import { HealthSamplerService } from './health-sampler.service.js';
+import { SiteSetupService } from './site-setup.service.js';
 import { ShelfModule } from '../shelf/shelf.module.js';
 
 @Module({
   imports: [ClusterOrgModule, BridgeModule, ShelfModule],
   controllers: [PlatformOpsController, PlatformOutboxController],
   /* B09: PlatformReadsService (vault link, outbox list, audit chain and its verify) and the
-     in-memory health sampler behind the tiles' history. */
-  providers: [PlatformOpsService, BridgeHealthService, PlatformReadsService, HealthSamplerService],
+     in-memory health sampler behind the tiles' history. PLT-4: SiteSetupService, opening a new site. */
+  providers: [PlatformOpsService, BridgeHealthService, PlatformReadsService, HealthSamplerService, SiteSetupService],
 })
 export class PlatformOpsModule {}

@@ -5,12 +5,13 @@
  * everyone else" covers). None of these routes touch tenant business data or Formula Vault plaintext;
  * PlatformOpsService's doc comment says exactly what each one reads and why it's safe.
  */
-import { Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
-import { Permissions } from '@core/backend-kernel';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
+import { CurrentUser, Permissions, type AuthPrincipal } from '@core/backend-kernel';
 import { PlatformOpsService } from './platform-ops.service.js';
 import { BridgeHealthService } from './bridge-health.service.js';
 import { PlatformReadsService } from './platform-reads.service.js';
 import { HealthSamplerService } from './health-sampler.service.js';
+import { SiteSetupService } from './site-setup.service.js';
 
 @Controller('v1/platform')
 export class PlatformOpsController {
@@ -19,6 +20,7 @@ export class PlatformOpsController {
     private readonly bridge: BridgeHealthService,
     private readonly reads: PlatformReadsService,
     private readonly sampler: HealthSamplerService,
+    private readonly sites: SiteSetupService,
   ) {}
 
   /** Lane produce: the ALEMBIC bridge's health and counters (counts/timestamps only). */
@@ -32,6 +34,31 @@ export class PlatformOpsController {
   @Get('tenants')
   tenants() {
     return this.ops.tenants();
+  }
+
+  /* ── PLT-4: open a new site (site-setup.service.ts). Reading is the console's read; opening one also
+     needs `platform:flag:write`, so it stays with the two roles that hold the Platform console's
+     read (platform_super_admin, owner). No new permission. ── */
+
+  /** Every organization with its sites and each site's checklist (computed, never stored). */
+  @Permissions('platformops:console:read')
+  @Get('sites')
+  siteList() {
+    return this.sites.list();
+  }
+
+  /** One site's checklist, by its branch code. */
+  @Permissions('platformops:console:read')
+  @Get('sites/:code')
+  siteChecklist(@Param('code') code: string) {
+    return this.sites.checklistFor(code);
+  }
+
+  /** Open a site: { organizationCode, organizationName, siteCode, siteName }. A taken code is 409. */
+  @Permissions('platformops:console:read', 'platform:flag:write')
+  @Post('sites')
+  openSite(@Body() body: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
+    return this.sites.open(body, p);
   }
 
   @Permissions('platformops:console:read')
