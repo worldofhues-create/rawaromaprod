@@ -13,14 +13,14 @@
  */
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, factoryRuleProblems, isFactoryRuleKey, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, factoryRuleProblems, isFactoryRuleKey, WEIGHING_TOLERANCE, weighingToleranceBodyProblems, weighingToleranceProblems, type AuthPrincipal } from '@core/backend-kernel';
 import { evaluateRules, validateBody, describeRule, type PolicyBody } from './policy-engine.js';
 import { emitFactoryRulesState } from './factory-rules-state.js';
 
 /** The policies the plan names (§12.0), plus the factory rules (PROM-4 adds `fill.lot_server_assigned`) the storefront's process promises
  *  rest on (PROM-2 `maceration.rest`, PROM-3 `qc.reference_required`; backend-kernel factory-rules.ts,
  *  where the gates read them inside their own transactions). Other lanes evaluate these keys. */
-export const POLICY_KEYS = ['receiving.shortfall', 'floor.queue', 'procurement.payment_terms', 'planning.cover', 'qc.rework', 'maceration.rest', 'qc.reference_required', 'fill.lot_server_assigned', 'continuity.supplier_change_is_material', 'planning.auto_produce'] as const;
+export const POLICY_KEYS = ['receiving.shortfall', 'floor.queue', 'procurement.payment_terms', 'planning.cover', 'qc.rework', 'maceration.rest', 'qc.reference_required', 'fill.lot_server_assigned', 'continuity.supplier_change_is_material', 'planning.auto_produce', 'weighing.tolerance'] as const;
 
 /** PROM-2/3: how recent a sign-in must be to save a factory rule (seconds). */
 export const FACTORY_RULE_FRESH_SECONDS = 300;
@@ -188,6 +188,11 @@ export class PolicyService {
     // malformed rest rule is refused here rather than holding every batch on the floor.
     const ruleProblems = factoryRuleProblems(key, body as PolicyBody);
     if (ruleProblems.length) throw new BadRequestException(ruleProblems.join(' '));
+    // FA-7: a tolerance outside (0, 10] % would let a mis-weigh verify or block every weighing.
+    if (key === WEIGHING_TOLERANCE) {
+      const tol = weighingToleranceBodyProblems(body as PolicyBody);
+      if (tol.length) throw new BadRequestException(tol.join(' '));
+    }
     // PROM-2/3 (FACTORY.md owner decision 1: "A rule that moves money or releases product needs a
     // fresh code"): the rest and the reference rule release product, so saving one needs a sign-in
     // proved within five minutes, the same window @FreshAuth gives early release and a reference.
@@ -239,6 +244,11 @@ export class PolicyService {
     if (!why) throw new BadRequestException('An override needs a reason.');
     if (!String(recordType ?? '').trim() || !String(recordId ?? '').trim()) throw new BadRequestException('Name the record this override is for.');
     if (value === undefined) throw new BadRequestException('Give the value this record should use.');
+    if (key === WEIGHING_TOLERANCE) {
+      if (recordType !== 'material') throw new BadRequestException('A tolerance is overridden for one material (record type "material").');
+      const tol = weighingToleranceProblems(value);
+      if (tol.length) throw new BadRequestException(tol.join(' '));
+    }
     await this.versionAt(key);
     try {
       const [row] = await this.sql<{ override_id: string }[]>`

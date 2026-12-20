@@ -96,3 +96,7 @@ export {
   type ProduceAlertInput,
   type ProduceAlertKind,
 } from './produce-alert.js';
+export {
+  WEIGHING_TOLERANCE, plantTolerancePct, weighingToleranceProblems, weighingToleranceBodyProblems,
+  resolveWeighingTolerance, weighingToleranceFor, type ToleranceCtx, type ToleranceResolved,
+} from './weighing-tolerance.js'; /* FA-7 */

@@ -37,7 +37,7 @@
  */
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
-import { PG_CLIENT, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
+import { PG_CLIENT, type AuthPrincipal, indiaDay, WEIGHING_TOLERANCE, plantTolerancePct, resolveWeighingTolerance, type PolicyBody, type ToleranceCtx, type ToleranceResolved } from '@core/backend-kernel';
 import { BatchService, MixingService, PickingService, settleIssued, type IssuedSql } from '@ra/cluster-production';
 import { massFactorMg, mgToQty, qtyToMgExact, uuidv7 } from '@core/data-kernel';
 import { FloorCodeService, qtyToMg, codeText } from './floor-code.service.js';
@@ -76,11 +76,27 @@ export function portionCode(jobNo: string, seq: number): string {
   return `${jobNo}-L${seq}`;
 }
 
-/** Plant weighing tolerance, the same setting WeighingService reads (default 1 %), in ppm. */
+/** Plant weighing tolerance, the same setting WeighingService reads (default 1 %), in ppm. FA-7: this is
+ *  now only the OTHERWISE of the weighing.tolerance rule; a line's own value comes from toleranceForMaterial. */
 export function defaultTolerancePpm(): number {
-  const v = Number(process.env.WEIGHING_TOLERANCE_PCT);
-  const pct = Number.isFinite(v) && v >= 0 && v <= 10 ? v : 1;
-  return Math.round(pct * 10_000);
+  return Math.round(plantTolerancePct() * 10_000);
+}
+
+/** FA-7: the weighing.tolerance rule for one material, read with the floor's own client. */
+export async function toleranceForMaterial(sql: Sql, ctx: ToleranceCtx): Promise<ToleranceResolved> {
+  const [v] = await sql<{ version: number; body: string }[]>`
+    select version, body::text as body from platform.policy_version
+     where policy_key = ${WEIGHING_TOLERANCE} and created_dt <= now() order by version desc limit 1`;
+  const [o] = await sql<{ value: string; reason: string }[]>`
+    select value::text as value, reason from platform.policy_override
+     where policy_key = ${WEIGHING_TOLERANCE} and record_type = 'material' and record_id = ${ctx.materialId}
+       and created_dt <= now() and (revoked_dt is null or revoked_dt > now())
+     order by created_dt desc limit 1`;
+  return resolveWeighingTolerance(
+    v ? { version: Number(v.version), body: JSON.parse(String(v.body)) as PolicyBody } : null,
+    o ? { value: JSON.parse(String(o.value)), reason: o.reason } : null,
+    ctx, plantTolerancePct(),
+  );
 }
 
 /** Exact integer check: |actual − target| ≤ target × ppm / 1e6. */
@@ -242,7 +258,7 @@ export class FloorStationService {
       const named = await Promise.all(topUp.short.map(async (s) => `${(await this.codes.codeFor(s.materialId))?.code ?? `line ${s.line}`} needs ${s.needMg.toLocaleString('en-US')} mg on one lot (best lot has ${s.bestLotFreeMg.toLocaleString('en-US')} mg free)`));
       throw new ConflictException(`This order is short of stock, so it cannot go to the floor: ${named.join('; ')}. Receive or release stock, then open the job.`);
     }
-    const lines: Array<{ id: string; materialId: string; mg: number; code: string }> = [];
+    const lines: Array<{ id: string; materialId: string; mg: number; code: string; ppm: number }> = [];
     for (const [i, it] of items.entries()) {
       if (!it.material_id) throw new ConflictException(`Line ${i + 1} names no material.`);
       const fc = await this.codes.codeFor(it.material_id);
@@ -252,17 +268,20 @@ export class FloorStationService {
       if (!(mg > 0)) throw new ConflictException(`Line ${i + 1} (${fc.code}) has no quantity.`);
       // STOCK-UNITS: target_mg is an integer. Truncating 0.1235 g would weigh one figure and debit another.
       if (qtyToMgExact(it.qty, it.uom_code) === null) throw new ConflictException(`Line ${i + 1} (${fc.code}) is a part of a mg, which the floor cannot weigh. Correct the pick list.`);
-      lines.push({ id: it.id, materialId: it.material_id, mg, code: fc.code });
+      // FA-7: this material's tolerance from the weighing.tolerance rule (family, material, override),
+      // the plant setting when no rule names it. Kept on the line, so a later rule change never moves a
+      // job already on the floor.
+      const tol = await toleranceForMaterial(this.sql, { materialId: it.material_id, materialFamily: fc.familyCode, materialCode: fc.code });
+      lines.push({ id: it.id, materialId: it.material_id, mg, code: fc.code, ppm: tol.ppm });
     }
     // Promise date and order reference from the ALEMBIC requirement(s) this order serves.
     const [req] = await this.sql<{ needed_by: string | null; order_ref: string | null }[]>`
       select min(needed_by)::text as needed_by, min(order_ref) as order_ref from bridge.production_requirement
        where production_order_id = ${productionOrderId}`;
     const promise = opts.promiseDt ?? req?.needed_by ?? null;
-    const ppm = defaultTolerancePpm();
     // FA-8: a line too fine for a floor scale sends the job to a lab-scale station at VERIFY, added to
     // whatever the request asked for there. No such station: the queue holds the job and says why.
-    const fine = labScaleLines(lines.map((l) => ({ targetMg: l.mg, ppm })));
+    const fine = labScaleLines(lines.map((l) => ({ targetMg: l.mg, ppm: l.ppm })));
     if (fine.length) needs.VERIFY = [...new Set([...(needs.VERIFY ?? []), LAB_SCALE])].sort();
     const steps = [
       ...lines.map((l, i) => `Add line ${i + 1}: ${l.code}, the verified weight, in this order`),
@@ -299,7 +318,7 @@ export class FloorStationService {
       if (opts.coverSuggestionId) await tx`update production.cover_suggestion set floor_job_id = ${jobId} where cover_suggestion_id = ${opts.coverSuggestionId}`;
       for (const [i, l] of lines.entries()) {
         await tx`insert into production.floor_line (floor_line_id, floor_job_id, material_pick_list_item_id, material_id, seq, target_mg, tolerance_ppm)
-          values (${uuidv7()}, ${jobId}, ${l.id}, ${l.materialId}, ${i + 1}, ${l.mg}, ${ppm})`;
+          values (${uuidv7()}, ${jobId}, ${l.id}, ${l.materialId}, ${i + 1}, ${l.mg}, ${l.ppm})`;
       }
       for (const [i, s] of steps.entries()) {
         await tx`insert into production.floor_mix_step (floor_job_id, seq, instruction) values (${jobId}, ${i + 1}, ${s})`;

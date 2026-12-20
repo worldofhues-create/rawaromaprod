@@ -17,8 +17,8 @@
  * Tolerance is plant policy, `WEIGHING_TOLERANCE_PCT` (default 1 %), never a request field.
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { and, desc, eq, lt } from 'drizzle-orm';
-import { recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
+import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { recordOutbox, plantTolerancePct, weighingToleranceFor, type AuthPrincipal, type ToleranceResolved } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { VAULT_PORT, type VaultPort } from '@ra/cluster-formula';
 import { PRODUCTION_DB, productionSchema, type ProductionDb } from '../production.tokens.js';
@@ -28,9 +28,20 @@ import type { ListQuery, RecordWeighing } from '../production.dtos.js';
 
 const { secureMixingSession, productionOrder, productionOrderIngredients, weighingRecord, outbox } = productionSchema;
 
+/** The plant setting (FA-7: now only the OTHERWISE of the weighing.tolerance rule). */
 export function weighingTolerancePct(): number {
-  const v = Number(process.env.WEIGHING_TOLERANCE_PCT);
-  return Number.isFinite(v) && v >= 0 && v <= 10 ? v : 1;
+  return plantTolerancePct();
+}
+
+/** FA-7: the tolerance for the instruction line printed as `floorCode` (e.g. AMBER-0012), from the
+ *  weighing.tolerance rule. The code is matched back to its material the way codeText prints it. */
+export async function toleranceForFloorCode(db: ProductionDb, floorCode: string): Promise<ToleranceResolved> {
+  const [m] = Array.from((await db.execute(sql`
+    select c.material_id::text as material_id, c.family_code from masterdata.floor_code c
+      join masterdata.floor_family_colour f on f.family_code = c.family_code
+     where upper(regexp_replace(f.colour_name, '[^A-Za-z]', '', 'g')) || '-' || lpad(c.number::text, 4, '0') = ${floorCode}
+     limit 1`)) as unknown as { material_id: string; family_code: string }[]);
+  return weighingToleranceFor(db, { materialId: m?.material_id ?? '', materialFamily: m?.family_code ?? null, materialCode: floorCode });
 }
 
 /** Pure: is `net` within `tolerancePct` % of `target`? Rounded to the column's 4 decimals. */
@@ -82,7 +93,7 @@ export class WeighingService {
     const net = Math.round((body.grossQty - body.tareQty) * 10_000) / 10_000;
     if (!(net > 0)) throw new BadRequestException('Net weight (gross − tare) must be positive.');
     const target = Number(line.quantity);
-    const tolerance = weighingTolerancePct();
+    const tolerance = (await toleranceForFloorCode(this.db, floorCode)).pct;
     const ok = withinTolerance(net, target, tolerance);
 
     return this.db.transaction(async (tx) => {
