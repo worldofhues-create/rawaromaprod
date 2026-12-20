@@ -240,6 +240,27 @@ test('import preview: matched, unmatched (with suggestions), ambiguous, duplicat
   assert.equal(after.length, before.length);
 });
 
+/* RP-J (RAW-NAME): the Vault holds RAC product and formula codes; after RAW OS migration 2080 a formulator's
+   sheet may name the same product RAW. The RAW spelling finds the RAC shell; another number still does not. */
+test('RP-J import: a sheet naming RAW 27 / NNNN finds the shell of RAC 27 / NNNN; RAW 27 / NNNN+1 is still unknown', async () => {
+  const n = 1000 + Math.floor(Math.random() * 8000);
+  const p = { productId: randomUUID(), productCode: `RAC 27 / ${n}`, productName: `RP-J ${run}`, kind: 'blend' as const };
+  const shell = (await setup.ensureShells({ products: [p] }, ruh)).results[0]!;
+  assert.equal(shell.error ?? null, null);
+  const csv = [
+    'product_code,material_code,percentage',
+    `RAW 27 / ${n},${M.linalool.materialCode},60`,
+    `raw 27 / ${n},${M.iso.materialCode},40`,
+    `RAW 27 / ${n + 1},${M.iso.materialCode},100`,
+  ].join('\n');
+  const res = await setup.importRecipes({ csv, commit: false, submit: true }, formulator);
+  const byLine = new Map(res.rows.map((r) => [r.line, r]));
+  assert.equal(byLine.get(2)!.error, null, byLine.get(2)!.error ?? '');
+  assert.equal(byLine.get(3)!.error, null, byLine.get(3)!.error ?? '');
+  assert.match(byLine.get(4)!.error!, /no formula shell for product/);
+  assert.ok(res.recipes.some((x) => x.formulaId === shell.formulaId), 'the RAW rows are the RAC shell\'s recipe');
+});
+
 test('STK-5: a recipe at 99.96 % is refused at commit, with the difference, and nothing is sealed', async () => {
   const shell = (await setup.ensureShells({ products: [product('T96', 'blend')] }, ruh)).results[0]!;
   const csv = [

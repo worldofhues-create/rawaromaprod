@@ -53,6 +53,7 @@ import { FormulasService } from '../formulas/formulas.service.js';
 import { ApprovalsService } from '../approvals/approvals.service.js';
 import type { FormulaShellsBody, RecipeImportBody, ShellKind } from '../formula.dtos.js';
 import { isHundred, parseRecipeFile, totalPercent, type RecipeLine } from './recipe-csv.js';
+import { codeTwins, sameTarget } from './recipe-target.js'; // RP-J
 
 const { formulaMaster, formulaProductLink, formulaEventHist } = formulaSchema;
 
@@ -516,18 +517,18 @@ export class FormulaSetupService {
           .select({ productCode: formulaProductLink.productCode, formulaId: formulaProductLink.formulaId, formulaCode: formulaMaster.formulaCode })
           .from(formulaProductLink)
           .innerJoin(formulaMaster, eq(formulaMaster.formulaId, formulaProductLink.formulaId))
-          .where(sql`lower(${formulaProductLink.productCode}) in ${productCodes}`)
+          .where(sql`lower(${formulaProductLink.productCode}) in ${[...new Set(productCodes.flatMap(codeTwins))]}`) // RP-J: RAC and RAW twins
       : [];
     const byFormula = formulaCodes.length
       ? await this.db
           .select({ formulaId: formulaMaster.formulaId, formulaCode: formulaMaster.formulaCode, productCode: formulaProductLink.productCode })
           .from(formulaMaster)
           .leftJoin(formulaProductLink, eq(formulaProductLink.formulaId, formulaMaster.formulaId))
-          .where(sql`lower(${formulaMaster.formulaCode}) in ${formulaCodes}`)
+          .where(sql`lower(${formulaMaster.formulaCode}) in ${[...new Set(formulaCodes.flatMap(codeTwins))]}`) // RP-J
       : [];
 
     for (const code of productCodes) {
-      const hits = byProduct.filter((r) => r.productCode.toLowerCase() === code);
+      const hits = byProduct.filter((r) => sameTarget(r.productCode, code)); // RP-J: RAW 27 / 1150 names the RAC 27 / 1150 the Vault holds
       out.set(`product|${code}`, hits.length === 1
         ? { formulaId: hits[0]!.formulaId, formulaCode: hits[0]!.formulaCode, productCode: hits[0]!.productCode }
         : hits.length === 0
@@ -535,7 +536,7 @@ export class FormulaSetupService {
           : { error: `more than one formula is linked to product "${code}"` });
     }
     for (const code of formulaCodes) {
-      const hits = byFormula.filter((r) => (r.formulaCode ?? '').toLowerCase() === code);
+      const hits = byFormula.filter((r) => sameTarget(r.formulaCode, code)); // RP-J
       out.set(`formula|${code}`, hits.length === 1
         ? { formulaId: hits[0]!.formulaId, formulaCode: hits[0]!.formulaCode, productCode: hits[0]!.productCode ?? null }
         : hits.length === 0

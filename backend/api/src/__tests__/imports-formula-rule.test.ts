@@ -219,6 +219,28 @@ test('a clean upload lands through the Vault\'s seal and review path, and not a 
   assert.equal(Number((await sql`select count(*)::int as n from formula.formula_ingredients`)[0]!.n), sealedAfter);
 });
 
+/* RP-J (RAW-NAME): the Vault holds RAC formula codes; after RAW OS migration 2080 a sheet may write the same
+   formula RAW. The RAW spelling is the same formula, for the recipe check and for the "already on file" rule;
+   another number is not. */
+test('RP-J: a sheet writing RAW 27 / NNNN / ALIKE imports into the RAC formula, and a re-upload in either spelling is a skip', async () => {
+  const n = 1000 + Math.floor(Math.random() * 8000);
+  const held = `RAC 27 / ${n} / ALIKE`, typed = `RAW 27 / ${n} / ALIKE`;
+  await formulas.createFormula({ formulaCode: held, formulaName: `Made-up accord RPJ ${run}` }, formulator);
+  /* The first upload is a workbook so its bytes differ from the CSV re-upload below: identical bytes return
+     the earlier job by design, which would hide the "already on file" answer this test is about. */
+  const bytes = writeWorkbook([{ name: 'Data', rows: good(typed) }]);
+  const pre = await engine.preview('formulas', { bytes, fileName: 'rpj.xlsx' }, ctx());
+  assert.deepEqual(pre.job.counts, { rows: 3, create: 3, update: 0, skip: 0, refuse: 0 }, JSON.stringify(pre.rows.map((r) => r.problems)));
+  const done = await engine.commit(pre.job.importJobId, { bytes }, ctx());
+  assert.equal(done.job.status, 'committed');
+  for (const again of [typed, held]) {
+    const pre2 = await engine.preview('formulas', { bytes: csv(good(again)) }, ctx());
+    assert.deepEqual(pre2.job.counts, { rows: 3, create: 0, update: 0, skip: 3, refuse: 0 }, again);
+  }
+  const other = await engine.preview('formulas', { bytes: csv(good(`RAW 27 / ${n + 1} / ALIKE`)) }, ctx());
+  assert.equal(other.job.counts.create, 0, 'another number is not this formula');
+});
+
 /* ── a bad upload ─────────────────────────────────────────────────────────────────────────── */
 
 test('a bad upload: every problem is said in words that name no ingredient and no quantity, in the answer, in the refusal and on the job', async () => {

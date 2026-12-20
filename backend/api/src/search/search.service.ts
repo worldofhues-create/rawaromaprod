@@ -6,7 +6,7 @@
  * are excluded. Snake_case columns are camelised so the result matches the list shape, and the
  * global MaterialMaskingInterceptor still masks materialId for non-reveal roles.
  */
-import { normaliseCode } from '@core/contracts/rac'; // RAC-CODES-RP-2
+import { currentCode, normaliseCode, racQueryAlias } from '@core/contracts/rac'; // RAC-CODES-RP-2, RP-J
 import { ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
@@ -110,6 +110,22 @@ const camelKeys = (row: Record<string, unknown>): Record<string, unknown> => {
   return out;
 };
 
+/* RP-J (RAW-NAME): the normalised code needles a query is matched by. RawProd holds RAC codes and, after RAW OS
+   migration 2080, is asked for the same codes written RAW (a new pack's QR, a code read off RAW OS). By the
+   pinned module's own folds: the query as typed, its RAW read as RAC (racQueryAlias, so `RAW 27 / 1150`,
+   `RAW-27-1150` and `raw271150` find `RAC 27 / 1150`), and the RAW form of an issued RAC code (currentCode),
+   for a row already written RAW. Family and number are never touched, so another product is not found.
+   Only a needle that looks like a code (4+ letters or digits, at least one digit) is used, as before. */
+export function codeNeedles(q: string): string[] {
+  const t = String(q ?? '').trim();
+  const out = new Set<string>();
+  for (const s of [t, racQueryAlias(t), currentCode(t.toUpperCase())]) {
+    const n = normaliseCode(s);
+    if (/^[A-Z0-9]{4,}$/.test(n) && /\d/.test(n)) out.add(n);
+  }
+  return [...out];
+}
+
 @Injectable()
 export class SearchService {
   constructor(@Inject(PG_CLIENT) private readonly sql: Sql) {}
@@ -128,13 +144,13 @@ export class SearchService {
        `RAC 27 / 1150` are one code -- by the ONE normaliser (packages/contracts/src/rac
        normaliseCode: spaces, slashes, dots, middle dots, hyphens, underscores out; upper case).
        The row text is normalised the same way in SQL, so an old code held in any column still hits. */
-    const norm = normaliseCode(q);
+    const needles = codeNeedles(q).map((n) => `%${n}%`); // RP-J: RAC and RAW as one prefix
     const rows = (await this.sql.unsafe(
       `select * from ${cfg.schema}.${cfg.table} as t
         where t::text ilike $1
-           or ($2 <> '' and regexp_replace(upper(t::text), '[[:space:]/.\u00b7_-]+', '', 'g') like '%' || $2 || '%')
+           or (cardinality($2::text[]) > 0 and regexp_replace(upper(t::text), '[[:space:]/.\u00b7_-]+', '', 'g') like any ($2::text[]))
         order by t.created_dt desc nulls last limit ${lim}`,
-      [term, /^[A-Z0-9]{4,}$/.test(norm) && /\d/.test(norm) ? norm : ''],
+      [term, needles],
     )) as Array<Record<string, unknown>>;
     return { items: rows.map(camelKeys), nextCursor: null };
   }

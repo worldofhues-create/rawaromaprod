@@ -30,6 +30,7 @@
 import type { Sql } from 'postgres';
 import { cellWhole, parseDecimal, type ImportContext, type ImportKindHandler, type ImportKindSpec, type ImportRowPlan, type ImportTableRow } from '@core/backend-kernel';
 import type { FormulaSetupService, ImportResult } from '../setup/formula-setup.service.js';
+import { codeTwins, sameTarget, targetKey } from '../setup/recipe-target.js'; // RP-J
 
 export const FORMULAS: ImportKindSpec = {
   kind: 'formulas', title: 'Formulas',
@@ -118,20 +119,20 @@ export function formulasKind(sql: Sql, setup: FormulaSetupService): ImportKindHa
       });
 
       const groups = new Map<string, Parsed[]>();
-      for (const p of parsed) { const k = `${p.formula.toUpperCase()}|${p.version ?? '?'}`; groups.set(k, [...(groups.get(k) ?? []), p]); }
+      for (const p of parsed) { const k = `${targetKey(p.formula)}|${p.version ?? '?'}`; /* RP-J: RAW and RAC spellings are one formula */ groups.set(k, [...(groups.get(k) ?? []), p]); }
       const versionsOfFormula = new Map<string, Set<number | null>>();
       // A version cell that could not be read is its own row's problem, not a second version of the formula.
-      for (const p of parsed) if (p.version !== null) versionsOfFormula.set(p.formula.toUpperCase(), (versionsOfFormula.get(p.formula.toUpperCase()) ?? new Set<number | null>()).add(p.version));
+      for (const p of parsed) if (p.version !== null) versionsOfFormula.set(targetKey(p.formula), (versionsOfFormula.get(targetKey(p.formula)) ?? new Set<number | null>()).add(p.version)); // RP-J
 
       // What is on file: each formula's versions and whether anything is sealed in them. Codes and
       // version numbers only, which the formula directory already shows.
-      const codes = [...new Set(parsed.map((p) => p.formula.toUpperCase()).filter(Boolean))];
+      const codes = [...new Set(parsed.filter((p) => p.formula).flatMap((p) => codeTwins(p.formula).map((c) => c.toUpperCase())))]; // RP-J: the Vault may hold the RAC twin
       const onFile = codes.length ? await sql<{ code: string; n: number | null; sealed: number }[]>`
         select upper(m.formula_code) as code, v.version_number as n,
                (select count(*)::int from formula.formula_ingredients i where i.formula_version_id = v.formula_version_id) as sealed
           from formula.formula_master m join formula.formula_version v on v.formula_id = m.formula_id
          where upper(m.formula_code) = any(${codes})` : [];
-      const sealedVersions = new Set(onFile.filter((x) => x.sealed > 0).map((x) => `${x.code}|${x.n}`));
+      const sealedVersions = new Set(onFile.filter((x) => x.sealed > 0).map((x) => `${targetKey(x.code)}|${x.n}`)); // RP-J
 
       const candidates: Parsed[][] = [];
       for (const [key, group] of groups) {
@@ -145,7 +146,7 @@ export function formulasKind(sql: Sql, setup: FormulaSetupService): ImportKindHa
           if (p.ingredient) { const first = seenIng.get(p.ingredient.toUpperCase()); if (first) p.plan.problems.push(`This row repeats the ingredient on row ${first} of the same formula version. One ingredient, one line: add the two together.`); else seenIng.set(p.ingredient.toUpperCase(), p.row.row); }
           if (p.line !== null) { const first = seenLine.get(p.line); if (first) p.plan.problems.push(`This line number is also on row ${first} of the same formula version.`); else seenLine.set(p.line, p.row.row); }
         }
-        if (group[0]!.formula && (versionsOfFormula.get(group[0]!.formula.toUpperCase())?.size ?? 0) > 1) whole('This file holds more than one version of this formula. Upload one version at a time.');
+        if (group[0]!.formula && (versionsOfFormula.get(targetKey(group[0]!.formula))?.size ?? 0) > 1) whole('This file holds more than one version of this formula. Upload one version at a time.');
         const bad = group.find((p) => p.plan.problems.length);
         if (bad) { whole(`Row ${bad.row.row} of this formula version has a problem, and a version is accepted or refused whole.`); continue; }
 
@@ -170,7 +171,7 @@ export function formulasKind(sql: Sql, setup: FormulaSetupService): ImportKindHa
         for (const r of dry.rows) { const p = byLine.get(r.line); if (p && r.error) p.plan.problems.push(sayKind(r.error)); }
         for (const group of candidates) {
           const whole = (text: string) => { for (const p of group) if (!p.plan.problems.length) p.plan.problems.push(text); };
-          const recipe = dry.recipes.find((x) => (x.formulaCode ?? '').toUpperCase() === group[0]!.formula.toUpperCase());
+          const recipe = dry.recipes.find((x) => sameTarget(x.formulaCode, group[0]!.formula)); // RP-J: the sheet's RAW code is the Vault's RAC formula
           const bad = group.find((p) => p.plan.problems.length);
           if (bad) { whole(`Row ${bad.row.row} of this formula version has a problem, and a version is accepted or refused whole.`); continue; }
           if (!recipe) { whole(GENERIC); continue; }

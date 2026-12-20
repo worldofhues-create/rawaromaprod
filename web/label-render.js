@@ -515,7 +515,8 @@
   /* RAC-CODES-RP-1: a RAC code (RAC 27 / 1150, or a variant / formula id under it)
      prints in JetBrains Mono; everything else in Manrope (owner, 2026-11-10). The
      barcode payload is untouched: it still encodes the opaque code (batch_no). */
-  var RAC_CODE_RE = /RAC \d{2} \/ \d{4}/;
+  /* RP-J (RAW-NAME): a code is written RAW from RAW OS migration 2080, and an issued one stays RAC; both are house codes. */
+  var RAC_CODE_RE = /RA[CW] \d{2} \/ \d{4}/;
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   /** The browser fallback: absolutely placed in mm, so print preview matches the label. */
   function html(t) {
