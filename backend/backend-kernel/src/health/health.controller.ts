@@ -9,6 +9,12 @@
  * queue, no error. It does NOT change `status` (the API answering is what `ok` means, and a deploy's own
  * health check must not fail because the worker is restarting); the reader judges the age. Absent when the
  * table is not there (the Vault box, or before the migration) or no stamp has been written.
+ *
+ * PLT-3: `backup` is the restore point's record (platform.backup_run, written by
+ * infra/aws/backup/rawprod-backup.sh): `lastRunAt` and `ok` are the latest FINISHED run's (a run still
+ * going is not yet an outcome), `lastOkAt` the latest good one's. Contract agreed with RAW OS: additive,
+ * these exact names, each null when there is none. Times and a yes/no only: never the bucket, the key or
+ * the failure text. Like `worker` it does not change `status`; absent where the table is not (the Vault).
  */
 import { Controller, Get, Inject } from '@nestjs/common';
 import type { Sql } from 'postgres';
@@ -31,7 +37,8 @@ export class HealthController {
     }
     const status = Object.values(deps).every((s) => s === 'up') ? 'ok' : 'degraded';
     const worker = deps.database === 'up' ? await workerBeat(this.sql) : null;
-    return { status, deps, at: new Date().toISOString(), ...(worker ? { worker } : {}) };
+    const backup = deps.database === 'up' ? await backupRecord(this.sql) : null;
+    return { status, deps, at: new Date().toISOString(), ...(worker ? { worker } : {}), ...(backup ? { backup } : {}) };
   }
 }
 
@@ -57,10 +64,35 @@ async function workerBeat(sql: Sql): Promise<HealthReport['worker'] | null> {
   }
 }
 
+let backupTable = false;
+const iso = (d: Date | null) => (d ? new Date(d).toISOString() : null);
+
+/** PLT-3: the latest finished backup run and the latest good one, or null where the table is not. Never throws. */
+async function backupRecord(sql: Sql): Promise<HealthReport['backup'] | null> {
+  try {
+    if (!backupTable) {
+      const [t] = await sql<{ ok: boolean }[]>`select to_regclass('platform.backup_run') is not null as ok`;
+      if (!t?.ok) return null;
+      backupTable = true;
+    }
+    const [r] = await sql<{ last_run_at: Date | null; ok: boolean | null; last_ok_at: Date | null }[]>`
+      select l.finished_at as last_run_at, l.ok,
+             (select max(finished_at) from platform.backup_run where ok) as last_ok_at
+        from (select 1) one
+        left join lateral (select finished_at, ok from platform.backup_run where finished_at is not null
+                            order by finished_at desc limit 1) l on true`;
+    return { lastOkAt: iso(r?.last_ok_at ?? null), lastRunAt: iso(r?.last_run_at ?? null), ok: r?.ok ?? null };
+  } catch {
+    return null;
+  }
+}
+
 export interface HealthReport {
   status: 'ok' | 'degraded';
   deps: Record<string, 'up' | 'down'>;
   at: string;
   /** SYS-6b: when the worker last went round its loop, and how many seconds ago. */
   worker?: { last_loop_at: string; age_s: number };
+  /** PLT-3: the latest finished backup run (when, and whether it was good) and the latest good one. */
+  backup?: { lastOkAt: string | null; lastRunAt: string | null; ok: boolean | null };
 }

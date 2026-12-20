@@ -4156,6 +4156,20 @@ create table if not exists platform.worker_heartbeat (
   beat_at timestamptz not null default now()
 );
 
+-- PLT-3: scripts/migrations/2026-12-20-plt3-backup-run.sql (each backup run's outcome; /health reads it).
+create table if not exists platform.backup_run (
+  backup_run_id uuid primary key default gen_random_uuid(),
+  kind          varchar(40) not null,
+  started_at    timestamptz not null default now(),
+  finished_at   timestamptz,
+  ok            boolean,
+  location      text,
+  bytes         bigint,
+  detail        text,
+  constraint backup_run_outcome_chk check ((finished_at is null) = (ok is null))
+);
+create index if not exists backup_run_finished_idx on platform.backup_run (finished_at desc) where finished_at is not null;
+
 -- scripts/migrations/2026-12-20-fa7-weighing-tolerance.sql
 -- FA-7: weighing.tolerance ships as the plant setting (OTHERWISE { pct: null }) until an admin publishes rules.
 insert into platform.policy (policy_key, title, description) values
