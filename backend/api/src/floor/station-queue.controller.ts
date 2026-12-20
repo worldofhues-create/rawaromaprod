@@ -20,6 +20,11 @@ export class StationQueueController {
   @Get('v1/floor/handover')
   handover() { return this.handovers.handover(); }
 
+  /** FA-15c: the outgoing supervisor's note to the next shift: the supervisor's permission, as every change here. */
+  @Permissions('production:floor_job:write')
+  @Post('v1/floor/handover/notes')
+  handoverNote(@Body() b: B, @CurrentUser() p: AuthPrincipal) { return this.handovers.addNote({ shift: b?.shift, text: b?.text }, p); }
+
   /** Production station by station: each station's status, reason and queue; held jobs per stage. */
   @Permissions('production:floor_queue:read')
   @Get('v1/floor/stations/board')

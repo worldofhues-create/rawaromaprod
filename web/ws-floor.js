@@ -789,7 +789,9 @@
    * What the next shift takes over, on one page, from what the floor already holds: work started at
    * its stage, what is held and why, stations out, jobs waiting in the queue's order, labels owed and
    * the problems raised at a station not yet resolved. Read only: each item is acted on in its own
-   * screen. Job numbers, stations, people and reasons only. */
+   * screen. Job numbers, stations, people and reasons only.
+   * FA-15c: the one thing written here, the outgoing supervisor's note to the next shift (the supervisor's
+   * permission; append-only, so a correction is another note). The last two days' notes come first. */
   async function viewHandover(item, V) {
     V.innerHTML = '<div class="loading">Loading…</div>';
     var res = await call('/v1/floor/handover');
@@ -805,8 +807,14 @@
       return code(j.jobNo) + chip('a', word[j.stage] || j.stage) + (j.station ? '<span>at ' + esc(j.station) + '</span>' : '') + '<span>' + esc(j.progress) + '</span>' +
         (j.orderRef ? '<span style="color:var(--ink-3)">Order ' + esc(j.orderRef) + '</span>' : '') + '<span style="color:var(--ink-3)">' + who(j) + '</span>';
     };
+    var canNote = can('production:floor_job:write');
     V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:960px">' +
-      '<div class="card"><b>Handover for ' + esc(h.day || '') + '</b>, read at ' + esc(localTime(h.at)) + '. Each item is acted on in its own screen; this page only reads.</div>' +
+      '<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><span style="flex:1;min-width:240px"><b>Handover for ' + esc(h.day || '') + '</b>, read at ' + esc(localTime(h.at)) + '. Each item is acted on in its own screen; this page only reads, except the supervisor\'s note.</span>' +
+        (canNote ? btn('fl-ho-note', 'Write a handover note', '', big()) : '') + '</div>' +
+      section('Handover notes', c.handoverNotes || 0, (h.handoverNotes || []).map(function (n) {
+          return row(chip('a', n.shift) + '<span style="flex-basis:100%;white-space:pre-wrap">' + esc(n.text) + '</span>' +
+            '<span style="color:var(--ink-3)">' + esc(n.writtenBy) + ' · ' + esc(localTime(n.writtenAt)) + '</span>');
+        }).join(''), 'No supervisor has written a note in the last two days.') +
       section('Running', c.running || 0, (h.running || []).map(function (j) { return row(job(j)); }).join('') +
         (h.blends || []).map(function (b) { return row(chip('a', 'Blend') + (b.batchNo ? code(b.batchNo) : '') + '<span>at ' + esc(b.station) + '</span><span style="color:var(--ink-3)">since ' + esc(localTime(b.since)) + (b.startedBy ? ' · started by ' + esc(b.startedBy) : '') + '</span>'); }).join(''), 'Nothing is under way.') +
       section('Held', (c.held || 0) + (c.stationsOut || 0), '<div role="alert">' + (h.held || []).map(function (j) {
@@ -824,6 +832,16 @@
             '<span style="color:var(--ink-3)">' + esc(n.raisedBy || '') + ' · ' + esc(localTime(n.since)) + '</span>');
         }).join(''), 'No problem raised at a station is open.') +
       '</div>';
+    if ($('fl-ho-note')) $('fl-ho-note').onclick = function () {
+      askForm({ title: 'Write a handover note', submit: 'Save note',
+        intro: 'For the next shift: what they must know or do first. It cannot be edited afterwards; to correct it, write another note.',
+        fields: [{ n: 'shift', l: 'Which shift is handing over? (e.g. Night)', req: true }, { n: 'text', l: 'The note (at most 2000 characters)', t: 'textarea', req: true }],
+        onSubmit: async function (v, fail, close) {
+          var r = await call('/v1/floor/handover/notes', { method: 'POST', body: { shift: v.shift, text: v.text } });
+          if (r.status >= 400) { fail(err(r, 'The note was not saved.')); return; }
+          close(); toast('Handover note saved for the next shift.', 'good'); viewHandover(item, V);
+        } });
+    };
   }
 
   /* ── STAGE-2-RP (STK-38): assign a batch to one mixer ─────────────────────────────────

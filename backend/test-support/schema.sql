@@ -4181,3 +4181,25 @@ insert into platform.policy_version (policy_key, version, body, reason, created_
   ('weighing.tolerance', 1, '{"rules":[],"hasDefault":true,"defaultValue":{"pct":null}}',
    'FA-7 (20 Dec 2026): ships as the plant setting for every material until an admin publishes rules', 'system')
 on conflict (policy_key, version) do nothing;
+
+-- FA-15c: scripts/migrations/2026-12-20-fa15c-handover-note.sql (the outgoing supervisor's handover note; append-only).
+create table if not exists production.shift_handover_note (
+  shift_handover_note_id uuid primary key default gen_random_uuid(),
+  day          date not null,
+  shift        varchar(40) not null check (length(btrim(shift)) between 1 and 40),
+  note         text not null check (length(btrim(note)) between 3 and 2000),
+  written_by   varchar(255) not null,
+  written_dt   timestamptz not null default clock_timestamp()
+);
+create index if not exists shift_handover_note_written_idx on production.shift_handover_note (written_dt desc);
+
+create or replace function production.shift_handover_note_append_only() returns trigger language plpgsql as $$
+begin
+  raise exception 'production.shift_handover_note is append-only: a handover note is corrected by writing another, never rewritten (% refused)', tg_op;
+end $$;
+drop trigger if exists shift_handover_note_append_only on production.shift_handover_note;
+create trigger shift_handover_note_append_only before update or delete on production.shift_handover_note
+  for each row execute function production.shift_handover_note_append_only();
+drop trigger if exists shift_handover_note_no_truncate on production.shift_handover_note;
+create trigger shift_handover_note_no_truncate before truncate on production.shift_handover_note
+  for each statement execute function production.shift_handover_note_append_only();

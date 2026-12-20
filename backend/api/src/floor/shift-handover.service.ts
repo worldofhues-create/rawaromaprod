@@ -17,12 +17,15 @@
  *   waiting   open jobs not started at their stage, in the floor queue's order, with what they wait on
  *   labels    labels owed (C31, LabelsOwedService)
  *   notes     problems raised at a station (production.floor_problem) not yet resolved, as written
+ *   handoverNotes  FA-15c: the outgoing supervisor's own notes (production.shift_handover_note) of the
+ *             last two days, newest first, with who wrote them, when and for which shift. The one thing
+ *             this page records: written under the supervisor's write permission, append-only
  *
  * Job numbers, station codes, people and reasons only: never a material name, share or weight.
  */
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
+import { PG_CLIENT, indiaDay, type AuthPrincipal } from '@core/backend-kernel';
 import { FloorQueueService } from './floor-queue.service.js';
 import { INDIA_TODAY_SQL } from './mixer-attendance.js';
 import { LabelsOwedService } from '../floor-ops/labels-owed.service.js';
@@ -50,6 +53,11 @@ function progress(j: JobRow): string {
   if (j.stage === 'VERIFY') return `Verified ${j.verified} of ${j.lines} lines`;
   return j.steps ? `Step ${j.steps_done} of ${j.steps} done` : 'No mix step done yet';
 }
+/** FA-15c: a supervisor's note to the next shift, as the handover shows it. */
+export interface HandoverNote { id: string; day: string; shift: string; text: string; writtenBy: string; writtenAt: string }
+const NOTE_MAX = 2000;
+const SHIFT_MAX = 40;
+
 const started = (j: JobRow) =>
   j.stage === 'PICK' ? j.picked > 0 : j.stage === 'VERIFY' ? j.verified > 0 || (j.over_held?.length ?? 0) > 0 : j.steps_done > 0;
 
@@ -59,6 +67,32 @@ export class ShiftHandoverService {
     @Inject(PG_CLIENT) private readonly sql: Sql,
     private readonly queue: FloorQueueService,
   ) {}
+
+  /** FA-15c: the outgoing supervisor's note. Append-only: a correction is another note. */
+  async addNote(b: { shift?: unknown; text?: unknown }, p: AuthPrincipal): Promise<HandoverNote> {
+    const shift = typeof b?.shift === 'string' ? b.shift.trim() : '';
+    const text = typeof b?.text === 'string' ? b.text.trim() : '';
+    if (!shift || shift.length > SHIFT_MAX) throw new BadRequestException(`Say which shift is handing over, e.g. Night: at most ${SHIFT_MAX} characters.`);
+    if (text.length < 3) throw new BadRequestException('Write the note for the next shift: what they must know or do first.');
+    if (text.length > NOTE_MAX) throw new BadRequestException(`A handover note is at most ${NOTE_MAX} characters; this one is ${text.length}. Keep the detail on the screen it belongs to.`);
+    const [r] = await this.sql<NoteRow[]>`
+      insert into production.shift_handover_note (day, shift, note, written_by)
+      values (${this.sql.unsafe(INDIA_TODAY_SQL)}, ${shift}, ${text}, ${p.userId})
+      returning shift_handover_note_id::text as id, day::text as day, shift, note, written_by, written_dt,
+                (select u.user_name from iam.user_master u where u.user_id::text = written_by) as by`;
+    return noteOut(r!);
+  }
+
+  private async recentNotes(): Promise<HandoverNote[]> {
+    const rows = await this.sql<NoteRow[]>`
+      select n.shift_handover_note_id::text as id, n.day::text as day, n.shift, n.note, n.written_by, n.written_dt,
+             (select u.user_name from iam.user_master u where u.user_id::text = n.written_by) as by
+        from production.shift_handover_note n
+       where n.written_dt > now() - interval '48 hours'
+       order by n.written_dt desc, n.shift_handover_note_id desc
+       limit 50`;
+    return rows.map(noteOut);
+  }
 
   async handover() {
     const rows = await this.sql<JobRow[]>`
@@ -133,12 +167,18 @@ export class ShiftHandoverService {
        where p.resolved_dt is null order by p.raised_dt desc limit 200`).map((p) => ({ floorProblemId: p.id, station: p.station, jobNo: p.job_no, kind: PROBLEM[p.kind] ?? p.kind, note: p.note, raisedBy: p.by ?? p.raised_by, since: p.since }));
 
     const labelsOwed = await new LabelsOwedService(this.sql).list();
+    const handoverNotes = await this.recentNotes();
 
     return {
       day: indiaDay(),
       at: new Date().toISOString(),
-      counts: { running: running.length + blends.length, held: held.length, stationsOut: stationsOut.length, waiting: waiting.length, labelsOwed: labelsOwed.length, notes: notes.length },
-      running, blends, held, stationsOut, waiting, labelsOwed, notes,
+      counts: { running: running.length + blends.length, held: held.length, stationsOut: stationsOut.length, waiting: waiting.length, labelsOwed: labelsOwed.length, notes: notes.length, handoverNotes: handoverNotes.length },
+      handoverNotes, running, blends, held, stationsOut, waiting, labelsOwed, notes,
     };
   }
+}
+
+interface NoteRow { id: string; day: string; shift: string; note: string; written_by: string; written_dt: Date | string; by: string | null }
+function noteOut(r: NoteRow): HandoverNote {
+  return { id: r.id, day: r.day, shift: r.shift, text: r.note, writtenBy: r.by ?? 'a person with no name on their account', writtenAt: new Date(r.written_dt).toISOString() };
 }
