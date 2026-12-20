@@ -9,6 +9,7 @@ import { PolicyModule } from '../policy/policy.module.js';
 import { FloorController } from './floor.controller.js';
 import { StationQueueController } from './station-queue.controller.js';
 import { StationQueueService } from './station-queue.service.js';
+import { ShiftHandoverService } from './shift-handover.service.js';
 import { FloorCodeService } from './floor-code.service.js';
 import { FloorStationService } from './floor-station.service.js';
 import { FloorQueueService } from './floor-queue.service.js';
@@ -18,7 +19,7 @@ import { MaterialImportService } from './material-import.service.js';
 @Module({
   imports: [ProductionModule, PolicyModule],
   controllers: [FloorController, StationQueueController], // E090: stations within a stage
-  providers: [FloorCodeService, FloorStationService, FloorQueueService, LotSplitService, MaterialImportService, StationQueueService],
+  providers: [FloorCodeService, FloorStationService, FloorQueueService, LotSplitService, MaterialImportService, StationQueueService, ShiftHandoverService], // FA-15b: the end-of-shift handover
   exports: [FloorCodeService, FloorQueueService, MaterialImportService], // IMPORT-RP: the ingredients kind shares the import's judge and writer
 })
 export class FloorModule {}

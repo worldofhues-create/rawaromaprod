@@ -7,12 +7,18 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put } from '@nestjs/common';
 import { CurrentUser, Permissions, type AuthPrincipal } from '@core/backend-kernel';
 import { StationQueueService } from './station-queue.service.js';
+import { ShiftHandoverService } from './shift-handover.service.js';
 
 type B = Record<string, unknown>;
 
 @Controller()
 export class StationQueueController {
-  constructor(private readonly stations: StationQueueService) {}
+  constructor(private readonly stations: StationQueueService, private readonly handovers: ShiftHandoverService) {}
+
+  /** FA-15b: the end-of-shift handover: running, held, waiting, labels owed and open notes from the floor. */
+  @Permissions('production:floor_queue:read')
+  @Get('v1/floor/handover')
+  handover() { return this.handovers.handover(); }
 
   /** Production station by station: each station's status, reason and queue; held jobs per stage. */
   @Permissions('production:floor_queue:read')

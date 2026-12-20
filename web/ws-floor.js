@@ -81,15 +81,16 @@
     floormix: ['floormix', 'Mix', 'flask', '__floormix__'],
     floorblend: ['floorblend', 'Blend', 'beaker', '__floorblend__'],
     floorowed: ['floorowed', 'Labels owed', 'tag', '__floorowed__'],
+    floorhandover: ['floorhandover', 'Shift handover', 'clipboard', '__floorhandover__'],
     floorscan: ['floorscan', 'Scan a lot', 'scan', '__floorscan__'],
     rules: ['rules', 'Rules', 'sliders', '__rules__'],
     floorcolours: ['floorcolours', 'Floor colours', 'tag', '__floorcolours__'],
     floortemps: ['floortemps', 'Temperatures', 'thermo', '__floortemps__']
   };
   var NEW_ROLES = {
-    picker: ['Picker', 'Picking', ['floorpick', 'floorqueue', 'floorscan', 'floorowed']],
-    verifier: ['Verifier', 'Verifying', ['floorverify', 'floorqueue', 'floorscan', 'floorowed']],
-    mixer: ['Mixer', 'Mixing', ['floormix', 'floorblend', 'floorqueue', 'floorscan', 'floorowed']],
+    picker: ['Picker', 'Picking', ['floorpick', 'floorqueue', 'floorscan', 'floorowed', 'floorhandover']],
+    verifier: ['Verifier', 'Verifying', ['floorverify', 'floorqueue', 'floorscan', 'floorowed', 'floorhandover']],
+    mixer: ['Mixer', 'Mixing', ['floormix', 'floorblend', 'floorqueue', 'floorscan', 'floorowed', 'floorhandover']],
     packing: ['Packing', 'Packing', ['floorscan', 'floorowed']],
     logistics: ['Logistics', 'Logistics', ['floorscan', 'floorowed']],
     finance: ['Finance', 'Finance', ['rules']]
@@ -101,7 +102,8 @@
     ROLES[k].nav.push(['tutorial', 'Tutorials', 'bookOpen', '__tutorial__']);
   });
   // FLOOR-TEMP-1: Temperatures for the roles that log or own them (the server decides each action).
-  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorblend', 'floorowed', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorblend', 'floorowed', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps', 'floorowed'], qc: ['floortemps', 'floorowed'], packaging: ['floorowed'] };
+  // FA-15b: Shift handover for the people who run and work the floor (production:floor_queue:read decides).
+  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorhandover', 'floorblend', 'floorowed', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorhandover', 'floorblend', 'floorowed', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps', 'floorowed'], qc: ['floortemps', 'floorowed'], packaging: ['floorowed'] };
   Object.keys(ADD).forEach(function (role) {
     var R = ROLES[role]; if (!R) return;
     ADD[role].forEach(function (k) { if (!R.nav.some(function (n) { return n[0] === k; })) R.nav.push(NAV[k].slice()); });
@@ -109,7 +111,7 @@
   if (window.RaRoutes) {
     var WS = window.RaRoutes.WORKSPACE, SL = window.RaRoutes.SLUG;
     Object.keys(NEW_ROLES).forEach(function (k) { if (!WS[k]) WS[k] = k; });
-    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend'; SL.__floorowed__ = 'labels-owed';
+    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend'; SL.__floorowed__ = 'labels-owed'; SL.__floorhandover__ = 'shift-handover';
     SL.__floorscan__ = 'scan-a-lot'; SL.__rules__ = 'rules'; SL.__floorcolours__ = 'floor-colours'; SL.__floortemps__ = 'temperatures';
   }
 
@@ -783,6 +785,47 @@
     }; });
   }
 
+  /* ── FA-15b: the end-of-shift handover ──────────────────────────────────────────────────
+   * What the next shift takes over, on one page, from what the floor already holds: work started at
+   * its stage, what is held and why, stations out, jobs waiting in the queue's order, labels owed and
+   * the problems raised at a station not yet resolved. Read only: each item is acted on in its own
+   * screen. Job numbers, stations, people and reasons only. */
+  async function viewHandover(item, V) {
+    V.innerHTML = '<div class="loading">Loading…</div>';
+    var res = await call('/v1/floor/handover');
+    if (res.status >= 400) { V.innerHTML = errBox(err(res, 'The handover is not available.')); return; }
+    var h = data(res) || {}, c = h.counts || {};
+    var word = { PICK: 'Pick', VERIFY: 'Verify', MIX: 'Mix' };
+    var section = function (title, n, body, none) {
+      return '<div class="card" style="display:flex;flex-direction:column;gap:8px"><b style="font-size:18px">' + esc(title) + ' (' + n + ')</b>' + (n ? body : '<div style="color:var(--ink-3)">' + esc(none) + '</div>') + '</div>';
+    };
+    var row = function (inner) { return '<div style="display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)">' + inner + '</div>'; };
+    var who = function (j) { return (j.people || []).map(function (p) { return esc(p.role) + ' ' + esc(p.name || 'a person with no name on their account'); }).join(' · '); };
+    var job = function (j) {
+      return code(j.jobNo) + chip('a', word[j.stage] || j.stage) + (j.station ? '<span>at ' + esc(j.station) + '</span>' : '') + '<span>' + esc(j.progress) + '</span>' +
+        (j.orderRef ? '<span style="color:var(--ink-3)">Order ' + esc(j.orderRef) + '</span>' : '') + '<span style="color:var(--ink-3)">' + who(j) + '</span>';
+    };
+    V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:960px">' +
+      '<div class="card"><b>Handover for ' + esc(h.day || '') + '</b>, read at ' + esc(localTime(h.at)) + '. Each item is acted on in its own screen; this page only reads.</div>' +
+      section('Running', c.running || 0, (h.running || []).map(function (j) { return row(job(j)); }).join('') +
+        (h.blends || []).map(function (b) { return row(chip('a', 'Blend') + (b.batchNo ? code(b.batchNo) : '') + '<span>at ' + esc(b.station) + '</span><span style="color:var(--ink-3)">since ' + esc(localTime(b.since)) + (b.startedBy ? ' · started by ' + esc(b.startedBy) : '') + '</span>'); }).join(''), 'Nothing is under way.') +
+      section('Held', (c.held || 0) + (c.stationsOut || 0), '<div role="alert">' + (h.held || []).map(function (j) {
+          return row(job(j) + '<div style="flex-basis:100%">' + (j.reasons || []).map(function (r) { return '<div>' + chip('r', 'Held') + ' ' + esc(r) + '</div>'; }).join('') + '</div>');
+        }).join('') +
+        (h.stationsOut || []).map(function (s) { return row(code(s.code) + chip('r', 'Unavailable') + '<span>' + esc(s.stageName) + '</span><span>' + esc(s.reason || '') + '</span>' + (s.since ? '<span style="color:var(--ink-3)">since ' + esc(localTime(s.since)) + '</span>' : '')); }).join('') + '</div>', 'Nothing is held.') +
+      section('Waiting', c.waiting || 0, (h.waiting || []).map(function (j) {
+          return row((j.position ? '<b>' + esc(j.position) + '</b>' : '') + job(j) + (j.ready ? '' : chip('a', 'Waiting on ' + (j.waitingOn || []).join(', '))));
+        }).join(''), 'No job is waiting.') +
+      section('Labels owed', c.labelsOwed || 0, (h.labelsOwed || []).map(function (o) {
+          return row(chip('a', owedTitle(o.labelKind)) + code(o.handCode) + '<span style="color:var(--ink-3)">' + esc(OWED_WHY[o.cause] || o.cause) + ' · ' + esc(o.station) + (o.jobNo ? ' · job ' + esc(o.jobNo) : '') + '</span>');
+        }).join(''), 'No labels are owed.') +
+      section('Notes from the floor', c.notes || 0, (h.notes || []).map(function (n) {
+          return row(chip('a', n.kind) + '<span>' + esc(n.station) + '</span>' + (n.jobNo ? code(n.jobNo) : '') + '<span style="flex-basis:100%">' + esc(n.note || 'No note written.') + '</span>' +
+            '<span style="color:var(--ink-3)">' + esc(n.raisedBy || '') + ' · ' + esc(localTime(n.since)) + '</span>');
+        }).join(''), 'No problem raised at a station is open.') +
+      '</div>';
+  }
+
   /* ── STAGE-2-RP (STK-38): assign a batch to one mixer ─────────────────────────────────
    * The route existed (STK-15: POST /v1/floor/jobs/:id/mix/assign) and nothing called it, so no batch
    * had a mixer and the mixer's reveal refused everyone. The sheet says who holds the batch now and
@@ -1171,7 +1214,7 @@
   }
 
   window.RA.registerViews({
-    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend, __floorowed__: viewOwed,
+    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend, __floorowed__: viewOwed, __floorhandover__: viewHandover,
     __floorscan__: viewScan, __rules__: viewRules, __floorcolours__: viewColours, __floortemps__: viewTemps
   });
 })();
