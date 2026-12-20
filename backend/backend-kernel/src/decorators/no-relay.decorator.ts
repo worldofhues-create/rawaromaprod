@@ -17,7 +17,7 @@ import { DomainError } from '../edge/domain-error.js';
 import type { AuthPrincipal } from '../edge/principal.js';
 
 export const META_NO_RELAY = 'core:noRelay';
-export const NO_RELAY_MESSAGE = "This is opened only on the Vault itself, never through RAC OS. Open it in the Vault.";
+export const NO_RELAY_MESSAGE = "This is opened only on the Vault itself, never through RAW OS. Open it in the Vault.";
 
 @Injectable()
 export class NoRelayGuard implements CanActivate {

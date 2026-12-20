@@ -89,7 +89,7 @@ const MESSAGES: Readonly<Record<AriaUnavailableReason, string>> = {
     'Ask me in the sales admin console, or ask an administrator to finish the bridge connection.',
   not_linked:
     'Ruh answers as your sales system account, and this RawProd sign-in is not linked to one yet. ' +
-    'Use RAC OS sign-in once to link it.',
+    'Use RAW OS sign-in once to link it.',
   refused: 'The sales system could not take that question.',
   rate_limited: 'Too many questions just now. Try again in a minute.',
   unreachable: 'I could not reach the sales system, so I have nothing to answer against. I will not guess.',

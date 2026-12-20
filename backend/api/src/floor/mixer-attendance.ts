@@ -64,7 +64,7 @@ export async function flagAwayMixers(tx: BridgeEmitTx, staffId?: string): Promis
     if (await recordProduceAlert(tx, {
       kind: 'mixer_away', severity: 'high',
       title: `Reassign ${j.job_no}: its mixer is ${words}`,
-      detail: `${j.user_name ?? 'The assigned mixer'} is ${words} today (RAC OS attendance), and ${j.job_no} is still assigned to them. Assign another mixer.`,
+      detail: `${j.user_name ?? 'The assigned mixer'} is ${words} today (RAW OS attendance), and ${j.job_no} is still assigned to them. Assign another mixer.`,
       roles: [...MIXER_AWAY_ROLES], refType: 'floor_job', refId: j.id,
       dedupeKey: `mixer_away:${j.id}:${j.day}:${j.status}`,
     })) raised += 1;

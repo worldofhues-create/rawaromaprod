@@ -173,7 +173,7 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       `\nWhat to do: ${cta}`,
       `Open the portal → ${this.portal}  (${screen})`,
       '',
-      '— Raw Aroma Chem notifications',
+      '— Research-led Aroma Works notifications',
     ].filter((l) => l !== null).join('\n');
   }
 
@@ -283,14 +283,14 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
         'Send the PO to the vendor by hand, and add the vendor\'s email so the next one goes by itself.', 'Purchase orders');
       return;
     }
-    const subject = `Purchase order ${number} from Raw Aroma Chem`;
+    const subject = `Purchase order ${number} from Research-led Aroma Works`;
     const body = [
       `Dear ${po.vendor_name ?? 'supplier'},`,
       '',
-      `Raw Aroma Chem has issued purchase order ${number}${po.order_date ? ` dated ${po.order_date}` : ''}${po.total ? `, total INR ${po.total}` : ''}.`,
+      `Research-led Aroma Works has issued purchase order ${number}${po.order_date ? ` dated ${po.order_date}` : ''}${po.total ? `, total INR ${po.total}` : ''}.`,
       'Please acknowledge it, with the date you will deliver, by replying to this email.',
       '',
-      '— Raw Aroma Chem purchasing',
+      '— Research-led Aroma Works purchasing',
     ].join('\n');
     await this.deliver(eventId, 'procurement.po.sent_to_vendor', subject, body, [po.email]);
   }

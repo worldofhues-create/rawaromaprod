@@ -244,7 +244,7 @@ export class AuthService {
     if (!this.passwordLoginAllowed()) {
       throw DomainError.forbidden(
         'AUTH_FORBIDDEN',
-        'Password sign-in is retired. Use RAC OS sign-in.',
+        'Password sign-in is retired. Use RAW OS sign-in.',
       );
     }
     const { userMaster } = orgSchema;
@@ -381,7 +381,7 @@ export class AuthService {
     const verifyKey = this.config.get('ALEMBIC_ASSERTION_VERIFY_KEY');
     if (!verifyKey) {
       throw DomainError.featureDisabled(
-        'ALEMBIC_ASSERTION_VERIFY_KEY is not configured; sign-in via ALEMBIC is unavailable.',
+        'ALEMBIC_ASSERTION_VERIFY_KEY is not configured; sign-in via RAW OS is unavailable.',
       );
     }
     const now = new Date();
@@ -629,7 +629,7 @@ export class AuthService {
     if (!this.passwordLoginAllowed()) {
       throw DomainError.forbidden(
         'AUTH_FORBIDDEN',
-        'Password sign-in is retired; there is no password to set. Use RAC OS sign-in.',
+        'Password sign-in is retired; there is no password to set. Use RAW OS sign-in.',
       );
     }
     const { userMaster, userRoleMapping, roleMaster } = orgSchema;

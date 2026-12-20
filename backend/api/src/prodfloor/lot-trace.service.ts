@@ -298,7 +298,7 @@ export class LotTraceService {
     const job = await this.print.enqueue({
       station, labelKind: 'raw_lot', subjectRef: code,
       content: {
-        brand: 'RAW AROMA CHEM',
+        brand: 'RESEARCH-LED AROMA WORKS',
         title: label.floorCode ?? 'Raw lot',
         lines: [
           ['Lot', label.lotId], ['Supplier lot', label.supplierLot], ['Qty', label.qty == null ? null : `${label.qty}${label.uom ? ' ' + label.uom : ''}`],

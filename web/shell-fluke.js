@@ -59,8 +59,9 @@
   var GRADES = { RESEMBLE: 90, ALIKE: 95, CLOSE: 99 };
   var OLD_GRADE_WORDS = /\b(INTERPRETATION|REFERENCE|FIDELITY|INSPIRED|IDENTICAL|KLONE)\b/i;
   var SAMPLE_RE = /\b(sample|placeholder|printed at fill|at fill|to be supplied|tbd|tba|lorem|example|xxxx+|dummy|test lot)\b/i;
-  var PRODUCT_RE = /^RAC (\d{2}) \/ (\d{4})$/;
-  var VARIANT_RE = /^RAC (\d{2}) \/ (\d{4}) \/ ([A-Z0-9]+) \/ (RESEMBLE|ALIKE|CLOSE)$/;
+  /* RAW-NAME (owner, 20 Dec 2026): a NEW product's code is RAW, an issued one stays RAC; both are house codes. */
+  var PRODUCT_RE = /^(RA[CW]) (\d{2}) \/ (\d{4})$/;
+  var VARIANT_RE = /^(RA[CW]) (\d{2}) \/ (\d{4}) \/ ([A-Z0-9]+) \/ (RESEMBLE|ALIKE|CLOSE)$/;
   var LOT_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/; // label-render OPAQUE_RE: the lot code is an opaque id
   var ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
   var RUPEES_RE = /^(\d{1,3}(,\d{2})*(,\d{3})|\d+)(\.\d{2})?$/;
@@ -91,11 +92,11 @@
 
     // ── identity, code and grade ──
     var productCode = str(f.productCode), variant = VARIANT_RE.exec(str(f.variantCode));
-    if (!PRODUCT_RE.test(productCode)) need('code', 'No RAC product code (RAC 00 / 0000) on the record.');
+    if (!PRODUCT_RE.test(productCode)) need('code', 'No house product code (RAW 00 / 0000, or RAC on a code issued before) on the record.');
     var grade = null;
     if (variant) {
-      if ('RAC ' + variant[1] + ' / ' + variant[2] !== productCode) need('code', 'The variant ' + f.variantCode + ' is not a variant of ' + productCode + '.');
-      grade = variant[4];
+      if (variant[1] + ' ' + variant[2] + ' / ' + variant[3] !== productCode) need('code', 'The variant ' + f.variantCode + ' is not a variant of ' + productCode + '.');
+      grade = variant[5];
     } else if (present(f.grade) && GRADES[str(f.grade).toUpperCase()]) grade = str(f.grade).toUpperCase();
     if (!grade) need('grade', present(f.grade) && OLD_GRADE_WORDS.test(f.grade)
       ? '"' + f.grade + '" is a retired grade word. The grade is RESEMBLE 90%, ALIKE 95% or CLOSE 99%.'
@@ -168,7 +169,7 @@
     var accords = (Array.isArray(f.accords) ? f.accords : []).map(function (a) { return str(a).toUpperCase(); }).filter(Boolean).slice(0, 3);
     var pc = PRODUCT_RE.exec(productCode);
     var model = {
-      name: str(f.productName), accords: accords, codeHead: pc ? 'RAC ' + pc[1] : '', codeTail: pc ? pc[2] : '',
+      name: str(f.productName), accords: accords, codeHead: pc ? pc[1] + ' ' + pc[2] : '', codeTail: pc ? pc[3] : '',
       productCode: productCode, grade: grade ? grade + ' ' + GRADES[grade] + '%' : null,
       pack: str(f.packSize) || (present(nq.value) ? str(nq.value) + ' ' + str(nq.unit) : ''),
       genericName: str(f.genericName), netQty: present(nq.value) ? str(nq.value) + ' ' + str(nq.unit) : null,
@@ -298,7 +299,7 @@
          end (the browser measures it in the SVG, the font's widths in the PDF) and shares its baseline, so
          the gap is the design's and no width estimate can make them collide or drift apart. */
       T(96, 83.5, 6.2, model.codeHead, { c: INK.paper, w: 60, tail: { s: '/ ' + model.codeTail, h: 2.5, mono: true, gap: 2.2 } });
-    } else T(96, 85, 2.2, 'RAC code not on file', { c: INK.paper, w: 40, b: true });
+    } else T(96, 85, 2.2, 'Product code not on file', { c: INK.paper, w: 40, b: true });
     T(150, 82.5, 2.0, model.grade || 'GRADE NOT ON FILE', { mono: true, b: true, ls: 0.1, a: 'r', c: INK.paper, w: 36 });
     if (model.pack) T(150, 87.2, 3.6, model.pack, { a: 'r', c: INK.paper, w: 36 });
 
@@ -354,7 +355,7 @@
       ['Lot', m.lot || 'assigned at fill'], ['Hazard', m.hazard ? m.hazard.signalWord + ' · ' + m.hazard.pictograms.join(' ') : HAZARD_NOT_ON_FILE]];
     if (m.mrp) lines.push(['MRP', m.mrp]);
     if (m.mfd) lines.push(['Mfd', m.mfd]);
-    return { brand: o.mode === 'production' ? 'RAC' : 'PREVIEW · NOT FOR SALE', title: m.name || m.productCode, lines: lines, code: m.lot || undefined };
+    return { brand: o.mode === 'production' ? 'RAW' : 'PREVIEW · NOT FOR SALE', title: m.name || m.productCode, lines: lines, code: m.lot || undefined };
   }
 
   /* ── SVG: the screen preview and the browser print ───────────────────────────────── */

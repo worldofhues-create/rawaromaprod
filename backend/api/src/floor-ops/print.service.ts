@@ -240,7 +240,7 @@ export class PrintService {
       }
       return { reprint: true, bins: sorted.length, subjectRef, job: await this.reprint(first.print_job_id, why, principal) };
     }
-    const content: LabelContent = { brand: 'RAW AROMA CHEM', title: 'BIN LABEL SHEET', lines: [['Bins', String(sorted.length)], ['First', sorted[0]!], ['Last', sorted[sorted.length - 1]!]] };
+    const content: LabelContent = { brand: 'RESEARCH-LED AROMA WORKS', title: 'BIN LABEL SHEET', lines: [['Bins', String(sorted.length)], ['First', sorted[0]!], ['Last', sorted[sorted.length - 1]!]] };
     const template = { ...buildOr400(content, 'a4'), src: content } as LabelTemplate;
     const job = await this.insert({ deviceId: null, station, labelKind: 'bin_sheet', subjectRef, template, reprintOf: null, reprintReason: null }, principal);
     return { reprint: false, bins: sorted.length, subjectRef, job };

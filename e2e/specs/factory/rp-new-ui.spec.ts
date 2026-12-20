@@ -45,7 +45,7 @@ test('the welcome is the new Entry preloader, never the old lockup line', async 
   await page.waitForTimeout(5600); // the mark and the RAC lockup are drawn at 4.9 s on a first visit
   await shot(page, 'preloader');
   await expect(pl).toHaveCSS('background-color', INK);
-  await expect(pl).toContainText('Raw Aroma Chem');
+  await expect(pl).toContainText('Research-led Aroma Works');
   await expect(pl).not.toContainText(/FRAGRANCE ARCHITECTS/i);
   await expect(pl).toBeHidden({ timeout: 20_000 }); // it always lifts
   await ctx.close();

@@ -906,7 +906,7 @@
       '<div class="main">' +
         '<div id="ra-net-banner" class="net-banner"><span class="dot"></span><span>Offline. Showing the last data loaded; changes won\'t save until you reconnect.</span></div>' +
         '<div class="bar">' +
-          '<span class="bar-brand">RawProd<i>·</i>Raw Aroma Chem</span>' +
+          '<span class="bar-brand">RawProd<i>·</i>Research-led Aroma Works</span>' +
           '<h1 id="ra-title">' + R.label + '</h1>' +
           '<span style="flex:1"></span>' +
           switcher +
@@ -1777,7 +1777,7 @@
         '.sec{margin-top:20px;font-size:11px;letter-spacing:.1em;color:#66665E;font-weight:800}' +
         '.sign{margin-top:56px;display:flex;justify-content:space-between}.sign div{border-top:1px solid #D6D6D2;padding-top:6px;font-size:12px;color:#66665E;width:210px;text-align:center}' +
         '@media print{.noprint{display:none}}</style></head><body>' +
-        '<h1>Raw Aroma Chem</h1><hr>' +
+        '<h1>Research-led Aroma Works</h1><hr>' +
         '<h2>' + docTitle + '</h2><div class="sub">Generated ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>' +
         '<table>' + rowsHtml(row) + '</table>' + (extra || '') +
         '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div>' +
@@ -2863,10 +2863,10 @@
     $('app').className = '';
     $('app').innerHTML =
       '<div class="login-wrap"><div class="login-card">' +
-        '<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>' +
+        '<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="Research-led Aroma Works"></span>' +
         '<h1 class="mark">Factory</h1>' +
-        '<p class="sub">Raw Aroma Chem production.</p>' +
-        '<a id="lb" href="' + (alembicSignInUrl('factory') || '#') + '" class="btn p"' + (ALEMBIC_CONSOLE_URL ? '' : ' aria-disabled="true"') + '>RAC OS sign-in &rarr;</a>' +
+        '<p class="sub">Research-led Aroma Works production.</p>' +
+        '<a id="lb" href="' + (alembicSignInUrl('factory') || '#') + '" class="btn p"' + (ALEMBIC_CONSOLE_URL ? '' : ' aria-disabled="true"') + '>RAW OS sign-in &rarr;</a>' +
         '<div id="lerr" class="err" role="alert">' + (ALEMBIC_CONSOLE_URL ? '' : 'Sign-in is not switched on here yet. Ask your administrator.') + '</div>' +
       '</div></div>';
   }

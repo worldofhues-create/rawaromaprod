@@ -154,7 +154,7 @@ async function setCurrent(tx: BridgeEmitTx, a: {
     returning product_continuity_id::text as id`);
   const wire: bridgeContracts.ProductContinuityCurrentWire = { product_code: a.productCode, grade: null, continuity_key: a.key, effective_from: a.at, first_batch_no: a.batchNo };
   const problems = bridgeContracts.checkProductContinuityCurrentWire(wire);
-  if (problems.length) throw new ConflictException(`The continuity of ${a.productCode} could not be recorded for ALEMBIC: ${problems.join(', ')}.`);
+  if (problems.length) throw new ConflictException(`The continuity of ${a.productCode} could not be recorded for RAW OS: ${problems.join(', ')}.`);
   bridgeContracts.assertNoFormulaContent(wire);
   await emitBridgeManualEvent(tx, PRODUCT_CONTINUITY_CURRENT, row!.id, wire as unknown as Record<string, unknown>);
 }
@@ -170,7 +170,7 @@ async function recordChanges(tx: BridgeEmitTx, a: {
       returning material_change_id::text as id`);
     const wire: bridgeContracts.ProductMaterialChangedWire = { product_code: a.productCode, grade: null, kind, from_key: a.fromKey, to_key: a.toKey, first_batch_no: a.batchNo, approved_at: a.at };
     const problems = bridgeContracts.checkProductMaterialChangedWire(wire);
-    if (problems.length) throw new ConflictException(`The material change of ${a.productCode} could not be recorded for ALEMBIC: ${problems.join(', ')}.`);
+    if (problems.length) throw new ConflictException(`The material change of ${a.productCode} could not be recorded for RAW OS: ${problems.join(', ')}.`);
     bridgeContracts.assertNoFormulaContent(wire);
     await emitBridgeManualEvent(tx, PRODUCT_MATERIAL_CHANGED, row!.id, wire as unknown as Record<string, unknown>);
   }

@@ -245,7 +245,7 @@ export class PlanningService {
                (select count(*) from bridge.production_requirement where production_order_id = ${orderId}::uuid)::int as reqs`)) as unknown as Array<{ issues: number; jobs: number; reqs: number }>;
       if (busy!.issues > 0) throw new ConflictException('Material has already been issued to this order, so it cannot be cancelled: return the material first.');
       if (busy!.jobs > 0) throw new ConflictException('This order is on the floor, so it cannot be cancelled from planning.');
-      if (busy!.reqs > 0) throw new ConflictException('An ALEMBIC requirement is scheduled on this order: reschedule the requirement, not the order.');
+      if (busy!.reqs > 0) throw new ConflictException('A RAW OS requirement is scheduled on this order: reschedule the requirement, not the order.');
       const released = await releaseOrderTx(tx, orderId, principal.userId);
       const updated = (await tx.update(productionOrder).set({ status: 'CANCELLED', updatedBy: principal.userId, updatedDt: new Date() })
         .where(and(eq(productionOrder.productionOrderId, orderId), eq(productionOrder.status, order.status!))).returning())[0];
@@ -341,7 +341,7 @@ export class PlanningService {
     `)) as unknown as Array<{ alembic_requirement_id: string; was: string | null }>;
     if (linked.length === 0) {
       throw new ConflictException(
-        `Bridge requirement ${alembicRequirementId} could not be linked to a new production order: it does not exist, is not in ACCEPTED lifecycle status, is already linked to another order, or is held by RAC OS until the customer confirms a change to this product.`,
+        `Bridge requirement ${alembicRequirementId} could not be linked to a new production order: it does not exist, is not in ACCEPTED lifecycle status, is already linked to another order, or is held by RAW OS until the customer confirms a change to this product.`,
       );
     }
     // BR-3: it had been blocked (formula, raw material) and is now planned: RAC OS clears its "Waiting" (gated).

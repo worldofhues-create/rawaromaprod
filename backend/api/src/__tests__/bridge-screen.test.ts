@@ -88,5 +88,5 @@ test('screen: Platform -> Sales system link has a Connection card with the addre
   assert.match(js, /function heldInCard\(/);
   assert.match(js, /function heldBackCard\(/);
   const sw = readFileSync(join(root, 'web-platform/sw.js'), 'utf8');
-  assert.match(sw, /platform-shell-v34'; \/\/ v34: BRIDGE-SCREEN/);
+  assert.match(sw, /platform-shell-v(3[4-9]|[4-9]\d)'; \/\/ .*v34: BRIDGE-SCREEN/, 'shipped in v34 or a later cache'); // RAW-NAME bumped it to v35
 });

@@ -17,14 +17,16 @@
   else root.RacCode = api;
 })(typeof self !== 'undefined' ? self : this, function () {
   var PCT = { RESEMBLE: 90, ALIKE: 95, CLOSE: 99, MATERIAL: null };
-  var PRODUCT = /^RAC (\d{2}) \/ (\d{4})$/;
-  var VARIANT = /^RAC (\d{2}) \/ (\d{4}) \/ ([A-Z0-9]+) \/ (RESEMBLE|ALIKE|CLOSE|MATERIAL)$/;
-  var FORMULA = /^RAC (\d{2}) \/ (\d{4}) \/ (RESEMBLE|ALIKE|CLOSE)$/;
+  /* RAW-NAME (owner, 20 Dec 2026): RAW OS issues every NEW code as RAW; a code already issued stays RAC and
+     keeps resolving. Both prefixes are house codes, and a code keeps the prefix it was issued with. */
+  var PRODUCT = /^(RA[CW]) (\d{2}) \/ (\d{4})$/;
+  var VARIANT = /^(RA[CW]) (\d{2}) \/ (\d{4}) \/ ([A-Z0-9]+) \/ (RESEMBLE|ALIKE|CLOSE|MATERIAL)$/;
+  var FORMULA = /^(RA[CW]) (\d{2}) \/ (\d{4}) \/ (RESEMBLE|ALIKE|CLOSE)$/;
   function gradeLabel(g) { if (!(g in PCT)) return ''; return PCT[g] === null ? g : g + ' ' + PCT[g] + '%'; }
   function parse(s) {
     var t = String(s == null ? '' : s).trim(), m;
     if ((m = PRODUCT.exec(t))) return { product: t };
-    if ((m = VARIANT.exec(t))) return { product: 'RAC ' + m[1] + ' / ' + m[2], pack: m[3], grade: m[4] };
+    if ((m = VARIANT.exec(t))) return { product: m[1] + ' ' + m[2] + ' / ' + m[3], pack: m[4], grade: m[5] };
     return null;
   }
   /* productCode and/or skuCode -> one display line; non-RAC values pass through. */

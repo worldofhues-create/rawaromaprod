@@ -76,8 +76,10 @@ test('gate: the five types are off with no setting, on by name or by "all"; a ty
 
 test('BR-3: no block words name the staff system by its old name (they travel to RAC OS as `words`)', () => {
   for (const [code, words] of Object.entries(BLOCK_MESSAGES)) assert.doesNotMatch(words, /alembic/i, code);
-  assert.match(BLOCK_MESSAGES.CUSTOMER_HOLD!, /RAC OS/);
-  assert.match(BLOCK_MESSAGES.QTY_NOT_IN_KG!, /RAC OS/);
+  // RAW-NAME (owner, 20 Dec 2026): the staff system is RAW OS; RAW OS keys a block on its code, the words are display.
+  assert.match(BLOCK_MESSAGES.CUSTOMER_HOLD!, /RAW OS/);
+  assert.match(BLOCK_MESSAGES.QTY_NOT_IN_KG!, /RAW OS/);
+  for (const [code, words] of Object.entries(BLOCK_MESSAGES)) assert.doesNotMatch(words, /RAC OS/, code);
 });
 
 test('BR-3: switched off, a block is recorded on the requirement and nothing is queued', async () => {

@@ -312,15 +312,15 @@
     try { if (/^#\/[a-z-]+/.test(location.hash)) localStorage.setItem(AFTER_SIGNIN, JSON.stringify({ h: location.hash, t: Date.now() })); } catch (e) {}
     root.innerHTML = '';
     var err = h('div', { class: 'err', role: 'alert' });
-    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('platform') || '#' }, ['RAC OS sign-in →']);
+    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('platform') || '#' }, ['RAW OS sign-in →']);
     if (!ALEMBIC_CONSOLE_URL) {
       goBtn.setAttribute('aria-disabled', 'true');
       err.textContent = 'Sign-in is not switched on here yet. Ask your administrator.';
     }
     var card = h('div', { class: 'login-card' }, [
-      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>'),
+      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="Research-led Aroma Works"></span>'),
       h('h1', { class: 'mark' }, ['Platform']),
-      h('p', { class: 'sub' }, ['Raw Aroma Chem platform operations.']),
+      h('p', { class: 'sub' }, ['Research-led Aroma Works platform operations.']),
       goBtn, err,
     ]);
     root.appendChild(h('div', { class: 'login-wrap' }, [card]));
@@ -543,9 +543,9 @@
     document.title = label + ' · Platform · RawProd';
     ariaCtx = 'Platform · ' + label; if (ariaApi) ariaApi.setContext(ariaCtx);
     var bar = h('div', { class: 'bar' }, [
-      h('span', { class: 'bar-brand' }, ['RawProd', h('i', {}, ['·']), 'Raw Aroma Chem']),
+      h('span', { class: 'bar-brand' }, ['RawProd', h('i', {}, ['·']), 'Research-led Aroma Works']),
       h('h1', {}, [label]),
-      h('span', { class: 'chip n', title: 'Only Raw Aroma Chem platform staff can open this console.' }, ['Staff only']),
+      h('span', { class: 'chip n', title: 'Only Research-led Aroma Works platform staff can open this console.' }, ['Staff only']),
       h('span', { style: 'flex:1' }),
       // Always-on Ruh: a quiet badge in the top bar (never a dock entry); the panel opens from it.
       window.RaRuh ? RaRuh.badge('gbtn') : null,

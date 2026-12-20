@@ -143,7 +143,7 @@ test('E079: an issued PO is sent to the supplier\'s email, once, with no line or
   await notify(ev); // a redelivered event does not send twice
   const toVendor = sent.filter((m) => m.to.includes(email));
   assert.equal(toVendor.length, 1);
-  assert.match(toVendor[0]!.subject, /^Purchase order .+ from Raw Aroma Chem$/);
+  assert.match(toVendor[0]!.subject, /^Purchase order .+ from Research-led Aroma Works$/);
   assert.match(toVendor[0]!.body, /acknowledge it, with the date you will deliver/);
   assert.doesNotMatch(toVendor[0]!.body, /material|formula|kg|qty/i);
   const log = await sql()`select event_type, recipient from platform.notification_log where event_id = ${synth('po-vendor:' + ev.id)}`;

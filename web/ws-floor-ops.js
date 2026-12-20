@@ -442,7 +442,7 @@
 
   // WALK2-RP-9: shipment and carton chips read the wire words (PACKING, DOCS READY, OPEN), and documents
   // read INVOICE (blank: invoiceNumber, ...): field names, not words.
-  var SHIPW = { PACKING: 'Packing', PACKED: 'Packed', DOCS_READY: 'Documents ready', AWB_ASSIGNED: 'AWB assigned', HOLD: 'Held', HANDED_OVER: 'Handed over', OPEN: 'Open', CLOSED: 'Closed', EWAY_BILL: 'E-way bill', DG_DECLARATION: 'Dangerous goods declaration', COMPLIANCE_DOCUMENTS: 'Compliance documents (RAC OS)' };
+  var SHIPW = { PACKING: 'Packing', PACKED: 'Packed', DOCS_READY: 'Documents ready', AWB_ASSIGNED: 'AWB assigned', HOLD: 'Held', HANDED_OVER: 'Handed over', OPEN: 'Open', CLOSED: 'Closed', EWAY_BILL: 'E-way bill', DG_DECLARATION: 'Dangerous goods declaration', COMPLIANCE_DOCUMENTS: 'Compliance documents (RAW OS)' };
   function shipWord(v) { v = String(v || ''); return SHIPW[v] || (v.charAt(0) + v.slice(1).toLowerCase()).replace(/_/g, ' '); }
   function fieldWords(k) { if (/^(gstin|hsn|awb)$/i.test(k)) return String(k).toUpperCase(); return String(k || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); }
   /* ── Packing station ─────────────────────────────────────────────────────────────────────── */
@@ -540,7 +540,7 @@
     // COMPLIANCE-DOCS-IN: the documents RAC OS issued for this shipment's lots, products and order. Facts only:
     // a lot with no COA on file says so; nothing here says a document is not needed.
     var comp = cur ? await call('/v1/logistics/shipments/' + cur.shipmentId + '/compliance') : null;
-    var compHtml = !comp ? '' : '<div class="t-cap" id="fo-lg-comp" style="margin-top:8px"><b>Compliance documents from RAC OS</b><br>' +
+    var compHtml = !comp ? '' : '<div class="t-cap" id="fo-lg-comp" style="margin-top:8px"><b>Compliance documents from RAW OS</b><br>' +
       (comp.documents.length ? comp.documents.map(function (d) { return escHtml(d.label) + ': <span class="mono">' + escHtml(d.documentNumber) + '</span> v' + d.version + (d.batchNumber ? ' · lot ' + escHtml(d.batchNumber) : d.sku ? ' · ' + escHtml(d.sku) : '') + (d.url ? ' · <a href="' + escHtml(d.url) + '" target="_blank" rel="noopener noreferrer">open</a>' : ''); }).join('<br>') : 'None on file for this shipment.') +
       comp.lotsWithoutCoa.map(function (l) { return '<br>' + chip('warn', 'No COA on file for lot ' + l); }).join('') +
       comp.withdrawn.map(function (n) { return '<br>' + chip('bad', n + ' was withdrawn: do not pack it'); }).join('') + '</div>';
@@ -576,7 +576,7 @@
       e.preventDefault();
       var r = await call('/v1/logistics/shipments/' + cur.shipmentId + '/handover', 'POST', { handedTo: val('fo-lg-to') });
       if (r) {
-        toast('Handed over. Tracking goes to RAC OS with the AWB.', 'good');
+        toast('Handed over. Tracking goes to RAW OS with the AWB.', 'good');
         // SCAN-11: the SHIPPED label, printed at handover; reprintable from the card that stays on screen.
         FV.shipped = { labelKind: 'shipped', subjectRef: cur.awb || cur.shipmentNo, code: cur.awb || cur.shipmentNo, title: 'SHIPPED', station: stn(),
           lines: [['Order', cur.soNumber], ['Shipment', cur.shipmentNo], ['AWB', cur.awb], ['Cartons', cur.cartonCount], ['Handed to', val('fo-lg-to')]] };
@@ -692,7 +692,7 @@
   function stepStation(o) { var k = kiosk(); return o.station || (k && k.station) || o.defaultStation || 'Office'; }
   async function stepPrint(o) {
     var job = await call('/v1/print-jobs', 'POST', { station: stepStation(o), labelKind: o.labelKind, subjectRef: o.subjectRef || o.code, size: o.size || '100x50',
-      content: { brand: 'RAW AROMA CHEM', title: o.title, lines: o.lines || [], code: o.code, footer: o.footer } });
+      content: { brand: 'RESEARCH-LED AROMA WORKS', title: o.title, lines: o.lines || [], code: o.code, footer: o.footer } });
     if (!job) return null;
     await handleJobs([job]);
     return job;

@@ -340,14 +340,14 @@
     return new Promise(function (resolve) {
       openDialog('Confirm it\'s you', function (body, close) {
         body.appendChild(h('p', { style: 'margin-bottom:12px;color:var(--ink-2)' }, [
-          'Confirm a new code in RAC OS sign-in. You\'ll come straight back here; then repeat the action.',
+          'Confirm a new code in RAW OS sign-in. You\'ll come straight back here; then repeat the action.',
         ]));
         var actions = h('div', { style: 'display:flex;gap:8px;margin-top:14px' }, [
           // data-focus-skip: this click leaves for ALEMBIC, so focus.js must not go full screen on it.
           h('button', { class: 'btn p', 'data-focus-skip': '', onclick: function () {
             close(); resolve(); leavingForSignIn = !!ALEMBIC_CONSOLE_URL;
             if (ALEMBIC_CONSOLE_URL) location.assign(alembicSignInUrl('vault'));
-          } }, ['Open RAC OS sign-in →']),
+          } }, ['Open RAW OS sign-in →']),
           h('button', { class: 'btn', onclick: function () { close(); resolve(); } }, ['Cancel']),
         ]);
         body.appendChild(actions);
@@ -372,7 +372,7 @@
     await offerReauthViaAlembic();
     sessionEndedNote = true;
     logout();
-    throw new VaultError('REAUTH_REQUIRED', 'Confirm a new code in RAC OS sign-in, then open Vault again.', 0);
+    throw new VaultError('REAUTH_REQUIRED', 'Confirm a new code in RAW OS sign-in, then open Vault again.', 0);
   }
 
   /* ---------------------------------------------------------------------------------------
@@ -478,7 +478,7 @@
      Same rule as web/rac-code.js `version`, asserted equal by contract-guard-rac-codes.test.ts. */
   function racVersion(formulaCode, n) {
     var c = String(formulaCode || '').trim();
-    return /^RAC \d{2} \/ \d{4} \/ (RESEMBLE|ALIKE|CLOSE)$/.test(c) ? c + ' / F' + n : 'v' + n;
+    return /^RA[CW] \d{2} \/ \d{4} \/ (RESEMBLE|ALIKE|CLOSE)$/.test(c) ? c + ' / F' + n : 'v' + n; // RAW-NAME: new codes RAW, issued RAC
   }
   function statusChip(status) {
     var tone = { DRAFT: 'n', VERSIONED: 'n', REVIEW: 'a', APPROVED: 'g', LOCKED: 'g', SUPERSEDED: 'a', REJECTED: 'r', ARCHIVED: 'a' }[status] || 'n';
@@ -508,7 +508,7 @@
   function openVaultHowTo() {
     openDialog('Help', function (body) {
       body.appendChild(howToSection('Sessions', [
-        'Vault is separate from Factory. Reloading ends your session; open Vault from RAC OS sign-in to sign in again.',
+        'Vault is separate from Factory. Reloading ends your session; open Vault from RAW OS sign-in to sign in again.',
         'You see only the formulas your role and grants allow.',
       ]));
       body.appendChild(howToSection('Versions', [
@@ -559,7 +559,7 @@
   function renderLogin() {
     root.innerHTML = '';
     var err = h('div', { class: 'err', role: 'alert' });
-    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('vault') || '#' }, ['RAC OS sign-in →']);
+    var goBtn = h('a', { class: 'btn p', href: alembicSignInUrl('vault') || '#' }, ['RAW OS sign-in →']);
     if (!ALEMBIC_CONSOLE_URL) {
       goBtn.setAttribute('aria-disabled', 'true');
       err.textContent = 'Sign-in is not switched on here yet. Ask your administrator.';
@@ -567,9 +567,9 @@
     var ended = sessionEndedNote ? h('p', { class: 'sub', role: 'status', id: 'vault-ended' }, ['Your session ended for security; sign in again.']) : null;
     sessionEndedNote = false;
     var card = h('div', { class: 'login-card' }, [
-      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="RAW Aromachem"></span>'),
+      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="Research-led Aroma Works"></span>'),
       h('h1', { class: 'mark' }, ['Vault']),
-      h('p', { class: 'sub' }, ['Raw Aroma Chem formula access.']),
+      h('p', { class: 'sub' }, ['Research-led Aroma Works formula access.']),
       ended,
       goBtn, err,
     ]);

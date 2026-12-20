@@ -303,7 +303,7 @@ export class CoverService {
     if (!ref) throw new BadRequestException('Name the order.');
     if (flag !== 'RECURRING' && flag !== 'EXCLUDE') throw new BadRequestException('The flag is RECURRING or EXCLUDE.');
     if (!reason) throw new BadRequestException('Say why.');
-    if (!(await this.sql`select 1 from bridge.production_requirement where order_ref = ${ref} limit 1`).length) throw new NotFoundException('No ALEMBIC order with that reference.');
+    if (!(await this.sql`select 1 from bridge.production_requirement where order_ref = ${ref} limit 1`).length) throw new NotFoundException('No RAW OS order with that reference.');
     await this.sql`insert into production.cover_order_flag (order_ref, flag, reason, set_by) values (${ref}, ${flag}, ${reason}, ${principal.userId})
                    on conflict (order_ref) do update set flag = excluded.flag, reason = excluded.reason, set_by = excluded.set_by, set_dt = now()`;
     return { orderRef: ref, flag };

@@ -126,7 +126,7 @@ export class FactoryCatalogueService {
     /* A factory SKU code belongs to one ALEMBIC SKU. */
     const [codeOwner] = (await tx`select alembic_sku_id::text from bridge.catalogue_item where sku_code = ${i.sku_code} and alembic_sku_id <> ${i.alembic_sku_id}::uuid`) as Array<{ alembic_sku_id: string }>;
     if (codeOwner) {
-      return { sku_code: i.sku_code, outcome: 'refused', reason: 'another ALEMBIC product already holds this factory code', material_id: null, rm_alias_id: null, floor_code: null, product_id: null, product_sku_id: null };
+      return { sku_code: i.sku_code, outcome: 'refused', reason: 'another RAW OS product already holds this factory code', material_id: null, rm_alias_id: null, floor_code: null, product_id: null, product_sku_id: null };
     }
 
     const density = i.density_mg_per_ml !== null ? String(Math.round(i.density_mg_per_ml) / 1000) : null; // g/ml
@@ -142,7 +142,7 @@ export class FactoryCatalogueService {
         materialId = uuidv7(); owned = true;
         await tx`
           insert into masterdata.material (material_id, material_code, material_name, description, density, cas_number, status, created_by, updated_by)
-          values (${materialId}::uuid, ${i.sku_code}, ${i.name.slice(0, 200)}, ${`From the ALEMBIC catalogue — ${i.classification === 'single_chemical' ? 'single chemical' : 'blend'}: ${i.classification_basis}`},
+          values (${materialId}::uuid, ${i.sku_code}, ${i.name.slice(0, 200)}, ${`From the RAW OS catalogue — ${i.classification === 'single_chemical' ? 'single chemical' : 'blend'}: ${i.classification_basis}`},
                   ${density}, ${i.cas_number}, 'ACTIVE', ${who}, ${who})`;
         await tx`insert into masterdata.outbox (type, aggregate_id, payload) values ('masterdata.material.created', ${materialId}::uuid, ${JSON.stringify({ materialId })}::text::jsonb)`;
       }

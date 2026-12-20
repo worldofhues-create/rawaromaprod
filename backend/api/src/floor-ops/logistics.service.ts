@@ -150,7 +150,7 @@ export class LogisticsService {
           lotsWithoutCoa: comp.lotsWithoutCoa.join(', ') || null, withdrawn: comp.withdrawn.join(', ') || null },
         note: comp.documents.length || comp.lotsWithoutCoa.length
           ? complianceLines(comp).map(([k, v]) => `${k}: ${v}`).join('; ')
-          : 'No RAC OS compliance document is on file for this shipment.',
+          : 'No RAW OS compliance document is on file for this shipment.',
       });
       await tx`update sales.shipment set docs = ${JSON.stringify(docs)}::text::jsonb, status = 'DOCS_READY', updated_at = now() where shipment_id = ${shipmentId}::uuid`;
       return { s, docs };

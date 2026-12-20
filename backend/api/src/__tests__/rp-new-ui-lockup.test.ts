@@ -32,7 +32,7 @@ for (const dir of ['web', 'web-vault', 'web-platform']) {
     const pre = readFileSync(join(root, dir, 'rac-preload.js'), 'utf8');
     assert.equal(pre, readFileSync(join(root, 'web/rac-preload.js'), 'utf8'), 'the same welcome in all three consoles');
     assert.match(pre, /'BECAUSE EVERY GREAT FRAGRANCE', 'STARTS RAW\.'/);
-    assert.match(pre, /'Raw Aroma Chem'/);
+    assert.match(pre, /'Research-led Aroma Works'/); // RAW-NAME (owner, 20 Dec 2026)
     assert.doesNotMatch(pre, /FRAGRANCE ARCHITECTS|Hue Cycle/i);
     assert.match(pre, /lock: 4900, lockOut: 6900, desc: 7300, sheen: 8500, out: 9800/, "Entry's first-visit timings");
   });

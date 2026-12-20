@@ -259,7 +259,7 @@ test('the approver\'s walk sends the calls the old console sent: queue, approve,
   await go(page, '#/certificates');
   await expect(title(page)).toHaveText('Certificates');
   await page.locator('tr').filter({ hasText: code }).getByRole('button', { name: 'Preview', exact: true }).click();
-  const door = page.getByRole('button', { name: /Open RAC OS sign-in/ });
+  const door = page.getByRole('button', { name: /Open RAW OS sign-in/ });
   await expect(door).toBeVisible();
   await expect(page.getByRole('dialog', { name: 'Confirm it\'s you' })).toBeVisible();
   await walk.step('a stale session asks for a fresh code and sends no preview');

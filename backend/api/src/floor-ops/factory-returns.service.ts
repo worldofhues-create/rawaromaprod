@@ -91,7 +91,7 @@ export class FactoryReturnsService {
       return ret;
     });
     const label = await this.print.enqueue({ station, labelKind: 'return_received', subjectRef: r.return_number, content: {
-      brand: 'RAW AROMA CHEM', title: 'RETURN RECEIVED', code: r.return_number,
+      brand: 'RESEARCH-LED AROMA WORKS', title: 'RETURN RECEIVED', code: r.return_number,
       lines: [['Return', r.return_number], ['Order', r.order_ref ?? '—'], ['Waybill', r.awb ?? '—'], ['Next', 'Inspect each line']],
     } }, p);
     return { ...(await this.get(r.return_id)), label };
@@ -161,7 +161,7 @@ export class FactoryReturnsService {
       return { lineCode, returnId: l.return_id, returnNumber: l.return_number, lot: fg?.batch_number ?? null, qty, uom: fg?.uom_code ?? l.uom, lineQty: `${l.qty} ${l.uom}`, why };
     });
     const label = await this.print.enqueue({ station, labelKind: `return_${outcome.toLowerCase()}`, subjectRef: done.lineCode, content: {
-      brand: 'RAW AROMA CHEM', title: `RETURN ${outcome}`, code: done.lineCode,
+      brand: 'RESEARCH-LED AROMA WORKS', title: `RETURN ${outcome}`, code: done.lineCode,
       lines: [['Return', done.returnNumber], ['Lot', done.lot ?? 'Not identified'], ['Qty', done.lineQty]].concat(done.why ? [['Reason', done.why.slice(0, 60)]] : []) as [string, string][],
     } }, p);
     return { outcome, line: done.lineCode, lot: done.lot, restockedQty: done.qty, uom: done.uom, label, return: await this.get(done.returnId) };

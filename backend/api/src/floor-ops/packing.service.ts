@@ -25,7 +25,7 @@ import { ScaleService } from './scale.service.js';
 import { scanCode } from '../floor/scan-code.js';
 import { putOnShelf, shelfOf } from './despatch-shelf.js';
 
-export const BRAND = 'RAW AROMA CHEM';
+export const BRAND = 'RESEARCH-LED AROMA WORKS';
 /** Carton weight above its contents allowed by default (box, filler, ice packs): 1 kg. */
 export const DEFAULT_PACKAGING_ALLOWANCE_MG = 1_000_000;
 

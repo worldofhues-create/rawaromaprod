@@ -91,7 +91,7 @@ export class BlendService {
   }
 
   private async readyForQcLabel(d: { station: string; batchNo: string; jobNo: string | null; endedAt: string }, principal: AuthPrincipal, reason: string | null) {
-    const content = { brand: 'RAW AROMA CHEM', title: 'READY FOR QC', code: d.batchNo,
+    const content = { brand: 'RESEARCH-LED AROMA WORKS', title: 'READY FOR QC', code: d.batchNo,
       lines: [['Batch', d.batchNo], ['Job', d.jobNo], ['Blended', d.endedAt.slice(0, 16).replace('T', ' ')], ['Next', 'QC 1']] as Array<[string, string | null]> };
     if (reason) {
       const [prior] = await this.sql<{ id: string }[]>`select print_job_id::text as id from platform.print_job where label_kind = 'ready_for_qc' and subject_ref = ${d.batchNo} order by created_at desc limit 1`;
@@ -170,7 +170,7 @@ export class QcRackService {
     const station = stationOf(body.station, QC_RACK_STATION);
     const label = await this.print.enqueue({
       station, labelKind: 'qc1_rack', subjectRef: put.batchNumber,
-      content: { brand: 'RAW AROMA CHEM', title: 'QC 1 PASSED', code: put.batchNumber,
+      content: { brand: 'RESEARCH-LED AROMA WORKS', title: 'QC 1 PASSED', code: put.batchNumber,
         lines: [['Batch', put.batchNumber], ['Rack', put.location], ['Put', put.putAt.slice(0, 16).replace('T', ' ')], ['Next', 'Maceration, then QC 2']] },
     }, principal);
     return { ...put, label };

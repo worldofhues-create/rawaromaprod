@@ -362,7 +362,7 @@ export class ImporterService {
   private static forWhom(n: NormalizedRequirementFields): string {
     if (n.origin === 'sales_request') return `ALEMBIC sales request ${n.requestRef ?? ''}`.trimEnd();
     const orders = (n.orderRefs ?? (n.orderRef ? [n.orderRef] : [])).join(', ');
-    return orders || 'an ALEMBIC order';
+    return orders || 'a RAW OS order';
   }
 
   /**
@@ -486,7 +486,7 @@ export class ImporterService {
     const qtyOf = (r: typeof before) => (r.qtyKg ? `${Number(r.qtyKg)} kg` : `${Number(r.qty)} ${r.uom}`.trim());
     const what = (r: typeof before) => `${r.mappedSku}${r.packSize ? ` (${r.packSize})` : ''}`;
     const orders = after.origin === 'sales_request' ? `sales request ${after.requestRef ?? ''}`.trim()
-      : ((after.orderRefs as string[] | null) ?? [after.orderRef]).filter(Boolean).join(', ') || 'an ALEMBIC order';
+      : ((after.orderRefs as string[] | null) ?? [after.orderRef]).filter(Boolean).join(', ') || 'a RAW OS order';
     if (after.mappedSku !== before.mappedSku && !(await this.skuExists(after.mappedSku))) {
       await recordProduceAlert(tx, {
         kind: 'changed_unknown_sku', severity: 'high',
@@ -515,7 +515,7 @@ export class ImporterService {
       .where(eq(productionRequirement.alembicRequirementId, env.aggregate.id)).limit(1))[0];
     await tx.update(productionRequirement).set({
       lifecycleStatus: 'CANCELLED',
-      statusReason: env.payload.reason ? String(env.payload.reason) : 'cancelled by ALEMBIC',
+      statusReason: env.payload.reason ? String(env.payload.reason) : 'cancelled by RAW OS',
       lastAppliedVersion: sql`${productionRequirement.lastAppliedVersion} + 1`,
     }).where(eq(productionRequirement.alembicRequirementId, env.aggregate.id));
 
@@ -661,7 +661,7 @@ export class ImporterService {
       : consumed > 0
         ? `${consumed} consumed from FG reservation(s), ${handedOver} fully HANDED_OVER`
         : 'no active FG reservation for the linked production order';
-    const statusReason = `${complete ? 'fulfilled' : 'partially fulfilled'}: ALEMBIC goods receipt ${receiptRef || '(no ref)'}`
+    const statusReason = `${complete ? 'fulfilled' : 'partially fulfilled'}: RAW OS goods receipt ${receiptRef || '(no ref)'}`
       + ` received ${String(p.received_qty ?? '')} ${uom}`.trimEnd()
       + ` (cumulative ${cumulative} of ${required} ${requiredUom}); ${fgNote}`
       + (unconvertible === null ? '' : `; receipt unit '${unconvertible}' cannot be converted to '${requiredUom}'`);

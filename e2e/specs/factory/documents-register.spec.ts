@@ -18,7 +18,7 @@ test('owner registers a document; it reads back; the house format script is load
   await popup.pdf({ path: file });
   const text = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' });
   expect(text).toContain(`Walk ${c}`);
-  expect(text).toContain('Raw Aroma Chem'); // letterhead
+  expect(text).toContain('Research-led Aroma Works'); // letterhead
   expect(text).toContain('rawaromachem@gmail.com');
   expect(text, 'no field printed for a value nobody holds').not.toMatch(/undefined|null/);
 });

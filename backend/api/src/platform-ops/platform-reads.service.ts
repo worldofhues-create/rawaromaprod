@@ -103,7 +103,7 @@ export type ChainVerdict =
 
 const CHAIN_NOTE =
   'Each entry carries the hash of the one before, so an edited or deleted entry breaks the chain from there on. ' +
-  'Deleting the newest entries leaves no break: the switch change each one records is also an outbox event to RAC OS. ' +
+  'Deleting the newest entries leaves no break: the switch change each one records is also an outbox event to RAW OS. ' +
   'The Vault keeps its own chain on its own box; it is not read here.';
 
 const iso = (v: unknown): string | null => (v == null ? null : v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString());

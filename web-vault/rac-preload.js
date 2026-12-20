@@ -103,7 +103,7 @@
     A.push(el({ position: 'absolute', top: '-20%', bottom: '-20%', left: '0', width: '28%', background: 'linear-gradient(90deg, transparent, rgba(239,230,216,.10), transparent)', filter: 'blur(18px)', animation: red ? 'none' : 'plSweep 5.5s cubic-bezier(.45,0,.2,1) .6s infinite' }));
     A.push(el({ position: 'absolute', inset: '0', opacity: '0.14', mixBlendMode: 'overlay', background: NOISE }));
     if (!ret && !red) {
-      A.push(el(Object.assign({ position: 'absolute', left: '0', right: '0', top: '50%', marginTop: '-14px', textAlign: 'center' }, tx(Math.min(15, Wd * 0.02), 300, { letterSpacing: '0.34em' }), { color: CHM, whiteSpace: 'nowrap', opacity: '0', animation: 'plInA 1500ms ' + E + ' 200ms both, plOutA 500ms ' + E + ' 1700ms forwards' }), 'Raw Aroma Chem'));
+      A.push(el(Object.assign({ position: 'absolute', left: '0', right: '0', top: '50%', marginTop: '-14px', textAlign: 'center' }, tx(Math.min(15, Wd * 0.02), 300, { letterSpacing: '0.34em' }), { color: CHM, whiteSpace: 'nowrap', opacity: '0', animation: 'plInA 1500ms ' + E + ' 200ms both, plOutA 500ms ' + E + ' 1700ms forwards' }), 'Research-led Aroma Works'));
       HELLOS.forEach(function (h, i) {
         A.push(el({ position: 'absolute', left: '0', right: '0', top: '50%', marginTop: '-38px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px', opacity: '0', animation: 'plHelloA ' + (i === 8 ? 620 : 420) + 'ms ' + E + ' ' + (2200 + i * 300) + 'ms both' }, null, [
           el(Object.assign(tx(Math.min(48, Wd * 0.05), 200, { letterSpacing: '-0.02em', lineHeight: '1.05' }), { color: CHM }), h[0]),
@@ -111,7 +111,7 @@
       });
     } else {
       // Returning, or still: the name is said once, for a screen reader and for a person who never saw the first visit.
-      A.push(el({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }, 'Raw Aroma Chem'));
+      A.push(el({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }, 'Research-led Aroma Works'));
     }
     var mh = Wd < 560 ? (ret ? 22 : 28) : red ? 34 : ret ? 30 : 44, mw = Math.round(mh * 392 / 284), ws = mh, cw = Math.round(30 * mh * 0.246),
       tw = mw + 12 + ws * 2.05 + 14 + cw, lx = Wd / 2 - tw / 2, ly = Ht / 2 - mh / 2;
@@ -154,7 +154,7 @@
     var pl = D.createElement('div');
     pl.id = 'rac-pl';
     pl.setAttribute('role', 'status');
-    pl.setAttribute('aria-label', 'Welcome to Raw Aroma Chem. Loading.');
+    pl.setAttribute('aria-label', 'Welcome to Research-led Aroma Works. Loading.');
     var sc = scene(W.innerWidth || 1280, W.innerHeight || 800, !full, red, logo);
     pl.appendChild(sc.layer);
     var host = D.createElement('rac-welcome');

@@ -386,7 +386,7 @@
         ? '@page{size:80mm auto;margin:3mm}body{font-family:Manrope, system-ui, sans-serif;width:74mm;margin:0;color:#000}h1{font-size:14px;margin:0 0 4px}.t{border-bottom:1px dashed #000;padding:6px 0;font-size:12px}.loc{font:700 20px/1.1 Manrope, system-ui, sans-serif}.q{font-weight:700}svg{margin-top:4px}'
         : '@page{size:A4;margin:12mm}body{font-family:Manrope, system-ui, sans-serif;color:#141413}h1{font-size:16px;letter-spacing:.12em;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #ccc;padding:6px;font-size:12px;text-align:left;vertical-align:middle}.loc{font:700 16px Manrope, system-ui, sans-serif}.q{font-weight:700}.tick{width:22px;border:1px solid #000}';
       openPrint(title, '<style>' + css + '@media print{.noprint{display:none}}</style>' +
-        '<h1>Raw Aroma Chem · ' + title + '</h1><div style="font-size:11px;color:#555">' + d.items.length + ' task(s) · rack walking order · ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>' +
+        '<h1>Research-led Aroma Works · ' + title + '</h1><div style="font-size:11px;color:#555">' + d.items.length + ' task(s) · rack walking order · ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>' +
         (thermal ? rows : '<table><thead><tr><th>#</th><th>Location</th><th>Task</th><th>Batch</th><th>SKU</th><th>Qty</th><th>For</th><th>QR</th><th>✓</th></tr></thead><tbody>' + rows + '</tbody></table>'));
     }).catch(function () { toast('Can\'t connect. Try again.', 'bad'); });
   }

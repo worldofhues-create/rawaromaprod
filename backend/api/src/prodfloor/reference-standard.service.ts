@@ -163,7 +163,7 @@ export class ReferenceStandardService {
         replaces_ref: active ? String(active.reference_code) : null,
       };
       const problems = bridgeContracts.checkQcReferenceEstablishedWire(wire);
-      if (problems.length) throw new ConflictException(`The reference could not be recorded for ALEMBIC: ${problems.join(', ')}.`);
+      if (problems.length) throw new ConflictException(`The reference could not be recorded for RAW OS: ${problems.join(', ')}.`);
       bridgeContracts.assertNoFormulaContent(wire);
       await emitBridgeManualEvent(drizzleExec(tx as unknown as Sql), bridgeContracts.QC_REFERENCE_ESTABLISHED, id, wire as unknown as Record<string, unknown>);
       // PROM-5: the product's continuity moves to this reference for the batches that follow; replacing a

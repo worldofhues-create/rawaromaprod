@@ -279,7 +279,7 @@ test('password login is refused in production mode, unconditionally', async () =
     () => svc.login('anybody@rawaroma.local', 'whatever-password'),
     (err: any) => {
       assert.equal(err.code, 'AUTH_FORBIDDEN');
-      assert.match(err.message, /RAC OS sign-in/);
+      assert.match(err.message, /RAW OS sign-in/);
       return true;
     },
   );

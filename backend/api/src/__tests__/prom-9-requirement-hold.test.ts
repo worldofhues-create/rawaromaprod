@@ -99,12 +99,12 @@ test('held: the importer records it, "Produce next" refuses it and creates nothi
     (err: unknown) => err instanceof PlanBlockedException && err.reason === 'CUSTOMER_HOLD');
   assert.equal((await holdOf(r.id)).production_order_id, null, 'nothing was planned');
 
-  await assert.rejects(productionDb().transaction((tx) => planning.linkRequirementTx(tx as never, r.id, randomUUID())), /held by RAC OS/);
+  await assert.rejects(productionDb().transaction((tx) => planning.linkRequirementTx(tx as never, r.id, randomUUID())), /held by RAW OS/);
   assert.equal((await holdOf(r.id)).production_order_id, null, 'no run took it');
 
   assert.equal(queueStage({ lifecycle_status: 'ACCEPTED', produce_block_reason: null, customer_hold_reason: 'material_change_unacknowledged',
     production_order_id: null, run_status: null, mixing_started: false, oil_batch_id: null, coa_status: null, coa_result: null, fg_batch_id: null, rack: null } as never), 'BLOCKED');
-  assert.match(BLOCK_MESSAGES.CUSTOMER_HOLD!, /Held by RAC OS/);
+  assert.match(BLOCK_MESSAGES.CUSTOMER_HOLD!, /Held by RAW OS/);
 
   // A later quantity change without a hold field leaves the hold in place.
   const qty = await send(changed(r, 3, { qty: '60', uom: 'kg' }));
