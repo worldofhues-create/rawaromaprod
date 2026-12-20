@@ -20,7 +20,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import {
-  scanCode, formulaId, normaliseCode, parseRacCode, buildRacSearchIndex, searchRac, racProductLine,
+  scanCode, formulaId, normaliseCode, parseRacCode, buildRacSearchIndex, searchRac, racProductLine, sameCode,
 } from '../../../../packages/contracts/src/rac/index.ts';
 
 const ROOT = new URL('../../../../', import.meta.url);
@@ -103,13 +103,21 @@ const umdLoad = (rel: string) => { const m = { exports: {} as unknown }; new Fun
 
 test('RAC: floor/QC display helper agrees with the pinned module', () => {
   const RC = umdLoad('web/rac-code.js');
-  for (const c of ['RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE', 'RAC 60 / 1032 / 1K / MATERIAL', 'DEMO-MAT-0001', 'RAC40-01437-REF-1K']) {
+  for (const c of ['RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE', 'RAC 60 / 1032 / 1K / MATERIAL', 'DEMO-MAT-0001', 'RAC40-01437-REF-1K',
+    'RAW 27 / 1150', 'RAW 27 / 1150 / 1K / ALIKE']) {
     const a = RC.parse!(c) as { product?: string; grade?: string } | null;
     const b = parseRacCode(c);
     assert.equal(a?.product ?? null, b?.product ?? null, c);
     assert.equal(a?.grade ?? null, b?.grade ?? null, c);
     assert.equal(RC.normalise!(c), normaliseCode(c), c);
   }
+  /* RP-J (RAW-NAME): the browser's fold is the module's sameCode, held to it here over both prefixes and the
+     scan, typed and display spellings: the pack wrap (shell-fluke.js) compares a pack to its product with it. */
+  const SPELL = ['RAC 27 / 1150', 'RAW 27 / 1150', 'RAC-27-1150', 'raw271150', 'RAW 27 / 1151', 'RAC 28 / 1150', 'RAW 27 / 1150 / 1K / ALIKE',
+    'RAC-27-1150-1K-ALIKE', 'RAW40-01437', 'RAC40-01437', 'STRAW', 'STRAC', '', 'DEMO-MAT-0001'];
+  for (const a of SPELL) for (const b of SPELL) assert.equal(RC.same!(a, b), sameCode(a, b), `same(${a}, ${b})`);
+  assert.equal(RC.same!('RAW 27 / 1150', 'RAC 27 / 1150'), true);
+  assert.equal(RC.same!('RAW 27 / 1151', 'RAC 27 / 1150'), false);
   assert.equal(RC.line!('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE'), 'RAC 27 / 1150 · 1K · ALIKE 95%');
   assert.equal(RC.line!('DEMO-PRD-1', 'DEMO-SKU-1'), 'DEMO-PRD-1 · DEMO-SKU-1', 'a non-RAC code passes through untouched');
   assert.equal(RC.version!('RAC 27 / 1150 / ALIKE', 3), formulaId('RAC 27 / 1150', 'ALIKE', 3));

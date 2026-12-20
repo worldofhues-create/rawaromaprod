@@ -62,6 +62,7 @@
   /* RAW-NAME (owner, 20 Dec 2026): a NEW product's code is RAW, an issued one stays RAC; both are house codes. */
   var PRODUCT_RE = /^(RA[CW]) (\d{2}) \/ (\d{4})$/;
   var VARIANT_RE = /^(RA[CW]) (\d{2}) \/ (\d{4}) \/ ([A-Z0-9]+) \/ (RESEMBLE|ALIKE|CLOSE)$/;
+  var RC = root && root.RacCode ? root.RacCode : (function () { try { return typeof require === 'function' ? require('./rac-code.js') : null; } catch (e) { return null; } })(); // RP-J
   var LOT_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/; // label-render OPAQUE_RE: the lot code is an opaque id
   var ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
   var RUPEES_RE = /^(\d{1,3}(,\d{2})*(,\d{3})|\d+)(\.\d{2})?$/;
@@ -95,7 +96,11 @@
     if (!PRODUCT_RE.test(productCode)) need('code', 'No house product code (RAW 00 / 0000, or RAC on a code issued before) on the record.');
     var grade = null;
     if (variant) {
-      if (variant[1] + ' ' + variant[2] + ' / ' + variant[3] !== productCode) need('code', 'The variant ' + f.variantCode + ' is not a variant of ' + productCode + '.');
+      /* RP-J (RAW-NAME): RawProd holds RAC product codes and, after RAW OS migration 2080, is sent RAW pack codes
+         for them. A pack belongs to its product when the codes are the SAME code with the prefix folded (the
+         pinned module's sameCode, via rac-code.js); family and number must still agree. Without rac-code.js
+         loaded nothing can be checked, so the wrap stays a preview (fail closed). */
+      if (!(RC && RC.same(variant[1] + ' ' + variant[2] + ' / ' + variant[3], productCode))) need('code', 'The variant ' + f.variantCode + ' is not a variant of ' + productCode + '.');
       grade = variant[5];
     } else if (present(f.grade) && GRADES[str(f.grade).toUpperCase()]) grade = str(f.grade).toUpperCase();
     if (!grade) need('grade', present(f.grade) && OLD_GRADE_WORDS.test(f.grade)

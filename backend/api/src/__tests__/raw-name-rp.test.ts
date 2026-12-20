@@ -97,7 +97,14 @@ test('RAW-NAME bridge crossing: the pack wrap takes a RAW code (was refused) and
   assert.equal(SF.smallContent(SF.compose(FULL), { mode: 'production' }).brand, 'RAW', 'a new small pack label is RAW');
   assert.ok(!codes({ ...FULL, productCode: 'RAC 27 / 1150', variantCode: 'RAC 27 / 1150 / 1K / ALIKE' }).includes('code'));
   assert.equal(SF.compose({ ...FULL, productCode: 'RAC 27 / 1150', variantCode: 'RAC 27 / 1150 / 1K / ALIKE' }).model.codeHead, 'RAC 27');
-  assert.ok(codes({ ...FULL, productCode: 'RAC 27 / 1150' }).includes('code'), 'a RAW variant is not a variant of a RAC product: the prefixes must agree');
+  /* RP-J (RAW-NAME): RawProd still holds RAC product codes, and after RAW OS migration 2080 it is sent the RAW
+     pack codes of those same products. The prefix is folded (RAC and RAW are one code, sameCode); the family and
+     number still have to agree. This line asserted the opposite before RP-J ("the prefixes must agree"), which
+     would have made every pack of every existing product unprintable at fill the day 2080 ran. */
+  assert.ok(!codes({ ...FULL, productCode: 'RAC 27 / 1150' }).includes('code'), 'a RAW pack under its RAC product is accepted');
+  assert.ok(!codes({ ...FULL, productCode: 'RAW 27 / 1150', variantCode: 'RAC 27 / 1150 / 1K / ALIKE' }).includes('code'), 'and an issued RAC pack under a RAW product');
+  assert.ok(codes({ ...FULL, productCode: 'RAC 27 / 1151' }).includes('code'), 'a RAW pack of ANOTHER product number is still refused');
+  assert.ok(codes({ ...FULL, productCode: 'RAC 28 / 1150' }).includes('code'), 'and of another family');
 });
 
 test('RAW-NAME bridge crossing: the Vault names a RAW formula version F{n}, as it does a RAC one', () => {

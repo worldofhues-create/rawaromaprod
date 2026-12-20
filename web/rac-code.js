@@ -50,5 +50,12 @@
     return PRODUCT.test(String(productCode || '').trim()) ? String(productCode).trim() + ' · spec v' + n : 'v' + n;
   }
   function normalise(s) { return String(s == null ? '' : s).replace(/[\s/.\-·_]+/g, '').toUpperCase(); }
-  return { gradeLabel: gradeLabel, parse: parse, line: line, version: version, spec: spec, normalise: normalise };
+  /* RP-J (RAW-NAME): the pinned module's sameCode, for the browser. Two spellings of one code are the same code,
+     prefix (RAC or RAW), spacing and separators aside, so a RAW pack RAW OS sends after its migration 2080 is
+     still a pack of the RAC product RawProd holds. contract-guard-rac-codes.test.ts holds this to sameCode. */
+  function same(a, b) {
+    var x = normalise(a).replace(/^RAW/, 'RAC'), y = normalise(b).replace(/^RAW/, 'RAC');
+    return x !== '' && x === y;
+  }
+  return { gradeLabel: gradeLabel, parse: parse, line: line, version: version, spec: spec, normalise: normalise, same: same };
 });
