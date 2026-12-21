@@ -63,7 +63,7 @@ afterAll(closeTestClient);
 
 /** No ingredient line in what the relay would carry: no line material, no share, no sealed payload. */
 function assertNoRecipe(answer: unknown) {
-  const text = JSON.stringify(answer);
+  const text = JSON.stringify(answer).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g, '<time>'); /* a timestamp at hh:mm:12.5xx is not a quantity */
   for (const id of [lineMaterialA, lineMaterialB]) assert.ok(!text.includes(id), 'no material id from inside a recipe');
   for (const k of ['percentage', 'encPayload', 'enc_payload', 'encIv', 'encTag', 'ingredients', 'materialId', '12.5', '87.5']) {
     assert.ok(!text.includes(k), `no "${k}" in a relay-facing Vault read`);

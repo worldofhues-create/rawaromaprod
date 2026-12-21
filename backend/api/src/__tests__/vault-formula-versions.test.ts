@@ -80,7 +80,7 @@ test('versions: this formula only, newest first, each with number, state, who cr
 
 test('versions: metadata only: no line, no quantity, no ingredient or material, no sealed payload', async () => {
   const r = await desk.formulaVersions(reader, formulaId);
-  const text = JSON.stringify(r);
+  const text = JSON.stringify(r).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g, '<time>'); /* a timestamp at hh:mm:12.5xx is not a quantity */
   for (const id of [lineMaterialA, lineMaterialB]) assert.ok(!text.includes(id), 'no material id from inside a recipe');
   for (const k of ['percentage', 'encPayload', 'enc_payload', 'encIv', 'encTag', 'ingredient', 'materialId', 'materialName', 'quantity', 'Mg"', '12.5', '87.5', 'sealedLines', 'lines']) {
     assert.ok(!text.includes(k), `no "${k}" in the versions read`);
