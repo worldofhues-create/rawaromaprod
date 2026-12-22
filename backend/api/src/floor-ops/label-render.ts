@@ -17,7 +17,12 @@ interface RaLabel {
   render(t: LabelTemplate, language: string, opts?: { dpi?: number; copies?: number }): { language: string; encoding: 'utf8' | 'base64'; body: string };
 }
 
+/** REBRAND-2: what the server reads from the one brand source (web/brand-marks.js). */
+export interface RaBrand { COLOUR: Record<'abyss' | 'white' | 'silver' | 'gunmetal' | 'black' | 'honey', string>; HOUSE: { name: string; phone: string; email: string; web: string } }
+
 let loaded: RaLabel | undefined;
+let marks: RaBrand | undefined;
+export function brand(): RaBrand { label(); return marks!; }
 export function label(): RaLabel {
   if (!loaded) {
     const sandbox: Record<string, unknown> = { Buffer };
@@ -27,6 +32,7 @@ export function label(): RaLabel {
     runInNewContext(readFileSync(new URL('../../../../web/label-pdf-font.js', import.meta.url), 'utf8'), sandbox);
     runInNewContext(readFileSync(new URL('../../../../web/brand-marks.js', import.meta.url), 'utf8'), sandbox); // REBRAND-2: the logo, colours and status bands
     runInNewContext(readFileSync(new URL('../../../../web/label-render.js', import.meta.url), 'utf8'), sandbox);
+    marks = sandbox.RaBrandMarks as RaBrand;
     loaded = sandbox.RaLabel as RaLabel;
   }
   return loaded;

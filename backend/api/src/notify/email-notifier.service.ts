@@ -18,6 +18,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy, type OnModuleInit } f
 import { PG_CLIENT, indiaDay } from '@core/backend-kernel';
 import type { Sql } from 'postgres';
 import { createHash, randomUUID } from 'node:crypto';
+import { mailHtml } from './mail-html.js';
 import { EmailTransport } from './email-transport.service.js';
 
 /** event type → { subject, roles, cta }. roles = who is responsible for acting on it. */
@@ -82,7 +83,8 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EmailNotifierService.name);
   private readonly notifyTo = process.env.NOTIFY_TO || '';           // single deliverable inbox (demo)
   private readonly ownerFallback = process.env.NOTIFY_OWNER || 'owner@rawaroma.local';
-  private readonly portal = process.env.PORTAL_URL || 'https://raw-aroma-api-9jn6.vercel.app';
+  /** REBRAND-2: no fallback address. The old one was a retired site, so a mail with no PORTAL_URL sent staff there. */
+  private readonly portal = process.env.PORTAL_URL || '';
   private readonly pollMs = Number(process.env.NOTIFY_POLL_MS) || 5000;
   private readonly scanMs = Number(process.env.NOTIFY_SCAN_MS) || 900000; // 15 min
   private pollTimer?: NodeJS.Timeout;
@@ -159,11 +161,18 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
     return emails;
   }
 
+  private facts(facts: Record<string, unknown>): Array<[string, string]> {
+    return Object.entries(facts).filter(([, v]) => v != null && typeof v !== 'object' && String(v) !== '').slice(0, 8).map(([k, v]) => [k, String(v)]);
+  }
+
+  /** The same words as body(), in the house layout. */
+  private html(subject: string, summary: string, facts: Record<string, unknown>, cta: string, screen: string): string {
+    return mailHtml({ heading: subject, text: [summary, `What to do: ${cta}`].filter(Boolean), facts: this.facts(facts), origin: this.portal, link: { label: `Open ${screen}`, url: this.portal } });
+  }
+
   private body(subject: string, summary: string, facts: Record<string, unknown>, cta: string, screen: string): string {
-    const factLines = Object.entries(facts)
-      .filter(([, v]) => v != null && typeof v !== 'object' && String(v) !== '')
-      .slice(0, 8)
-      .map(([k, v]) => `  • ${k}: ${String(v)}`)
+    const factLines = this.facts(facts)
+      .map(([k, v]) => `  • ${k}: ${v}`)
       .join('\n');
     return [
       subject,
@@ -171,18 +180,18 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       summary,
       factLines ? `\nDetails:\n${factLines}` : '',
       `\nWhat to do: ${cta}`,
-      `Open the portal → ${this.portal}  (${screen})`,
+      this.portal ? `Open the portal → ${this.portal}  (${screen})` : `Open the portal: ${screen}`,
       '',
       '— Research-led Aroma Works notifications',
     ].filter((l) => l !== null).join('\n');
   }
 
   /** Send + record. `intended` = the routed role emails (audit truth); delivery respects NOTIFY_TO. */
-  private async deliver(eventId: string, eventType: string, subject: string, body: string, intended: string[]): Promise<void> {
+  private async deliver(eventId: string, eventType: string, subject: string, body: string, intended: string[], html?: string): Promise<void> {
     const intendedList = intended.length ? intended : [this.ownerFallback];
     const deliverTo = this.notifyTo ? [this.notifyTo] : intendedList;
     let result;
-    try { result = await this.transport.send(deliverTo, subject, body); }
+    try { result = await this.transport.send(deliverTo, subject, body, html); }
     catch (err) { result = { status: 'FAILED' as const, error: (err as Error).message }; }
     await this.sql`
       insert into platform.notification_log
@@ -246,14 +255,15 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       rule = { subject: String(payload.title ?? 'Production alert'), roles, cta: produce.cta, screen: produce.screen };
       const intended = await this.emailsForRoles(rule.roles);
       const body = this.body(rule.subject, String(payload.detail ?? ''), {}, rule.cta, rule.screen);
-      await this.deliver(r.id, r.type, rule.subject, body, intended);
+      await this.deliver(r.id, r.type, rule.subject, body, intended, this.html(rule.subject, String(payload.detail ?? ''), {}, rule.cta, rule.screen));
       return;
     }
     if (!rule) return;
     if (r.type === 'procurement.po.issued') await this.sendPoToVendor(r.id, payload);
     const intended = await this.emailsForRoles(rule.roles);
-    const body = this.body(rule.subject, `A ${r.type} event needs the ${rule.roles.filter((x) => x !== 'owner').join('/') || 'owner'} team.`, payload, rule.cta, rule.screen);
-    await this.deliver(r.id, r.type, rule.subject, body, intended);
+    const said = `A ${r.type} event needs the ${rule.roles.filter((x) => x !== 'owner').join('/') || 'owner'} team.`;
+    const body = this.body(rule.subject, said, payload, rule.cta, rule.screen);
+    await this.deliver(r.id, r.type, rule.subject, body, intended, this.html(rule.subject, said, payload, rule.cta, rule.screen));
   }
 
   /**
@@ -284,15 +294,21 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
       return;
     }
     const subject = `Purchase order ${number} from Research-led Aroma Works`;
-    const body = [
+    const said = [
       `Dear ${po.vendor_name ?? 'supplier'},`,
-      '',
       `Research-led Aroma Works has issued purchase order ${number}${po.order_date ? ` dated ${po.order_date}` : ''}${po.total ? `, total INR ${po.total}` : ''}.`,
       'Please acknowledge it, with the date you will deliver, by replying to this email.',
+    ];
+    const body = [
+      said[0],
+      '',
+      said[1],
+      said[2],
       '',
       '— Research-led Aroma Works purchasing',
     ].join('\n');
-    await this.deliver(eventId, 'procurement.po.sent_to_vendor', subject, body, [po.email]);
+    await this.deliver(eventId, 'procurement.po.sent_to_vendor', subject, body, [po.email],
+      mailHtml({ heading: `Purchase order ${number}`, text: said, origin: this.portal }));
   }
 
   // ---------------- (2) periodic condition scan ----------------
@@ -397,6 +413,6 @@ export class EmailNotifierService implements OnModuleInit, OnModuleDestroy {
   private async condition(dedupeKey: string, type: string, subject: string, summary: string, facts: Record<string, unknown>, roles: string[], cta: string, screen: string): Promise<void> {
     const intended = await this.emailsForRoles(roles);
     const body = this.body(subject, summary, facts, cta, screen);
-    await this.deliver(this.synthId(dedupeKey), type, subject, body, intended);
+    await this.deliver(this.synthId(dedupeKey), type, subject, body, intended, this.html(subject, summary, facts, cta, screen));
   }
 }
