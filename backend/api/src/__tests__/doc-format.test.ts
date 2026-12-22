@@ -60,10 +60,12 @@ test('other document types keep the plain record under the letterhead', () => {
   assert.ok(h.includes('Document type</td><td class="v">Contract'));
 });
 
-test('letterhead carries the decided phone; the address comes only from one active company', () => {
+test('the foot carries the owner\'s phone, mailbox, site and address; one active company\'s own address comes first', () => {
   assert.match(F.render(row('COA'), null), /\+91 86299 12883/);
   const noAddr = F.render(row('COA'), null);
-  assert.doesNotMatch(noAddr, /Shri Nagar|4520|99810/);
+  for (const x of ['2, Shrinagar Main, Indore, Madhya Pradesh 452018', 'hello@rawaromaworks.com', 'rawaromaworks.com', 'Research-led Aroma Works']) assert.ok(noAddr.includes(`<div>${x}</div>`), x); // owner, 23 Dec 2026
+  assert.doesNotMatch(noAddr, /rawaromachem|Shri Nagar|99810/i);
+  assert.doesNotMatch(F.render(row('COA'), 'A, 1'), /Shrinagar/, 'never two addresses');
   assert.equal(F.companyAddress([]), null);
   assert.equal(F.companyAddress([{ type: 'COMPANY', status: 'ACTIVE', name: 'x' }]), null);
   assert.equal(F.companyAddress([{ type: 'GROUP', address: 'A' }]), null);

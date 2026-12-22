@@ -13,7 +13,7 @@
   'use strict';
   var NOF = 'Not on file';
   /** REBRAND-2: the logo, header, line, footer and company details come from the one brand source
-   *  (web/brand-marks.js), loaded before this file. Address comes only from the company record. */
+   *  (web/brand-marks.js), loaded before this file. The company record's address, when one is on file, comes before the house one. */
   var B = g.RaBrandMarks, HOUSE = B.HOUSE;
 
   /** documentType → layout. Anything else keeps the plain record under the letterhead. */
@@ -61,7 +61,7 @@
       ? '<table>' + kv('Title', row.title) + kv('Document type', row.documentType) + record + '</table>'
       : '<h2>' + product + '</h2><table>' + record +
         ABSENT[kind].map(function (l) { return kv(l, null); }).join('') + '</table>';
-    var details = [HOUSE.name + (kind === 'ifra' ? ', Regulatory Affairs' : '')].concat(held(address) ? [address] : [], [HOUSE.phone, HOUSE.email, HOUSE.web]);
+    var details = [HOUSE.name + (kind === 'ifra' ? ', Regulatory Affairs' : '')].concat([held(address) ? address : HOUSE.address, HOUSE.phone, HOUSE.email, HOUSE.web]);
     return '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + esc(title) + '</title><style>' + B.docCss() + '</style></head><body>' +
       B.docHead({ title: title, number: held(row.referenceNo) ? row.referenceNo : null }) + body + B.docFoot(details) + B.printButton() + '</body></html>';
   }

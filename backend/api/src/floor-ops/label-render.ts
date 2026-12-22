@@ -18,7 +18,7 @@ interface RaLabel {
 }
 
 /** REBRAND-2: what the server reads from the one brand source (web/brand-marks.js). */
-export interface RaBrand { COLOUR: Record<'abyss' | 'white' | 'silver' | 'gunmetal' | 'black' | 'honey', string>; HOUSE: { name: string; phone: string; email: string; web: string } }
+export interface RaBrand { COLOUR: Record<'abyss' | 'white' | 'silver' | 'gunmetal' | 'black' | 'honey', string>; HOUSE: { name: string; phone: string; email: string; web: string; address: string } }
 
 let loaded: RaLabel | undefined;
 let marks: RaBrand | undefined;

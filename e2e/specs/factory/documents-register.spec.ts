@@ -19,7 +19,8 @@ test('owner registers a document; it reads back; the house format script is load
   const text = execFileSync('pdftotext', ['-layout', file, '-'], { encoding: 'utf8' });
   expect(text).toContain(`Walk ${c}`);
   expect(text).toContain('Research-led Aroma Works'); // letterhead
-  expect(text).toContain('rawaromachem@gmail.com');
+  expect(text).toContain('hello@rawaromaworks.com');
+  expect(text).toContain('2, Shrinagar Main, Indore, Madhya Pradesh 452018');
   expect(text, 'no field printed for a value nobody holds').not.toMatch(/undefined|null/);
 });
 

@@ -19,9 +19,9 @@
   var COLOUR = { abyss: '#0E1420', white: '#FFFFFF', silver: '#C9CCD1', gunmetal: '#2B2F34', black: '#000000',
     honey: '#A6692B' /* Burnt Honey: the grade number, and nothing else */ };
   var FONT = { text: 'Manrope, system-ui, sans-serif', code: 'JetBrains Mono, ui-monospace, monospace' };
-  /** What the documents already printed (doc-format.js). The mailbox and site are not on the owner's list of
-   *  22 Dec 2026 and are left as they were until he settles them (rebrand-2/INVENTORY.md part 4). */
-  var HOUSE = { name: 'Research-led Aroma Works', phone: '+91 86299 12883', email: 'rawaromachem@gmail.com', web: 'www.rawaromachem.com' };
+  /** The company's details, settled by the owner on 22 and 23 Dec 2026. Nothing prints any other mailbox, site or address. */
+  var HOUSE = { name: 'Research-led Aroma Works', phone: '+91 86299 12883', email: 'hello@rawaromaworks.com', web: 'rawaromaworks.com',
+    address: '2, Shrinagar Main, Indore, Madhya Pradesh 452018' };
 
   /* The narrowest logo whose AROMA WORKS line is still readable on a 203 dpi head: at 18 mm its capitals
    * are 0.92 mm, 7 dots, and its strokes just over one dot. Never draw it smaller; make room instead. */
@@ -197,8 +197,8 @@
     return '<div class="dh">' + logoHtml(o.logoMm || 42, { colour: COLOUR.abyss, variant: 'ripple' }) + '<div class="dt"><h1>' + esc(o.title) + '</h1>' +
       (o.number ? '<div class="dn">' + esc(o.number) + '</div>' : '') + (o.sub ? '<div class="ds">' + esc(o.sub) + '</div>' : '') + '</div></div>';
   }
-  /** details: only what the caller holds; defaults to the name and phone. */
-  function docFoot(details) { return '<div class="df">' + (details || [HOUSE.name, HOUSE.phone]).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>'; }
+  /** The company at the foot: name, address, then how to reach it. `details` replaces the lines. */
+  function docFoot(details) { return '<div class="df">' + (details || [HOUSE.name, HOUSE.address, HOUSE.phone + ' · ' + HOUSE.email + ' · ' + HOUSE.web]).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>'; }
   function printButton() { return '<div class="noprint" style="margin:30px 0;text-align:center"><button class="pb" onclick="window.print()">Print</button></div>'; }
 
   var api = { COLOUR: COLOUR, FONT: FONT, HOUSE: HOUSE, LOGO_K: LOGO_K, LOGO_MIN_W: LOGO_MIN_W, logo: logo, dot: dot, segments: segments, circle: circle, band: band, status: status, raster: raster, dOf: dOf,

@@ -139,7 +139,7 @@ test('raw flow: every step prints both codes, reprints with a reason, and its la
   const heldRow = page.locator('tr', { hasText: lot.batchNumber }).first();
   await heldRow.locator('[id^="fb-ht-"][id$="-print"]').click();
   const r9 = await printedJob('hold_tag', lot.batchNumber);
-  expect(JSON.stringify(r9.template.elements)).toContain('ON HOLD');
+  expect(JSON.stringify(r9.template.elements)).toContain('"s":"HOLD"');
   await jobDecodes(page, r9.template, lot.batchNumber);
   expect(sql(`select count(*) from inventory.lot_hold where subject_id = '${lot.rmBatch}' and released_dt is null`)).toBe('1');
   await wedge(page, '#fb-lot', lot.batchNumber, ']C0', 'Tab');

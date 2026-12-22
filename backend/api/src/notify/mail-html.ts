@@ -37,6 +37,6 @@ export function mailHtml(m: MailParts): string {
     `<body style="margin:0;padding:0;background-color:${C.white};"><table ${TBL}><tr><td align="center"><table ${TBL} style="max-width:600px;margin:0 auto;">` +
     `<tr><td style="padding:28px 24px 20px;border-bottom:1px solid ${C.silver};">${logo}</td></tr>` +
     `<tr><td style="padding:28px 24px;"><h1 style="margin:0 0 20px;font-family:${SANS};font-size:24px;line-height:30px;font-weight:700;color:${C.abyss};">${esc(m.heading)}</h1>${m.text.map(p).join('')}${facts}${link}</td></tr>` +
-    `<tr><td style="padding:0 24px 32px;font-family:${SANS};font-size:14px;line-height:22px;color:${C.gunmetal};">${esc(HOUSE.name)}<br>${esc(HOUSE.phone)}</td></tr>` +
+    `<tr><td style="padding:0 24px 32px;font-family:${SANS};font-size:14px;line-height:22px;color:${C.gunmetal};">${[HOUSE.name, HOUSE.address, HOUSE.phone, HOUSE.email, HOUSE.web].map(esc).join('<br>')}</td></tr>` +
     `</table></td></tr></table></body></html>`;
 }

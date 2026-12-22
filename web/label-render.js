@@ -344,7 +344,7 @@
     var y = M + 42 * B.LOGO_K + 6;
     els.push({ t: 'line', x: M, y: r2(y), w: right - M, h: 0.35, c: C.silver });
     y += 7;
-    var qw = code === null ? 0 : qrMatrix(code).length * 0.75, foot = S.h - M - 3, codesTop = code === null ? foot - 8 : foot - 14 - qw;
+    var qw = code === null ? 0 : qrMatrix(code).length * 0.75, foot = S.h - M - 3, codesTop = code === null ? foot - 11 : foot - 17 - qw;
     var kw = 48, vw = right - M - kw - 4, room = codesTop - 4 - y, fh, rows;
     for (fh = 3; ; fh -= 0.2) { // smaller type before a lost word
       rows = lines.map(function (l) { return [fold(words(l[0]), kw, fh), fold(String(l[1]), vw, fh)]; });
@@ -372,7 +372,8 @@
       T(M, codesTop + qw - 2.6, 130, 2.4, code, { mono: true });
       els.push({ t: 'qr', x: r2(right - qw), y: r2(codesTop), w: r2(qw), h: r2(qw), m: 0.75, d: code });
     }
-    T(M, foot, 130, 2.4, B.HOUSE.name + ' · ' + B.HOUSE.phone, { c: C.gunmetal });
+    T(M, foot - 3.4, 150, 2.4, B.HOUSE.name + ' · ' + B.HOUSE.address, { c: C.gunmetal });
+    T(M, foot, 130, 2.4, B.HOUSE.phone + ' · ' + B.HOUSE.email + ' · ' + B.HOUSE.web, { c: C.gunmetal });
     T(right - 40, foot, 40, 2.4, 'Page 1 of 1', { c: C.gunmetal, a: 'r' });
     var out = { v: 1, size: 'a4', w: S.w, h: S.h, reprint: !!c.reprint, elements: els };
     if (codes) out.codes = codes;
