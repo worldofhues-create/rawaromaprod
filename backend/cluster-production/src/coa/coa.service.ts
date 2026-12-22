@@ -88,7 +88,8 @@ export class CoaService {
   /* ── product QC spec ─────────────────────────────────────────────────────────────────── */
 
   /** Every product with its QC spec (null when none is set yet) — the QC spec screen. */
-  async listSpecs(limit = 200) {
+  /** `code`: the one product with this product code or factory SKU code (a link from RAW OS names either). */
+  async listSpecs(limit = 200, code: string | null = null) {
     return (await this.db.execute(sql`
       select p.product_id as "productId", p.product_code as "productCode", p.product_name as "productName",
              s.product_qc_spec_id as "productQcSpecId", s.sg_min as "sgMin", s.sg_max as "sgMax",
@@ -98,6 +99,7 @@ export class CoaService {
              case when s.product_qc_spec_id is null then 'NO_SPEC' else 'ACTIVE' end as status
         from packaging.product_master p
         left join production.product_qc_spec s on s.product_id = p.product_id
+       ${code ? sql`where upper(p.product_code) = upper(${code}) or exists (select 1 from packaging.product_sku k where k.product_id = p.product_id and upper(k.sku_code) = upper(${code}))` : sql``}
        order by p.product_code nulls last
        limit ${Math.min(Math.max(limit, 1), 500)}
     `)) as unknown as Record<string, unknown>[];

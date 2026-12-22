@@ -28,7 +28,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { and, eq, sql } from 'drizzle-orm';
-import { emitBridgeToRequirement, markRequirementBlocked, recordProduceAlert, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
+import { addedUnderTheRule, emitBridgeToRequirement, markRequirementBlocked, recordProduceAlert, type AuthPrincipal, indiaDay } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { VaultApiClient } from '@ra/cluster-formula';
 import { PRODUCTION_DB, productionSchema, type ProductionDb } from '../production.tokens.js';
@@ -117,12 +117,13 @@ export class ProducePlanService {
     if (kg === null || !(kg > 0)) return this.refuse(req, 'QTY_NOT_IN_KG');
 
     const product = ((await this.db.execute(sql`
-      select s.product_id::text, p.product_code, p.formula_id::text
+      select s.product_id::text, p.product_code, p.formula_id::text, p.created_dt,
+             exists (select 1 from production.product_qc_spec x where x.product_id = p.product_id) as has_spec
         from packaging.product_sku s
         left join packaging.product_master p on p.product_id = s.product_id
        where s.sku_code = ${req.mapped_sku}
        order by s.product_sku_id limit 1
-    `)) as unknown as Array<{ product_id: string | null; product_code: string | null; formula_id: string | null }>)[0];
+    `)) as unknown as Array<{ product_id: string | null; product_code: string | null; formula_id: string | null; created_dt: Date | string | null; has_spec: boolean }>)[0];
     if (!product) return this.refuse(req, 'UNKNOWN_SKU');
     if (!product.formula_id) {
       await this.block(req, product, 'NO_FORMULA_LINK');
@@ -133,6 +134,13 @@ export class ProducePlanService {
     if (!approved) {
       await this.block(req, product, 'NO_APPROVED_FORMULA');
       throw new PlanBlockedException('NO_APPROVED_FORMULA', BLOCK_MESSAGES.NO_APPROVED_FORMULA!);
+    }
+
+    /* MAP-RP-4: a product added with no quality spec could be made and then never released, labelled or
+       shelved. Refused here, before anything is made. RAW OS has no block code for it, so none is sent; its
+       own check of the product's links names the missing spec there. */
+    if (!product.has_spec && addedUnderTheRule(product.created_dt)) {
+      throw new PlanBlockedException('PRODUCT_UNFINISHED', `${product.product_code ?? req.mapped_sku} has no quality spec yet, so a batch of it could not be released. QC adds it in Product test specs.`);
     }
 
     const kgUomId = await this.kgUomId();

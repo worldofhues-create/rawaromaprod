@@ -5,12 +5,13 @@
  * Two creates carry an outbox event recorded inside the same transaction as the write:
  *   - createMaterial → `masterdata.material.created` {materialId}
  *   - createRmAlias  → `masterdata.alias.created` {rmAliasId, materialId}
- * Create stamps status "ACTIVE" + created_by/updated_by from the principal. numeric →
+ * Create stamps status "ACTIVE" (a material short of a fact a batch needs: "UNFINISHED", material-gaps.ts) + created_by/updated_by from the principal. numeric →
  * String(n); dates arrive as ISO strings and are stored on date columns as-is. In-schema
  * FKs + cross-schema soft refs are inserted as plain uuids.
  */
 import { BadRequestException, ConflictException, Inject, Injectable } from '@nestjs/common';
 import { isTotalRow, MATERIAL_NAME_KEY_SQL, materialNameKey, nameLockKey } from './material-names.js';
+import { MATERIAL_GAPS_SQL, NO_CAS, UNFINISH_MATERIAL_SQL, UNFINISHED, isNoCas } from './material-gaps.js';
 import { desc, eq, lt, sql } from 'drizzle-orm';
 import { recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
@@ -81,7 +82,7 @@ export class MaterialService {
               description: body.description ?? null,
               scientificName: body.scientificName ?? null,
               density: body.density != null ? String(body.density) : null,
-              casNumber: body.casNumber ?? null,
+              casNumber: isNoCas(body.casNumber) ? NO_CAS : body.casNumber?.trim() || null,
               shelfLifeDays: body.shelfLifeDays ?? null,
               reorderLevel: body.reorderLevel != null ? String(body.reorderLevel) : null,
               minStock: body.minStock != null ? String(body.minStock) : null,
@@ -106,7 +107,10 @@ export class MaterialService {
         materialId,
       );
 
-      return row;
+      // MAP-RP-4: saved all the same, but not for a batch until the facts a batch needs are there.
+      await tx.execute(sql`${sql.raw(UNFINISH_MATERIAL_SQL)}${materialId}::uuid`);
+      const [g] = (await tx.execute(sql`select status, ${sql.raw(MATERIAL_GAPS_SQL)} as missing from masterdata.material m where m.material_id = ${materialId}::uuid`)) as unknown as Array<{ status: string; missing: string[] }>;
+      return { ...row, status: g!.status, missing: g!.status === UNFINISHED ? g!.missing : [] };
     });
   }
 

@@ -26,6 +26,7 @@ import { FactorySetupController } from '../factory-setup/factory-setup.controlle
 import { ProductLinksService } from '../factory-setup/product-links.service.js';
 import { FactoryCatalogueService } from '../factory-setup/catalogue.service.js';
 import { FactorySetupService } from '../factory-setup/setup.service.js';
+import { SetupGapsService } from '../factory-setup/setup-gaps.service.js';
 import { SetupStatusService } from '../factory-setup/setup-status.service.js';
 import { signBody } from '../bridge/signing.js';
 import { sealSecret } from '../bridge/secret-box.js';
@@ -57,6 +58,7 @@ before(async () => {
       { provide: FactoryCatalogueService, useValue: new FactoryCatalogueService(sql, bridgeDb(), config, {} as never, status, new ProductLinksService(sql)) },
       { provide: FactorySetupService, useValue: {} },
       { provide: SetupStatusService, useValue: status },
+      { provide: SetupGapsService, useValue: {} },
     ],
   })
   class RoutesModule {}

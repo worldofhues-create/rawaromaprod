@@ -10,6 +10,8 @@
  *   GET  v1/factory-setup/qc-proposals          production:product_qc_spec:read
  *   POST v1/factory-setup/qc-proposals/draft    production:product_qc_spec:write (qc, owner)
  *   POST v1/factory-setup/qc-proposals/decide   production:product_qc_spec:write (qc, owner)
+ *   GET  v1/factory-setup/gaps                 as the checklist; each half by its own read permission
+ *   GET  v1/factory-setup/packing-lists        packaging:packaging_bom_master:read (list; ?code= one product)
  *   GET  v1/factory-setup/rack-proposals        location:rack_master:read
  *   POST v1/factory-setup/rack-proposals/draft  rack + shelf + bin write (warehouse, owner)
  *   POST v1/factory-setup/rack-proposals/:id/decide  rack + shelf + bin write (warehouse, owner)
@@ -18,6 +20,7 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, Headers
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { CurrentUser, DynamicPermission, Permissions, Public, type AuthPrincipal } from '@core/backend-kernel';
 import { FactoryCatalogueService } from './catalogue.service.js';
+import { SetupGapsService } from './setup-gaps.service.js';
 import { FactorySetupService } from './setup.service.js';
 import { SetupStatusService } from './setup-status.service.js';
 
@@ -37,6 +40,7 @@ export class FactorySetupController {
     private readonly catalogueSync: FactoryCatalogueService,
     private readonly setup: FactorySetupService,
     private readonly status: SetupStatusService,
+    private readonly gapsOf: SetupGapsService,
   ) {}
 
   /* NO @HttpCode: the status is the outcome (200, 400 malformed, 401 unsigned/replayed, 403 wrong tenant). */
@@ -62,6 +66,24 @@ export class FactorySetupController {
       throw new ForbiddenException('The factory setup checklist is for QC, warehouse, production and the owner.');
     }
     return this.status.counts();
+  }
+
+  /** MAP-RP-4: what a new ingredient or product still lacks, and (with ?productId=) one product's steps. */
+  @DynamicPermission('names what is missing on goods the caller may already read; each half is checked in the handler against its own read permission')
+  @Get('v1/factory-setup/gaps')
+  gaps(@CurrentUser() principal: AuthPrincipal, @Query('productId') productId?: string) {
+    if (productId !== undefined && !UUID.test(productId)) throw new BadRequestException('That is not a product.');
+    const may = (p: string) => principal.permissions.includes(p);
+    const materials = may('masterdata:material:read') && may('masterdata:material:reveal'), products = may('packaging:product_master:read') || may('production:product_qc_spec:read');
+    if (!materials && !products) throw new ForbiddenException('Your role does not see materials or products.');
+    return this.gapsOf.gaps({ materials: materials && !productId, products, productId: productId ?? null });
+  }
+
+  @Permissions('packaging:packaging_bom_master:read')
+  @Get('v1/factory-setup/packing-lists')
+  packingLists(@Query('code') code?: string) {
+    const one = code?.trim().slice(0, 50);
+    return one ? this.gapsOf.packingList(one) : this.gapsOf.packingLists();
   }
 
   @Permissions('formula:formula_version:read')

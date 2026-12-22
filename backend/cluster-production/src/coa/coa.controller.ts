@@ -26,8 +26,8 @@ export class CoaController {
 
   @Permissions('production:product_qc_spec:read')
   @Get('v1/product-qc-specs')
-  listSpecs() {
-    return this.coa.listSpecs();
+  listSpecs(@Query('code') code?: string) {
+    return this.coa.listSpecs(200, code?.trim().slice(0, 50) || null);
   }
 
   @Permissions('production:product_qc_spec:read')

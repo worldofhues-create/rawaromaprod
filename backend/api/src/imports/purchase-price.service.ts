@@ -279,7 +279,7 @@ export class PurchasePriceService {
         left join lateral (select v.vendor_code from procurement.vendor_rm_mapping vm join procurement.vendor_details v on v.vendor_id = vm.vendor_id
                             where vm.material_id = m.material_id and p.material_purchase_price_id is null
                             order by vm.is_preferred desc nulls last, vm.created_dt limit 1) dv on true
-       where m.material_code is not null and coalesce(upper(m.status), 'ACTIVE') = 'ACTIVE'
+       where m.material_code is not null and coalesce(upper(m.status), 'ACTIVE') in ('ACTIVE', 'UNFINISHED')
        order by m.material_code`;
     return rows.map((r) => ({
       material: r.code, name: r.name ?? '', unit: r.unit ?? priceUnit(r.uom) ?? r.uom ?? '', supplier: r.vendor_code ?? '',

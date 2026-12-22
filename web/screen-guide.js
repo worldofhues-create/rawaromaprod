@@ -39,6 +39,7 @@
     __racklayout__: 'Your racks, shelves and bins, and what sits in each bin.',
     __fgzones__: 'Each finished-goods zone: its colour, the colour name and the initials printed on every label.',
     __shelfdisplay__: 'A live board for the floor: what to put away and what to pick, bin by bin.',
+    __packinglists__: 'Which bottle, cap, label and carton each pack takes. A pack with no list cannot be packed.',
     __factorysetup__: 'The checklist that gets the factory ready. Approve Ruh\'s drafts one row at a time or together.',
     __formulasetup__: 'Which formula each product is made from. The recipe itself stays in the Vault.',
     __recvaudit__: 'Check each PO line as it comes off the truck. The rule for short and extra is shown before you start.',
@@ -192,7 +193,7 @@
     '/v1/filling-sessions': 6, '/v1/package-orders': 6, '/v1/finished-good-batches': 6, '/v1/fg-stock': 6, '/v1/fg-reservations': 6,
     '/v1/fg-labels': 6, '/v1/products': 6, '/v1/product-skus': 6, '/v1/packaging-boms': 6, '/v1/sales-orders': 6, '/v1/customers': 6,
     '/v1/transporters': 6, '/v1/dispatches': 6, '/v1/dispatch-documents': 6,
-    __formulasetup__: 7, '/v1/materials': 7, '/v1/uoms': 7, '/v1/material-types': 7, '/v1/material-categories': 7,
+    __packinglists__: 6, __formulasetup__: 7, '/v1/materials': 7, '/v1/uoms': 7, '/v1/material-types': 7, '/v1/material-categories': 7,
     '/v1/material-subcategories': 7, '/v1/material-groups': 7, '/v1/material-storage-rules': 7, '/v1/rm-aliases': 7,
     '/v1/geo-region-types': 7, '/v1/geo-regions': 7, '/v1/orgs': 7, '/v1/business-units': 7, '/v1/location-types': 7,
     '/v1/locations': 7, '/v1/contacts': 7, '/v1/countries': 7, '/v1/users': 7, '/v1/roles': 7, '/v1/permissions': 7, '/v1/approval-matrix': 7,
@@ -203,7 +204,7 @@
   /** Status words as a person says them (the database keeps its codes; only the chip changes). */
   var STATUS_WORD = {
     INPROGRESS: 'In progress', IN_PROGRESS: 'In progress', PENDING_APPROVAL: 'Waiting for approval', MATERIALS_ISSUED: 'Materials issued',
-    IN_MATURATION: 'Maturing', QC_PENDING: 'Waiting for QC', QC_FAILED: 'Failed QC', NO_SPEC: 'No spec yet', OUT_OF_TOLERANCE: 'Out of tolerance',
+    IN_MATURATION: 'Maturing', QC_PENDING: 'Waiting for QC', QC_FAILED: 'Failed QC', NO_SPEC: 'No spec yet', UNFINISHED: 'Not finished', OUT_OF_TOLERANCE: 'Out of tolerance',
     ACCEPT: 'Accepted', REJECT: 'Rejected', REWORK: 'Rework', HOLD: 'On hold', PASS: 'Passed', FAIL: 'Failed', DONE: 'Done', OPEN: 'Open',
     DRAFT: 'Draft', SUBMITTED: 'Submitted', APPROVED: 'Approved', ISSUED: 'Issued', ACKNOWLEDGED: 'Acknowledged by supplier',
     RELEASED: 'Released', PLANNING: 'Planning', COMPLETED: 'Completed', CANCELLED: 'Cancelled', AMENDED: 'Replaced by an amendment',

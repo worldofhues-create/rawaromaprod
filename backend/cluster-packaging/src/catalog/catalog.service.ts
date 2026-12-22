@@ -228,11 +228,12 @@ export class CatalogService {
     // so showing the name here is not a masking concern.
     const rows = (await this.db.execute(sql`
       select b.packaging_bom_id as "packagingBomId", b.product_sku_id as "productSkuId", s.sku_code as "skuCode",
-             b.packaging_material_id as "packagingMaterialId", m.material_name as "packagingMaterialName",
+             b.packaging_material_id as "packagingMaterialId", coalesce(m.material_name, i.packaging_material_name) as "packagingMaterialName",
              b.required_qty as "requiredQty", b.uom_id as "uomId", b.status as "status"
         from packaging.packaging_bom_master b
         left join packaging.product_sku s on s.product_sku_id = b.product_sku_id
         left join masterdata.material m on m.material_id = b.packaging_material_id
+        left join packaging.packaging_material_master i on i.packaging_material_id = b.packaging_material_id
        ${query.cursor ? sql`where b.packaging_bom_id < ${query.cursor}` : sql``}
        order by b.packaging_bom_id desc
        limit ${query.limit + 1}`)) as unknown as Array<Record<string, unknown>>;

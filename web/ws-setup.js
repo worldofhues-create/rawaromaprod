@@ -87,7 +87,8 @@
     V.innerHTML = '<div class="stack-base">' + stats +
       '<div class="card"><div class="card-hd"><h2>Factory setup</h2><span class="n">what is ready, and the next thing to do</span></div>' +
       '<div class="card-bd"><div style="display:flex;flex-wrap:wrap;gap:10px">' + steps.join('') + '</div></div></div>' +
-      '<div id="sv-qc"></div><div id="sv-racks"></div></div>';
+      '<div id="sv-gaps" class="stack-base"></div><div id="sv-qc"></div><div id="sv-racks"></div></div>';
+    if (window.RA.renderGaps) window.RA.renderGaps($('sv-gaps')); // MAP-RP-4: new goods saved unfinished, and the step each needs
 
     var dq = $('sv-draft-qc'); if (dq) dq.onclick = function () { draftQc(dq); };
     var of = $('sv-open-formulas'); if (of) of.onclick = function () { navTo('formulasetup'); };
@@ -133,7 +134,7 @@
         if (!v) return '<td>' + muted('—') + '</td>';
         return '<td title="' + escHtml(v.evidence || '') + '"><div>' + escHtml(v.value) + '</div><div style="margin-top:3px">' + sourceChip(v.source) + '</div></td>';
       }).join('');
-      return '<tr data-row="' + p.setupProposalId + '">' + (canDecide ? '<td><input type="checkbox" data-pick="' + p.setupProposalId + '" aria-label="Select ' + escHtml(p.subject) + '"></td>' : '') +
+      return '<tr data-row="' + p.setupProposalId + '" data-rid="' + p.setupProposalId + '">' + (canDecide ? '<td><input type="checkbox" data-pick="' + p.setupProposalId + '" aria-label="Select ' + escHtml(p.subject) + '"></td>' : '') +
         '<td style="min-width:160px"><strong>' + escHtml(p.subject) + '</strong><div style="margin-top:4px">' + sourceChip(p.source) + '</div>' +
         '<details style="margin-top:4px"><summary class="t-cap" style="cursor:pointer">Why</summary><p class="t-cap" style="max-width:360px;white-space:normal">' + escHtml(p.evidence) + '</p></details></td>' +
         cells + (canDecide ? '<td class="r" style="white-space:nowrap">' + btn('data-approve="' + p.setupProposalId + '"', 'Approve', 'sm p') + ' ' + btn('data-reject="' + p.setupProposalId + '"', 'Reject') + '</td>' : '') + '</tr>';

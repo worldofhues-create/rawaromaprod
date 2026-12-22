@@ -19,7 +19,7 @@
  */
 import { ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { and, desc, eq, inArray, lt, sql } from 'drizzle-orm';
-import { assertNotHeld, assertOilCanCover, emitBridgeOutbound, recordOilPacked, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
+import { addedUnderTheRule, assertNotHeld, assertOilCanCover, emitBridgeOutbound, recordOilPacked, recordOutbox, type AuthPrincipal } from '@core/backend-kernel';
 import { netQty, notTotalled, signOf, uuidv7, type QtyPart } from '@core/data-kernel';
 import { PACKAGING_DB, packagingSchema, type PackagingDb } from '../packaging.tokens.js';
 import { packagingEvents } from '../packaging.events.js';
@@ -38,6 +38,7 @@ const {
   packageOrderItem,
   packagingBomMaster,
   productSku,
+  productMaster,
   fillingSession,
   fillingSessionDetails,
   outbox,
@@ -115,7 +116,15 @@ export class OrdersService {
       const bomRows = await tx
         .select()
         .from(packagingBomMaster)
-        .where(eq(packagingBomMaster.productSkuId, body.productSkuId));
+        .where(and(eq(packagingBomMaster.productSkuId, body.productSkuId), sql`upper(coalesce(${packagingBomMaster.status}, 'ACTIVE')) = 'ACTIVE'`)); // a line switched off is not packed with
+      // MAP-RP-4: with no list nothing says which bottle, cap and label to take, and none leaves stock.
+      if (bomRows.length === 0) {
+        const [sku] = await tx.select({ code: productSku.skuCode, created: productMaster.createdDt }).from(productSku)
+          .innerJoin(productMaster, eq(productMaster.productId, productSku.productId)).where(eq(productSku.productSkuId, body.productSkuId)).limit(1);
+        if (sku && addedUnderTheRule(sku.created)) {
+          throw new ConflictException(`${sku.code ?? 'This pack'} has no packing list yet. Say which bottle, cap, label and carton it takes in Packing lists, then raise the order.`);
+        }
+      }
 
       let items: (typeof packageOrderItem.$inferSelect)[] = [];
       if (bomRows.length > 0) {

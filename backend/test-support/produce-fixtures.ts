@@ -34,14 +34,14 @@ export interface ProductFixture {
   packSize: string;
 }
 
-export async function productWithSku(opts: { packSize?: string; formulaId?: string | null; name?: string } = {}): Promise<ProductFixture> {
+export async function productWithSku(opts: { packSize?: string; formulaId?: string | null; name?: string; /** added under MAP-RP-4's rule: unfinished until it has a spec and packing lists (default: on file before it) */ addedNow?: boolean } = {}): Promise<ProductFixture> {
   const sql = testClient();
   const productId = randomUUID();
   const productCode = `PRD-${productId.slice(0, 8)}`;
   const formulaId = opts.formulaId === null ? null : opts.formulaId ?? randomUUID();
   const productName = opts.name ?? 'Althair';
-  await sql`insert into packaging.product_master (product_id, formula_id, product_code, product_name, status)
-            values (${productId}, ${formulaId}, ${productCode}, ${productName}, 'ACTIVE')`;
+  await sql`insert into packaging.product_master (product_id, formula_id, product_code, product_name, status, created_dt)
+            values (${productId}, ${formulaId}, ${productCode}, ${productName}, 'ACTIVE', ${opts.addedNow ? new Date().toISOString() : '2026-01-05T00:00:00Z'})`;
   const skuId = randomUUID();
   const packSize = opts.packSize ?? '25 kg';
   const skuCode = `${productCode}-${packSize.replace(/\s+/g, '').toUpperCase()}`;

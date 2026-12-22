@@ -16,6 +16,7 @@ import type { AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import { MASTERDATA_DB, masterdataSchema, type MasterdataDb } from '../cluster-masterdata.tokens.js';
 import type { CreateMaterialDilution, ListQuery, Page } from '../cluster-masterdata.dtos.js';
+import { FINISH_MATERIAL_SQL } from './material-gaps.js';
 import { ensure, paginate } from '../_helpers.js';
 
 const { materialDilution } = masterdataSchema;
@@ -85,7 +86,7 @@ export class DilutionService {
         throw new ConflictException(
           `This dilution is already on file as ${Number(on.bp)}% ${on.base_code ?? 'its base'} in ${on.solvent_code ?? 'its solvent'}. A different ratio is a different material: give it its own code.`);
       }
-      return ensure((await tx.insert(materialDilution).values({
+      const made = ensure((await tx.insert(materialDilution).values({
         materialDilutionId: uuidv7(),
         dilutionMaterialId: body.dilutionMaterialId,
         baseMaterialId: body.baseMaterialId,
@@ -96,6 +97,8 @@ export class DilutionService {
         createdBy: principal.userId,
         updatedBy: principal.userId,
       }).returning())[0]);
+      await tx.execute(sql`${sql.raw(FINISH_MATERIAL_SQL)}${body.dilutionMaterialId}::uuid`); // MAP-RP-4: what it is made of answers its CAS
+      return made;
     });
   }
 

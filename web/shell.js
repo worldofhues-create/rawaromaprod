@@ -205,7 +205,7 @@
   // HOLD; dispatch_master ACTIVE/DELIVERED; qc_capa OPEN/IN_PROGRESS/CLOSED/VERIFIED. (No IN_TRANSIT/
   // NDR/RTO/DAMAGED/PARTIAL dispatch states exist in this backend — not added here; a chip for a
   // status the DB never writes would be fake state, which the addendum forbids.)
-  var STATUS = { pending: 'a', pass: 'g', fail: 'r', approved: 'g', ordered: 'b', draft: 'n', received: 'g', inprogress: 'b', active: 'g', confirmed: 'g', pending_approval: 'a',
+  var STATUS = { pending: 'a', unfinished: 'a', pass: 'g', fail: 'r', approved: 'g', ordered: 'b', draft: 'n', received: 'g', inprogress: 'b', active: 'g', confirmed: 'g', pending_approval: 'a',
     hold: 'a', accept: 'g', accepted: 'g', reject: 'r', rejected: 'r', rework: 'a', released: 'g', release: 'g', in_maturation: 'b', maturing: 'b', failed: 'r', produced: 'b',
     done: 'g', completed: 'g', delivered: 'g', issued: 'b', cancelled: 'r', archived: 'n', closed: 'n', open: 'b', submitted: 'b', planning: 'n',
     in_progress: 'b', aborted: 'r', materials_issued: 'b', verified: 'g', tested: 'b', no_spec: 'a' };
@@ -1398,7 +1398,7 @@
   var EDIT = {
     '/v1/materials': { resource: 'materials', idKey: 'materialId', perm: 'masterdata:material:write', statusField: 'status', title: 'Edit material',
       fields: [{ n: 'materialName', l: 'Material name' }, { n: 'uomId', l: 'Unit', fk: '/v1/uoms', fv: 'uomId', fl: 'uomCode' },
-        { n: 'scientificName', l: 'Scientific name' }, { n: 'casNumber', l: 'CAS number' }, { n: 'density', l: 'Density', t: 'number' }, { n: 'shelfLifeDays', l: 'Shelf life (days)', t: 'number' },
+        { n: 'scientificName', l: 'Scientific name' }, { n: 'casNumber', l: 'CAS number (NONE if it has none)' }, { n: 'density', l: 'Density', t: 'number' }, { n: 'shelfLifeDays', l: 'Shelf life (days)', t: 'number' },
         { n: 'reorderLevel', l: 'Reorder level', t: 'number' }, { n: 'minStock', l: 'Min stock', t: 'number' }, { n: 'maxStock', l: 'Max stock', t: 'number' },
         { n: 'qcRequired', l: 'QC required?', t: 'select', en: ['true', 'false'] }, { n: 'description', l: 'Description', t: 'textarea' }, { n: 'status', l: 'Status', t: 'select', en: ['ACTIVE', 'INACTIVE'] }] },
     '/v1/stock-requirements': { resource: 'stock-requirements', idKey: 'stockRequirementId', perm: 'procurement:stock_requirement:write', statusField: 'status', title: 'Edit requirement',
@@ -1660,7 +1660,10 @@
     var m = openSheet({ id: 'ra-eform', tag: 'form', style: 'max-width:440px', title: cfg.title, body: body });
     var ov = m.sheet;
     // prefill current values (via JS so quotes/markup in data can't break the form)
-    cfg.fields.forEach(function (f) { var el = ov.querySelector('[data-name="' + f.n + '"]'); if (!el) return; var cur = row[f.n]; el.value = cur == null ? '' : String(cur); });
+    cfg.fields.forEach(function (f) { var el = ov.querySelector('[data-name="' + f.n + '"]'); if (!el) return; var cur = row[f.n];
+      // A state the system works out (a material not finished yet) is not one of the choices: show it, or the field reads empty.
+      if (f.t === 'select' && cur != null && f.en && f.en.indexOf(String(cur)) < 0 && typeof cur !== 'boolean') { var own = document.createElement('option'); own.value = String(cur); own.textContent = statusWord(cur); el.appendChild(own); }
+      el.value = cur == null ? '' : String(cur); });
     // FK dropdowns: fetch options, then re-select the current value.
     cfg.fields.filter(function (f) { return f.fk; }).forEach(function (f) {
       var sel = ov.querySelector('[data-name="' + f.n + '"]'); if (!sel) return;
@@ -1671,13 +1674,13 @@
     });
     ov.onsubmit = function (e) {
       e.preventDefault(); var body2 = {}, verr = '';
-      cfg.fields.forEach(function (f) { var el = ov.querySelector('[data-name="' + f.n + '"]'); if (!el) return; var v = String(el.value).trim(); var fe = validateField(f, v); if (fe) verr = verr || fe; if (f.n === 'isActive') body2[f.n] = (v === 'true'); else body2[f.n] = v; });
+      cfg.fields.forEach(function (f) { var el = ov.querySelector('[data-name="' + f.n + '"]'); if (!el) return; var v = String(el.value).trim(); var fe = validateField(f, v); if (fe) verr = verr || fe; if (f.n === 'isActive') body2[f.n] = (v === 'true'); else body2[f.n] = v === '' && (f.t === 'number' || f.fk) ? null : v; }); // an empty number is none: '' was refused by the database
       if (verr) { ov.querySelector('#ra-eerr').textContent = verr; return; }
       var save = ov.querySelector('#ra-esave'); save.disabled = true; save.textContent = 'Saving…';
       var editUrl = cfg.editPath ? cfg.editPath(id) : ('/v1/masters/' + cfg.resource + '/' + id);
       tunnel(editUrl, { method: 'PATCH', body: body2 }).then(function (res) {
         if (res.status >= 400) { save.disabled = false; save.textContent = 'Save'; ov.querySelector('#ra-eerr').textContent = (res.json && res.json.error && res.json.error.message) || ('Save failed. Try again.'); return; }
-        m.close(); toast('Saved', 'good'); loadView();
+        m.close(); toast('Saved', 'good'); loadView(); if (window.RA.afterSave && endpoint === '/v1/materials') window.RA.afterSave(endpoint, res.json && res.json.data);
       }).catch(function () { save.disabled = false; save.textContent = 'Save'; ov.querySelector('#ra-eerr').textContent = 'Can\'t connect. Try again.'; });
     };
   }
@@ -2013,6 +2016,11 @@
       { n: 'brandId', l: 'Brand', t: 'select', fk: '/v1/brands', fv: 'brandId', fl: 'brandName' },
       { n: 'productCategoryId', l: 'Category', t: 'select', fk: '/v1/product-categories', fv: 'productCategoryId', fl: 'categoryName' }
     ] },
+    '/v1/product-skus': { title: 'New pack size', perm: 'packaging:product_sku:write', fields: [
+      { n: 'productId', l: 'Product', t: 'select', fk: '/v1/products', fv: 'productId', fl: 'productCode', req: true },
+      { n: 'skuCode', l: 'Pack code', t: 'text', req: true, maxlen: 50 }, { n: 'packSize', l: 'Pack size, as printed (100 g)', t: 'text', maxlen: 50 },
+      { n: 'netContentMg', l: 'Net content in mg (100 g is 100000)', t: 'number' }
+    ] },
     '/v1/packaging-boms': { title: 'New packaging BOM line', perm: 'packaging:packaging_bom_master:write', fields: [
       { n: 'productSkuId', l: 'Product SKU', t: 'select', fk: '/v1/product-skus', fv: 'productSkuId', fl: 'skuCode', req: true },
       { n: 'packagingMaterialId', l: 'Packaging material (bottle/cap/label/carton)', t: 'select', fk: '/v1/materials', fv: 'materialId', fl: 'materialName', req: true },
@@ -2165,7 +2173,7 @@
       { n: 'materialTypeId', l: 'Type', t: 'select', fk: '/v1/material-types', fv: 'materialTypeId', fl: 'typeName' },
       { n: 'materialCategoryId', l: 'Category', t: 'select', fk: '/v1/material-categories', fv: 'materialCategoryId', fl: 'categoryName' },
       { n: 'uomId', l: 'Unit', t: 'select', fk: '/v1/uoms', fv: 'uomId', fl: 'uomCode' },
-      { n: 'scientificName', l: 'Scientific name', t: 'text' }, { n: 'casNumber', l: 'CAS number', t: 'text' },
+      { n: 'scientificName', l: 'Scientific name', t: 'text' }, { n: 'casNumber', l: 'CAS number (NONE for a blend or a packing item)', t: 'text' },
       { n: 'density', l: 'Density', t: 'number' }, { n: 'shelfLifeDays', l: 'Shelf life (days)', t: 'number' },
       { n: 'reorderLevel', l: 'Reorder level', t: 'number' }, { n: 'minStock', l: 'Min stock', t: 'number' }, { n: 'maxStock', l: 'Max stock', t: 'number' },
       { n: 'qcRequired', l: 'QC required?', t: 'select', en: ['true', 'false'] }, { n: 'description', l: 'Description', t: 'textarea' }
@@ -2274,7 +2282,7 @@
       var save = ov.querySelector('#ra-msave'); save.disabled = true; save.textContent = 'Creating…';
       tunnel(endpoint, { method: 'POST', body: body2 }).then(function (res) {
         if (res.status >= 400) { save.disabled = false; save.textContent = 'Create'; ov.querySelector('#ra-merr').textContent = (res.json && res.json.error && res.json.error.message) || ('Create failed. Try again.'); return; }
-        m.close(); st.search = ''; toast('Created', 'good'); loadView();
+        m.close(); st.search = ''; toast('Created', 'good'); loadView(); if (window.RA.afterSave) window.RA.afterSave(endpoint, res.json && res.json.data);
       }).catch(function () { save.disabled = false; save.textContent = 'Create'; ov.querySelector('#ra-merr').textContent = 'Can\'t connect. Try again.'; });
     };
   }
@@ -2541,7 +2549,9 @@
     V.innerHTML = kpiBand + shell;
     paintResults();
     if (window.RaImports) RaImports.mount(item[3], V); // IMPORT-RP (ws-imports.js)
-    if (st.ref) focusRef(st.ref);
+    // MAP-RP-3: a screen whose record is opened by its own code (a product's quality spec) opens it, on any page.
+    var opener = st.ref && window.RA.openRef && window.RA.openRef[item[3]];
+    if (opener) { var asked = st.ref; st.ref = ''; opener(asked); } else if (st.ref) focusRef(st.ref);
     var nb = $('ra-new'); if (nb) nb.onclick = function () { cdef.open ? cdef.open() : CREATE_DOC[item[3]] ? openCreateDoc(item[3]) : openCreate(item[3]); };
     var si = $('ra-search'); if (si) {
       si.addEventListener('input', function (e) { st.search = e.target.value; paintResults(); clearTimeout(st._st); st._st = setTimeout(searchServer, 380); });

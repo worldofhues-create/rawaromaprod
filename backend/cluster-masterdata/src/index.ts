@@ -17,6 +17,7 @@ export {
   materialMatchKey,
 } from './public-api.js';
 export { isTotalRow, materialNameKey, MATERIAL_NAME_KEY_TEXT, HAZARD_CLASSES } from './material/material-names.js';
+export { UNFINISHED, NO_CAS, isNoCas, gapWords, MATERIAL_GAPS_SQL, FINISH_MATERIAL_SQL, UNFINISH_MATERIAL_SQL, type MaterialGap } from './material/material-gaps.js';
 /* IMPORT-RP: the bulk imports (api/src/imports) write each row through the same services the
  * single-record routes call, bound to the import's transaction (as PROD-B does with GrnService). */
 export { MaterialService } from './material/material.service.js';

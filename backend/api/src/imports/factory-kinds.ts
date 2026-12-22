@@ -105,6 +105,7 @@ export function gstinValid(text: string): boolean {
 
 /* ── ingredients ──────────────────────────────────────────────────────────────────────────── */
 
+const BY_VOLUME = /^(ml|l|lt|ltrs?|(milli)?lit(re|er)s?)$/i;
 function ingredients(materialImport: MaterialImportService): ImportKindHandler<MaterialChecked> {
   return {
     spec: INGREDIENTS,
@@ -126,6 +127,8 @@ function ingredients(materialImport: MaterialImportService): ImportKindHandler<M
         p.problems.push(...c.errors.map(sentence));
         if (!c.hazardClass && c.hazardSource) p.problems.push('A hazard source is given with no hazard class. Give the class as it is printed, or clear the source.');
         p.notes.push(...c.warnings.map(sentence));
+        const lacks = [c.casNumber ? '' : 'no CAS number (write NONE if it has none)', c.density || !BY_VOLUME.test((r.values.unit ?? '').trim()) ? '' : 'no density, and it is kept by volume'].filter(Boolean);
+        if (!p.problems.length && lacks.length) p.notes.push(`Saved unfinished: ${lacks.join(' and ')}. No batch can use it until that is entered.`); // MAP-RP-4
         if (!c.materialCode && !p.problems.length) p.notes.push('The next RM- code is given when it is imported.');
         return { ...p, input: c };
       });

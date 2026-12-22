@@ -37,7 +37,7 @@ function factory(): any {
   ctx.window = ctx; ctx.self = ctx;
   vm.createContext(ctx);
   const html = read('web/index.html');
-  const want = ['dock.js', 'ruh.js', 'routes.js', 'screen-guide.js', 'shell.js', 'ws-supply.js', 'ws-mfg.js', 'ws-platform.js', 'ws-produce.js', 'ws-setup.js', 'ws-formula-setup.js'];
+  const want = ['dock.js', 'ruh.js', 'routes.js', 'screen-guide.js', 'shell.js', 'ws-supply.js', 'ws-mfg.js', 'ws-platform.js', 'ws-produce.js', 'ws-setup.js', 'ws-formula-setup.js', 'ws-product-setup.js'];
   const scripts = [...html.matchAll(/<script src="\/([\w-]+\.js)"/g)].map((m) => m[1] ?? '').filter((f) => want.includes(f));
   assert.deepEqual(scripts, want, 'routes.js and screen-guide.js load after ruh.js and before shell.js');
   for (const f of scripts) vm.runInContext(read(`web/${f}`), ctx, { filename: f });
@@ -88,6 +88,7 @@ test('the route table (what the address bar says for the main screens)', () => {
     ['procurement', 'pos', '#/procurement/purchase-orders'], ['receiving', 'grns', '#/receiving/goods-receipts'], ['receiving', 'batches', '#/receiving/raw-material-batches'],
     ['packaging', 'orders', '#/packaging/packing-orders'], ['filling', 'orders', '#/filling/packing-orders'], ['sales', 'orders', '#/sales/sales-orders'],
     ['compounding', 'orders', '#/compounding/production-orders'], ['admin', 'loginhist', '#/admin/sign-in-history'], ['superadmin', 'formulasetup', '#/owner/formula-setup'],
+    ['packaging', 'packlists', '#/packaging/packing-lists'], ['superadmin', 'packlists', '#/owner/packing-lists'],
   ];
   for (const [role, key, hash] of table) assert.equal(map(role, key), hash, `${role}/${key}`);
 });

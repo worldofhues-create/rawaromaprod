@@ -982,6 +982,7 @@ async function ensureMaterials(ctx: Ctx, owner: AuthPrincipal, uom: Record<strin
       materialCode: code,
       materialName: name,
       uomId: uom.KG,
+      casNumber: 'NONE',
       description: 'Synthetic demo material — no genuine CAS number; ALEMBIC OS Demo Factory story only.',
       reorderLevel: 20,
       minStock: 10,

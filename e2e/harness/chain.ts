@@ -135,7 +135,7 @@ export const master = () => stage('master', async () => {
   // found if a walk before this one put it on file, made if not.
   const kg = ((await find('owner', '/v1/uoms', (u) => String(u.uomCode ?? '').toLowerCase() === 'kg')) ?? (await must('owner', 'POST', '/v1/uoms', { uomCode: 'kg', uomName: 'Kilogram' }))).uomId as string;
   const pcs = (await must('owner', 'POST', '/v1/uoms', { uomCode: 'CH-PCS', uomName: 'Pieces' })).uomId;
-  const mat = (await must('owner', 'POST', '/v1/materials', { materialCode: 'CH-RM-1', materialName: 'Chain raw material', uomId: kg, qcRequired: true, shelfLifeDays: 730 })).materialId;
+  const mat = (await must('owner', 'POST', '/v1/materials', { materialCode: 'CH-RM-1', materialName: 'Chain raw material', casNumber: 'NONE', uomId: kg, qcRequired: true, shelfLifeDays: 730 })).materialId;
   await must('owner', 'POST', '/v1/rm-aliases', { materialId: mat, aliasName: 'CH-RX-1', aliasType: 'FLOOR_CODE' });
   const vendor = (await must('procurement', 'POST', '/v1/vendors', { vendorCode: 'CH-V-1', vendorName: 'Chain Aromatics (test)' })).vendorId;
   await must('procurement', 'POST', '/v1/vendor-rm-mappings', { vendorId: vendor, materialId: mat, isPreferred: true, leadTimeDays: 7 });
@@ -339,6 +339,8 @@ export const bridge = () => stage('bridge', async () => {
 export const producible = () => stage('producible', async () => {
   const { formulaId } = await formula(); const { product } = await sku();
   await must('owner', 'POST', `/v1/products/${product}/formula-link`, { formulaId, reason: 'browser suite chain' });
+  // MAP-RP-4: a product added now is planned only once QC has given it a spec.
+  await must('qc', 'PUT', `/v1/product-qc-specs/${product}`, { sgMin: 0.5, sgMax: 2, flashPointMinC: 20, flashPointMaxC: 120, shelfLifeMonths: 24 });
   return {};
 });
 /** ALEMBIC's signed "please produce this": the real inbound route, the real HMAC check. */
@@ -377,3 +379,13 @@ export const floorCoded = () => stage('floorCoded', async () => {
   const fc = await must('procurement', 'POST', '/v1/floor/codes', { materialId: mat, familyCode: 'ch_family' });
   return { floorCode: fc.code as string };
 });
+
+/** A question RAW OS asks over the signed catalogue endpoint (op links, held, status). */
+export async function signedCatalogue(body: Record<string, unknown>) {
+  await bridge();
+  const { tenantId } = JSON.parse(readFileSync(join(RUN, 'keys.json'), 'utf8')) as { tenantId: string };
+  const raw = JSON.stringify({ tenantId, subject: null, items: [], ...body }), ts = String(Math.floor(Date.now() / 1000)), nonce = randomUUID();
+  const res = await fetch(`${API}/v1/bridge/catalogue/sync`, { method: 'POST', body: raw, headers: { 'content-type': 'application/json', 'x-bridge-timestamp': ts, 'x-bridge-nonce': nonce,
+    'x-bridge-signature': `sha256=${createHmac('sha256', BRIDGE_SECRET).update(`${ts}.${nonce}.${raw}`, 'utf8').digest('hex')}` } });
+  return { status: res.status, body: await res.text() };
+}

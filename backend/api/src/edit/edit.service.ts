@@ -7,7 +7,8 @@
  * of status→INACTIVE (or is_active→false for users). Perm is checked against the caller's token.
  */
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, NotImplementedException } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { casValid, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { FINISH_MATERIAL_SQL, isNoCas, MATERIAL_GAPS_SQL, NO_CAS, UNFINISHED, UNFINISH_MATERIAL_SQL } from '@ra/cluster-masterdata';
 import type { Sql } from 'postgres';
 
 interface ResourceCfg {
@@ -212,6 +213,7 @@ export class EditService {
     }
     if (!Object.keys(patch).length) throw new BadRequestException('No editable fields supplied');
     patch.updated_by = principal.userId;
+    if (resource === 'materials') return this.updateMaterial(id, patch);
 
     if (cfg.statusGuard) {
       // L2: the status check and the write are ONE statement (UPDATE ... WHERE status IN allowed
@@ -243,5 +245,31 @@ export class EditService {
        returning *`) as Array<Record<string, unknown>>;
     if (!rows.length) throw new NotFoundException(`${resource} ${id} not found`);
     return rows[0];
+  }
+
+  /**
+   * MAP-RP-4: a material short of a fact a batch needs (material-gaps.ts) is UNFINISHED. Entering the
+   * last one finishes it; taking one away, or activating it without them, leaves it unfinished. A
+   * material that was in use without them before the rule existed stays in use when something else on
+   * it is edited. Empty text for a number or a list is "none", not a value that cannot be read.
+   */
+  private async updateMaterial(id: string, patch: Record<string, unknown>): Promise<Record<string, unknown>> {
+    for (const [col, v] of Object.entries(patch)) if (v === '' && col !== 'material_name') patch[col] = null;
+    if (typeof patch.cas_number === 'string') patch.cas_number = isNoCas(patch.cas_number) ? NO_CAS : patch.cas_number.trim();
+    if (!patch.status || patch.status === UNFINISHED) delete patch.status; // worked out, never typed; a form with no choice made sends nothing
+    return this.sql.begin(async (tx) => {
+      const [was] = await tx.unsafe<{ status: string | null; cas: string | null; missing: string[] }[]>(`select m.status, m.cas_number as cas, ${MATERIAL_GAPS_SQL} as missing from masterdata.material m where m.material_id = $1 for update of m`, [id]);
+      if (!was) throw new NotFoundException(`materials ${id} not found`);
+      const cas = patch.cas_number;
+      if (typeof cas === 'string' && cas !== NO_CAS && cas !== was.cas && !casValid(cas)) {
+        throw new BadRequestException(`${cas} is not a CAS number (its check digit does not match). Write NONE when the material has none.`);
+      }
+      await tx`update masterdata.material set ${tx(patch)}, updated_dt = now() where material_id = ${id}`;
+      const judged = was.status !== 'ACTIVE' || was.missing.length === 0;
+      if (judged) await tx.unsafe(`${UNFINISH_MATERIAL_SQL}$1::uuid`, [id]);
+      await tx.unsafe(`${FINISH_MATERIAL_SQL}$1::uuid`, [id]);
+      const [row] = await tx.unsafe<Record<string, unknown>[]>(`select m.*, ${MATERIAL_GAPS_SQL} as missing from masterdata.material m where m.material_id = $1`, [id]);
+      return { ...row!, missing: row!.status === UNFINISHED ? row!.missing : [] };
+    });
   }
 }

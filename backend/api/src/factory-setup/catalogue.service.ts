@@ -26,6 +26,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Sql, TransactionSql } from 'postgres';
 import { ConfigService, PG_CLIENT } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
+import { FINISH_MATERIAL_SQL } from '@ra/cluster-masterdata';
 import { BRIDGE_DB, type BridgeDb } from '../bridge/bridge.tokens.js';
 import { verifySignedBridgeRequest } from '../bridge/signed-request.js';
 import { PickLightService } from '../shelf/pick-light.service.js';
@@ -160,6 +161,7 @@ export class FactoryCatalogueService {
       /* A material a person made: fill only what is empty, never overwrite. */
       await tx`update masterdata.material set cas_number = coalesce(cas_number, ${i.cas_number}), density = coalesce(density, ${density}::numeric),
                  updated_dt = now() where material_id = ${materialId}::uuid and (cas_number is null or density is null)`;
+      await tx.unsafe(`${FINISH_MATERIAL_SQL}$1::uuid`, [materialId]); // MAP-RP-4: what RAW OS holds may be the fact it lacked
     }
 
     /* ── floor code ── */

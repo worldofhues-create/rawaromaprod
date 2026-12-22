@@ -196,6 +196,7 @@ export class PlanningService {
         'formula version not approved/locked — cannot start production',
       );
     }
+    await this.assertFinished(picks);
     if (orderMg !== null) {
       if (picks.some((p) => typeof p.requiredMg !== 'number')) {
         throw new ConflictException('The Vault did not size this batch in mg, so its lines cannot be weighed exactly. Update the Vault box to the same release as this one.');
@@ -203,6 +204,17 @@ export class PlanningService {
       assertWeighable(picks.map((p) => p.requiredMg!));
     }
     return picks;
+  }
+
+  /** MAP-RP-4: an ingredient saved unfinished (no CAS number, or no density when kept in litres) goes
+   *  into no batch. The planner reads code names only, so the ingredient is not named here. */
+  private async assertFinished(picks: PickLine[]): Promise<void> {
+    const ids = [...new Set(picks.map((p) => p.materialId).filter((m): m is string => !!m))];
+    if (ids.length === 0) return;
+    const [r] = (await this.db.execute(sql`select count(*)::int as n from masterdata.material where status = 'UNFINISHED' and material_id in ${ids}`)) as unknown as Array<{ n: number }>;
+    if (r!.n > 0) {
+      throw new ConflictException(`${r!.n === 1 ? 'An ingredient' : `${r!.n} ingredients`} of this recipe ${r!.n === 1 ? 'is' : 'are'} saved unfinished, so it cannot go into a batch yet. The owner sees what is missing in Factory setup and enters it there.`);
+    }
   }
 
   /** STOCK-FIX-RP (STK-9): what an order holds on the shelf, line by line (no names, no shares). */

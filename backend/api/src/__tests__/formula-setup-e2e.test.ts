@@ -347,6 +347,12 @@ test('5. ONE approver approves both submitted versions in one request; each appr
 });
 
 test('6. Produce next now plans both runs; the masked pick list is right; the coded instruction shows floor codes; the blocks are gone', async () => {
+  // MAP-RP-4: both products were added under the rule, so an approved recipe is not enough: QC's spec comes first.
+  const early = await main('POST', `/v1/produce/requirements/${REQ.single}/plan`, people.production, {});
+  assert.equal(early.status, 409);
+  assert.match(JSON.stringify(early.json), /no quality spec yet/);
+  for (const p of [SINGLE, BLEND]) await mainSql`insert into production.product_qc_spec (product_qc_spec_id, product_id, sg_min, sg_max, flash_point_min_c, flash_point_max_c, shelf_life_months, status)
+    values (${randomUUID()}, ${p.productId}, 0.9, 1.1, 60, 120, 24, 'ACTIVE')`;
   const single = await main('POST', `/v1/produce/requirements/${REQ.single}/plan`, people.production, {});
   assert.equal(single.status, 201, JSON.stringify(single.json));
   assert.deepEqual(single.json.data.formula, { code: `F-${SINGLE.code}`, version: 1 });

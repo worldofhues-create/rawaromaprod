@@ -26,7 +26,7 @@ test('owner adds a material with its master data; the setup screen opens', async
   await openNav(page, 'Material types');
   await createViaForm(page, { typeCode: `T${c}`, typeName: `Type ${c}` });
   await openNav(page, 'Materials');
-  await createViaForm(page, { materialCode: `RM${c}`, materialName: `Material ${c}`, materialTypeId: { label: `Type ${c}` } });
+  await createViaForm(page, { materialCode: `RM${c}`, materialName: `Material ${c}`, materialTypeId: { label: `Type ${c}` }, casNumber: '5989-27-5' });
   await expectRowPersisted(page, `RM${c}`, () => sql(`select count(*) from masterdata.material where material_code='RM${c}'`), 'Materials');
   await openNav(page, 'Factory setup');
   await expect(page.locator('#ra-view')).not.toContainText('not available');

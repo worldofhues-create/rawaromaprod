@@ -7,7 +7,7 @@ import { signIn, sql, uniq, vaultGo } from '../../harness/walk';
 test('a TEST formula with complete TEST data gets a certificate on Recalculate, it reaches the main box; filling is refused', async ({ page }, info) => {
   const { kg } = await master();
   const c = uniq('', info);
-  const mat = (await must('owner', 'POST', '/v1/materials', { materialCode: `TEST-RM-${c}`, materialName: `TEST material ${c}`, uomId: kg })).materialId;
+  const mat = (await must('owner', 'POST', '/v1/materials', { materialCode: `TEST-RM-${c}`, materialName: `TEST material ${c}`, casNumber: 'NONE', uomId: kg })).materialId;
   const f = await must('formulator', 'POST', '/v1/formulas', { formulaCode: `TEST-F-${c}`, formulaName: `TEST formula ${c}` }, { vault: true });
   const fv = (await must('formulator', 'POST', '/v1/formula-versions', { formulaId: f.formulaId, versionNumber: 1 }, { vault: true })).formulaVersionId;
   await until('catalogue sync', async () => (await rp('formulator', 'POST', `/v1/formula-versions/${fv}/ingredients`, { ingredients: [{ materialId: mat, percentage: 100, sequenceNo: 1 }] }, { vault: true })).status === 201);

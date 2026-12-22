@@ -20,7 +20,7 @@ export const INGREDIENTS: ImportKindSpec = {
     col('code', 'Code', false, 'Your code for the ingredient. Leave it empty and the next RM- number is given in order.', '', ['Material code', 'Ingredient code']),
     col('name', 'Name', true, 'The ingredient as you buy it. One material, one name: the same name twice is refused.', 'Example ingredient (delete this row)', ['Material name', 'Ingredient', 'Material']),
     col('family', 'Family', false, 'The floor family, which gives the colour and the floor code: citrus, woody, musk, floral, aldehydic, spicy, amber, aquatic or solvent.', 'citrus', ['Floor family']),
-    col('cas', 'CAS number', false, 'As printed on the SDS, with its dashes. Checked by its check digit.', '5989-27-5', ['CAS', 'CAS no']),
+    col('cas', 'CAS number', false, 'As printed on the SDS, with its dashes. Checked by its check digit. Write NONE for a blend or a base that has none. Left empty, the ingredient is saved unfinished and no batch can use it.', '5989-27-5', ['CAS', 'CAS no']),
     col('unit', 'Unit', false, 'The unit it is stocked in: kg, g, l, ml. Must be in the unit list.', 'kg', ['UOM']),
     col('supplier', 'Default supplier', false, 'The supplier\'s code or exact name. The supplier must already be on file.', '', ['Supplier', 'Preferred supplier']),
     col('hazardClass', 'Hazard class', false, 'The UN dangerous-goods class as printed on the SDS (3, 6.1, 9 ...) or NOT_REGULATED. Leave it empty if you do not hold it: it is never worked out for you.', '', ['UN class', 'DG class']),

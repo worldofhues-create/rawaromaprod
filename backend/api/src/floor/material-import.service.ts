@@ -43,7 +43,7 @@ import type { Sql, TransactionSql } from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { asPool, casValid, parseDecimal, decimalText, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
 import { detectDelimiter, parseCsv } from '@ra/cluster-formula';
-import { HAZARD_CLASSES, isTotalRow, MATERIAL_NAME_KEY_TEXT, MaterialService, masterdataSchema, materialNameKey, type CreateMaterial } from '@ra/cluster-masterdata';
+import { isNoCas, HAZARD_CLASSES, isTotalRow, MATERIAL_NAME_KEY_TEXT, MaterialService, masterdataSchema, materialNameKey, type CreateMaterial } from '@ra/cluster-masterdata';
 import { VendorService, procurementSchema } from '@ra/cluster-procurement';
 import { FloorCodeService } from './floor-code.service.js';
 
@@ -251,7 +251,7 @@ export class MaterialImportService {
       }
       if (r.materialName.length > 200) r.errors.push('the name is longer than 200 characters');
       if (r.family && !families.has(r.family)) r.errors.push(`no floor family "${r.family}" (add it to the colour table first)`);
-      if (r.casNumber && !casValid(r.casNumber)) r.errors.push(`${r.casNumber} is not a CAS number (its check digit does not match)`);
+      if (r.casNumber && !isNoCas(r.casNumber) && !casValid(r.casNumber)) r.errors.push(`${r.casNumber} is not a CAS number (its check digit does not match)`);
       if (r.hazardClass && !(HAZARD_CLASSES as readonly string[]).includes(r.hazardClass)) r.errors.push(`${r.hazardClass} is not a UN hazard class`);
       if (r.hazardClass && !r.hazardSource) r.errors.push('a hazard class needs its source (the SDS or the supplier\'s declaration)');
       if (input.unit) {
