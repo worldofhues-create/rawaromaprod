@@ -18,7 +18,7 @@ const sb = { Buffer };
 for (const f of ['web/qrcode.js', 'web/label-pdf-font.js', 'web/brand-marks.js', 'web/label-render.js', 'web/shell-fluke.js']) runInNewContext(readFileSync(join(ROOT, f), 'utf8'), sb);
 const L = sb.RaLabel, SF = sb.ShellFluke;
 
-const seller = { name: 'RAW AROMACHEM (PREVIEW)', address: '1 Preview Road, Indore, Madhya Pradesh', pin: '452000',
+const seller = { name: 'Research-led Aroma Works (PREVIEW)', address: '1 Preview Road, Indore, Madhya Pradesh', pin: '452000',
   consumerCarePhone: '+91 00000 00000', consumerCareEmail: 'care@preview.invalid', country: 'India' };
 const full = {
   productName: 'Ambergris Sand', accords: ['Amber', 'Woody', 'Floral'], productCode: 'RAC 27 / 1150', variantCode: 'RAC 27 / 1150 / 1K / ALIKE',

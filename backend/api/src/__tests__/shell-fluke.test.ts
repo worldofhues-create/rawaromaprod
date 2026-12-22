@@ -144,12 +144,14 @@ test('barcodes: no EAN-13; the lot Code 128 carries exactly batch_no; QR is the 
   }
 });
 
-test('print plates are exactly the two spot inks (dunes are the emboss plate)', () => {
+test('print plates are exactly the two spot inks: Abyss, and Burnt Honey for the grade number alone', () => {
   const t = SF.template(SF.compose(facts()), { mode: 'production', plates: 'print' });
-  const inks = new Set(t.elements.map((e: { c?: string }) => e.c).filter((c: string) => c && c !== SF.INK.paper && c !== SF.INK.sand));
+  const inks = new Set(t.elements.map((e: { c?: string }) => e.c).filter((c: string) => c && c !== SF.INK.paper));
   assert.deepEqual([...inks].sort(), [...SF.PRINT_INKS].sort());
   const preview = SF.template(SF.compose(facts()), { mode: 'production' });
-  assert.ok(preview.elements.some((e: { c?: string }) => e.c === SF.INK.dusk), 'the preview shows the emboss');
+  assert.ok(preview.elements.some((e: { layer?: string }) => e.layer === 'stock') && !t.elements.some((e: { layer?: string }) => e.layer === 'stock'), 'the stock is on the preview and off the plates');
+  assert.deepEqual([...SF.PRINT_INKS], ['#0E1420', '#A6692B']);
+  assert.equal(t.elements.filter((e: { c?: string }) => e.c === SF.INK.honey).map((e: { s?: string }) => e.s).join(), '95%');
 });
 
 test('text sizing keeps label-render\'s 1.15 rule, and wrapped lines do not overlap', () => {
@@ -183,21 +185,20 @@ test('smaller stock: front panel only, through RaLabel.build, still fail closed'
   assert.ok(ok.elements.some((e: { t: string; d?: string }) => e.t === 'code128' && e.d === 'L-7Q3K9XA'));
 });
 
-/* BRAND-6: the RAC marks are the brand handoff's images; "RAC" is never typed as the mark (an RAC
-   CODE such as 'RAC 27' is data and stays text). */
-test('BRAND-6: the wrap draws the handoff icon and wordmark, never the letters RAC, and the PDF prints them as one-ink stencils', () => {
-  const t = SF.template(SF.compose(facts()), { mode: 'preview' });
-  const marks = t.elements.filter((e: { t: string }) => e.t === 'mark');
-  assert.ok(marks.filter((e: { m: string }) => e.m === 'icon').length >= 2, 'the seal and the ink band carry the icon');
-  assert.ok(marks.some((e: { m: string }) => e.m === 'wordmark'));
-  assert.ok(!SF.texts(t).some((s: string) => s.trim() === 'RAC'), 'no RAC set in type');
-  assert.ok(!t.elements.some((e: { t: string }) => e.t === 'path'), 'no traced path left');
-  const svg = SF.svg(t, { marks: sb.RaBrandMarks });
-  assert.match(svg, /<mask id="mk-icon-[^"]+"><image href="data:image\/png;base64,/);
-  assert.match(svg, /data-mark="wordmark"/);
+/* REBRAND-2: the wrap draws the owner's logo as outlines, in white on the ink; no old mark, wordmark, slogan or colour. */
+test('REBRAND-2: the wrap and the cap strip draw the RAW logo, readable, and nothing of the old brand', () => {
+  const t = SF.template(SF.compose(facts()), { mode: 'preview' }), cap = SF.capStrip();
+  for (const x of [t, cap]) {
+    const logos = x.elements.filter((e: { t: string }) => e.t === 'logo');
+    assert.equal(logos.length, 1);
+    assert.ok(logos[0].x + logos[0].w <= x.w && logos[0].y + logos[0].h <= x.h);
+    const svg = SF.svg(x, { marks: sb.RaBrandMarks });
+    assert.match(svg, /data-logo=/); assert.doesNotMatch(svg, /data-mark-missing|<image/);
+    assert.doesNotMatch(svg, /#0B0B0D|#2F5DFF|#9C9BD6|#829EFF|#EFE6D8/i);
+    assert.match(SF.svg(x, { marks: null }), /data-logo=|data-mark-missing="logo"/);
+  }
+  assert.ok(!SF.texts(t).some((s: string) => s.trim() === 'RAC' || /DISTINCT BY DESIGN|CONSISTENT BY SYSTEM/.test(s)));
   const pdf = Buffer.from(L.render(t, 'pdf').body, 'base64').toString('latin1');
-  assert.ok((pdf.match(/\/ImageMask true/g) || []).length === 2, 'one stencil XObject per mark');
-  assert.match(pdf, /\/XObject << \/Mk1 \d+ 0 R \/Mk2 \d+ 0 R >>/);
-  assert.equal(SF.INK.sand, '#EFE6D8', 'Sand from the brand handoff');
+  assert.doesNotMatch(pdf, /ImageMask/);
   assert.ok(SF.texts(t).includes('Because every great fragrance starts RAW.'));
 });

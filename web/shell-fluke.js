@@ -2,8 +2,10 @@
  *
  * One continuous 240 x 100 mm wrap, read left to right as it goes round the bottle:
  *   BACK 90 mm  | FRONT 100 mm | SIDE 50 mm, seam at the right edge.
- * Two spot inks, Abyss Ink and Horizon Blue, on uncoated sand stock; the dunes behind the ink mass
- * are a blind-emboss plate, so they are drawn on the preview and left off the print plates.
+ * REBRAND-2 (owner's brand of 22 Dec 2026): two spot inks, Abyss, and Burnt Honey for the grade number
+ * alone, on white stock. The Shell Fluke mark, the RAC wordmark, the halftone sun and dunes and the old
+ * slogan are gone with the brand they belonged to; the approved artwork that replaces the picture is the
+ * owner's to supply. The file and its global keep their names: they are wired into both repositories.
  *
  * Pure: no DOM, no network, no clock. UMD, like label-render.js: the RawProd page (window.ShellFluke),
  * the server and the tests (require) load this one file, and ALEMBIC carries a byte-identical copy
@@ -39,19 +41,16 @@
 })(typeof globalThis !== 'undefined' ? globalThis : self, function (root) {
   'use strict';
 
-  /* SHELL-FLUKE-9: the owner's colour book, "RAC - Color System - Usage Guidelines.pdf" p.3 (V1,
-     November 2026; its own note: PMS values are nearest matches, confirm on a physical swatch). The
-     sand stock and paper are not inks and stay as they were. */
+  /* REBRAND-2: from the one brand source where it is loaded; the same values where it is not. */
+  var C = (root && root.RaBrandMarks && root.RaBrandMarks.COLOUR) || { abyss: '#0E1420', honey: '#A6692B', white: '#FFFFFF' };
   var INK = {
-    abyss: '#0B0B0D',   // spot 1: Abyss Ink, RAC P-01 primary ground, PMS Black 6 C
-    horizon: '#2F5DFF', // spot 2: Horizon Blue, RAC P-02 signal, PMS 2728 C
-    dusk: '#9C9BD6',    // emboss plate, preview only: Dusk Violet, RAC AT-03 atmosphere, PMS 2716 C
-    surface: '#829EFF', // emboss plate, preview only: Surface Light, RAC AT-01 atmosphere, PMS 2718 C
-    sand: '#EFE6D8',    // the stock itself (no ink): Sand, the brand handoff's colour system (BRAND-7)
-    paper: '#FFFFFF'    // knock-out (no ink) behind the barcode
+    abyss: C.abyss,   // spot 1
+    honey: C.honey,   // spot 2: Burnt Honey, the grade number and nothing else
+    stock: C.white,   // the stock itself (no ink)
+    paper: C.white    // knock-out (no ink)
   };
-  var PRINT_INKS = [INK.abyss, INK.horizon];
-  var WRAP = { w: 240, h: 100, back: [0, 90], front: [90, 190], side: [190, 240], ink: 66, horizon: 42 };
+  var PRINT_INKS = [INK.abyss, INK.honey];
+  var WRAP = { w: 240, h: 100, back: [0, 90], front: [90, 190], side: [190, 240], ink: 66 };
   /* label-render.js FONT-RP-4: font size = 1.15 x element height and lines pitched at 1.25 h, so one
      line's descender never strikes the next line's caps. Kept here, and asserted against RaLabel. */
   var TEXT_EM = 1.15, PITCH = 1.25;
@@ -202,24 +201,14 @@
     return lines;
   }
 
-  /* BRAND-6: the RAC marks are the owner's brand handoff artwork (handoff/brand/logo): the Shell Fluke
-     icon replaces SHELL-FLUKE-7's contour trace, and the wordmark replaces "RAC" set in type ("Never
-     retype 'RAC'; always use the wordmark image"). An element { t: 'mark', m: 'icon' | 'wordmark' } is
-     drawn from web/brand-marks.js: the SVG masks its colour with the handoff PNG, the PDF prints its
-     1-bit stencil as an /ImageMask in that one spot ink. Effective resolution on the 240 mm wrap: the
-     392 px icon at 8.5 mm is 1171 dpi (7.2 mm: 1383, 6 mm: 1659), the 258 px wordmark at 12.6 mm is
-     520 dpi -- above 300 at every use. OQ-LABEL-3 (a vector master) stays open for scaling past that. */
-  var ICON_K = 284 / 392, WORDMARK_K = 258 / 82;
-  function mark(x, y, size, c) { return { t: 'mark', m: 'icon', x: r2(x), y: r2(y), w: r2(size), h: r2(size * ICON_K), c: c }; }
-  function wordmark(x, y, h, c) { return { t: 'mark', m: 'wordmark', x: r2(x), y: r2(y), w: r2(h * WORDMARK_K), h: r2(h), c: c }; }
-
-  function ridge(x) { return WRAP.ink - 6 * Math.exp(-Math.pow((x - 105) / 60, 2)) + 1.2 * Math.sin(x / 19); }
+  /* REBRAND-2: the kit's logo as outlines (web/brand-marks.js), white on the ink. Never the name in type. */
+  var LOGO_K = 246.6 / 612;
+  function logo(x, y, w) { return { t: 'logo', v: 'ripple', x: r2(x), y: r2(y), w: r2(w), h: r2(w * LOGO_K), c: INK.paper, bg: INK.abyss }; }
 
   /**
    * opts: { mode: 'preview' | 'production', plates: 'preview' | 'print', problems: [] }
    *   production  refused (throws) while any problem stands; the wrap then carries no NOT FOR SALE band
-   *   plates      'print' drops the emboss plate (Dusk Violet and Surface Light dots) and the stock tint,
-   *               leaving exactly the two spot inks
+   *   plates      'print' drops the stock, leaving exactly the two spot inks
    */
   function template(composed, opts) {
     var o = opts || {}, model = composed.model, problems = composed.problems || [];
@@ -231,31 +220,9 @@
     function T(x, y, h, s, extra) { var e = { t: 'text', x: r2(x), y: r2(y), w: r2((extra && extra.w) || 60), h: r2(h), s: String(s), b: false, c: INK.abyss }; for (var k in extra) if (k !== 'w') e[k] = extra[k]; els.push(e); return e; }
     function lines(x, y, w, h, s, extra) { wrap(s, w, h, extra && extra.mono, extra && extra.ls).forEach(function (ln, i) { T(x, y + i * h * PITCH, h, ln, Object.assign({ w: w }, extra || {})); }); return y + wrap(s, w, h, extra && extra.mono, extra && extra.ls).length * h * PITCH; }
 
-    // ── stock, horizon, sun, dunes (emboss), ink mass ──
-    if (!print) els.push({ t: 'rect', x: 0, y: 0, w: WRAP.w, h: WRAP.h, c: INK.sand, layer: 'stock' });
-    var P = 1.1;
-    for (var gy = 30; gy < WRAP.horizon; gy += P) for (var gx = 128; gx <= 152; gx += P) { // halftone sun, Horizon Blue
-      var d = Math.hypot(gx - 140, gy - WRAP.horizon); if (d > 10.5) continue;
-      var sz = r2(P * (0.62 - 0.4 * d / 10.5)); if (sz > 0.12) els.push({ t: 'rect', x: r2(gx - sz / 2), y: r2(gy - sz / 2), w: sz, h: sz, c: INK.horizon, layer: 'sun' });
-    }
-    els.push({ t: 'rect', x: 0, y: WRAP.horizon, w: WRAP.w, h: 0.3, c: INK.horizon, layer: 'horizon' });
-    var dunes = [{ c: INK.surface, crest: function (x) { return 45 + 1.5 * Math.sin(x / 23); }, base: 53, plate: 'emboss' },
-      { c: INK.dusk, crest: function (x) { return 50 + 1.8 * Math.sin(x / 31 + 1); }, base: 59, plate: 'emboss' },
-      { c: INK.horizon, crest: function (x) { return 55 + 2 * Math.sin(x / 27 + 2); }, base: WRAP.ink + 2, plate: 'ink' }];
-    dunes.forEach(function (dn) {
-      if (print && dn.plate === 'emboss') return;
-      for (var x = 0.6; x < WRAP.w; x += P) {
-        var top = dn.crest(x), bot = Math.min(dn.base, ridge(x));
-        for (var y = top; y < bot; y += P) {
-          var t = (y - top) / Math.max(dn.base - top, 1), s2 = r2(P * (0.22 + 0.5 * t)); // dots grow away from the crest
-          els.push({ t: 'rect', x: r2(x - s2 / 2), y: r2(y - s2 / 2), w: s2, h: s2, c: dn.c, layer: dn.plate === 'emboss' ? 'emboss' : 'dune' });
-        }
-      }
-    });
-    var pts = [[0, WRAP.h]]; for (var x2 = 0; x2 <= WRAP.w; x2 += 2) pts.push([x2, r2(ridge(x2))]); pts.push([WRAP.w, WRAP.h]);
-    els.push({ t: 'poly', pts: pts, c: INK.abyss, layer: 'ink' });
-    var hl = []; for (var x3 = 0; x3 <= WRAP.w; x3 += 2) hl.push([x3, r2(ridge(x3) - 0.9)]); for (var x4 = WRAP.w; x4 >= 0; x4 -= 2) hl.push([x4, r2(ridge(x4) - 0.65)]);
-    els.push({ t: 'poly', pts: hl, c: INK.horizon, layer: 'highlight' });
+    // ── stock, ink panel ──
+    if (!print) els.push({ t: 'rect', x: 0, y: 0, w: WRAP.w, h: WRAP.h, c: INK.stock, layer: 'stock' });
+    els.push({ t: 'rect', x: 0, y: WRAP.ink, w: WRAP.w, h: WRAP.h - WRAP.ink, c: INK.abyss, layer: 'ink' });
 
     // ── BACK (0..90): the Legal Metrology table, the lot QR, the line, the maker ──
     var rows = [['PRODUCT', model.productCode ? model.productCode + (model.grade ? ' · ' + model.grade : '') : 'Not on file'],
@@ -288,24 +255,24 @@
     }
 
     // ── FRONT (90..190): name, accords, seal, sun; the ink band with mark, code, grade, pack ──
-    T(96, 6.5, 3.2, model.name || 'Product name not on file', { w: 60 });
-    if (model.accords.length) T(96, 12.6, 1.6, model.accords.join(' · '), { mono: true, ls: 0.2, c: INK.horizon, w: 60 });
+    // a long name takes a second line instead of running through the seal
+    var ny2 = lines(96, 6.5, 62, 3.2, model.name || 'Product name not on file');
+    if (model.accords.length) T(96, Math.max(12.6, ny2 + 1.2), 1.6, model.accords.join(' · '), { mono: true, ls: 0.2, w: 60 });
     els.push({ t: 'circle', x: 171, y: 18, r: 10.4, sw: 0.25, c: INK.abyss });
     els.push({ t: 'arctext', x: 171, y: 18, r: 8.0, h: 1.05, s: 'SEALED AT FILL · LOT TRACEABLE · BUILT FROM RAW ·', start: -96, mono: true, ls: 0.08, c: INK.abyss });
     els.push({ t: 'circle', x: 171, y: 18, r: 5.6, c: INK.abyss });
-    els.push(mark(167.4, 15.2, 7.2, INK.paper));
-    els.push(mark(96, 70, 8.5, INK.paper));
-    // BRAND-6: the wordmark, 0.5 x the icon height after it and centred on it (handoff README).
-    els.push(wordmark(96 + 8.5 + 0.5 * 8.5 * ICON_K, 70 + (8.5 * ICON_K - 4) / 2, 4, INK.paper));
-    T(126, 70.6, 1.1, 'DISTINCT BY DESIGN.', { mono: true, ls: 0.3, c: INK.paper, w: 40 });
-    T(126, 73.0, 1.1, 'CONSISTENT BY SYSTEM.', { mono: true, ls: 0.3, c: INK.paper, w: 40 });
+    els.push(logo(96, 69.5, 28));
     if (model.codeHead) {
       /* SHELL-FLUKE-7: "RAC 27" and "/ 1150" are ONE element: the tail starts where the head's own glyphs
          end (the browser measures it in the SVG, the font's widths in the PDF) and shares its baseline, so
          the gap is the design's and no width estimate can make them collide or drift apart. */
       T(96, 83.5, 6.2, model.codeHead, { c: INK.paper, w: 60, tail: { s: '/ ' + model.codeTail, h: 2.5, mono: true, gap: 2.2 } });
     } else T(96, 85, 2.2, 'Product code not on file', { c: INK.paper, w: 40, b: true });
-    T(150, 82.5, 2.0, model.grade || 'GRADE NOT ON FILE', { mono: true, b: true, ls: 0.1, a: 'r', c: INK.paper, w: 36 });
+    if (model.grade) { // 'ALIKE 95%': the word in white, its number in Burnt Honey
+      var gr = model.grade.split(' ');
+      T(143.5, 72.6, 2.4, gr[0], { mono: true, b: true, ls: 0.1, a: 'r', c: INK.paper, w: 30 });
+      T(170, 70.5, 5, gr[1], { mono: true, b: true, a: 'r', c: INK.honey, w: 16 });
+    } else T(150, 82.5, 2.0, 'GRADE NOT ON FILE', { mono: true, b: true, ls: 0.1, a: 'r', c: INK.paper, w: 36 });
     if (model.pack) T(150, 87.2, 3.6, model.pack, { a: 'r', c: INK.paper, w: 36 });
 
     // ── SIDE (190..240): GHS block above the horizon, barcode in the ink ──
@@ -314,7 +281,7 @@
       hz.pictograms.forEach(function (code, i) {
         var cx = 199 + i * 11.5, cy = 11, R = 5.2;
         els.push({ t: 'poly', c: INK.abyss, pts: [[cx, cy - R], [cx + R, cy], [cx, cy + R], [cx - R, cy]] });
-        els.push({ t: 'poly', c: INK.sand, pts: [[cx, cy - R + 0.7], [cx + R - 0.7, cy], [cx, cy + R - 0.7], [cx - R + 0.7, cy]] });
+        els.push({ t: 'poly', c: INK.stock, pts: [[cx, cy - R + 0.7], [cx + R - 0.7, cy], [cx, cy + R - 0.7], [cx - R + 0.7, cy]] });
         T(cx - 3.2, cy - 0.7, 1.2, code, { mono: true, b: true, w: 6.4 }); // the SDS's pictogram code; artwork: OQ-LABEL-5
       });
       T(194, 19.5, 1.5, 'SIGNAL WORD · ' + hz.signalWord, { mono: true, b: true, ls: 0.08, w: 44 });
@@ -336,7 +303,7 @@
     // ── preview stamp ──
     var notForSale = mode !== 'production';
     if (notForSale) {
-      els.push({ t: 'rect', x: 0, y: 0, w: WRAP.w, h: 3.6, c: INK.horizon, layer: 'stamp' });
+      els.push({ t: 'rect', x: 0, y: 0, w: WRAP.w, h: 3.6, c: INK.abyss, layer: 'stamp' });
       T(3, 0.8, 1.6, 'PREVIEW · NOT FOR SALE' + (problems.length ? ' · ' + problems.length + ' fact' + (problems.length > 1 ? 's' : '') + ' not on file' : ''), { b: true, mono: true, ls: 0.1, c: INK.paper, w: 200 });
     }
     return { v: 1, size: 'wrap240', w: WRAP.w, h: WRAP.h, reprint: false, notForSale: notForSale, mode: mode, plates: print ? 'print' : 'preview', elements: els };
@@ -345,9 +312,9 @@
   /* The cap's tamper strip, 40 x 8 mm. */
   function capStrip() {
     return { v: 1, size: 'cap40x8', w: 40, h: 8, reprint: false, elements: [
-      { t: 'rect', x: 0, y: 0, w: 40, h: 8, c: INK.horizon },
-      mark(1.5, 1.6, 6, INK.paper),
-      { t: 'text', x: 9, y: 2.9, w: 30, h: 1.6, s: 'SEALED AT FILL', mono: true, b: true, ls: 0.25, c: INK.paper }
+      { t: 'rect', x: 0, y: 0, w: 40, h: 8, c: INK.abyss },
+      logo(1.2, 0.6, 16.8),
+      { t: 'text', x: 20.4, y: 3.3, w: 18.5, h: 1.3, s: 'SEALED AT FILL', mono: true, b: true, ls: 0.15, c: INK.paper }
     ] };
   }
 
@@ -360,7 +327,7 @@
       ['Lot', m.lot || 'assigned at fill'], ['Hazard', m.hazard ? m.hazard.signalWord + ' · ' + m.hazard.pictograms.join(' ') : HAZARD_NOT_ON_FILE]];
     if (m.mrp) lines.push(['MRP', m.mrp]);
     if (m.mfd) lines.push(['Mfd', m.mfd]);
-    return { brand: o.mode === 'production' ? 'RAW' : 'PREVIEW · NOT FOR SALE', title: m.name || m.productCode, lines: lines, code: m.lot || undefined };
+    return { brand: 'RESEARCH-LED AROMA WORKS', banner: o.mode === 'production' ? undefined : 'PREVIEW · NOT FOR SALE', title: m.name || m.productCode, lines: lines, code: m.lot || undefined };
   }
 
   /* ── SVG: the screen preview and the browser print ───────────────────────────────── */
@@ -375,12 +342,10 @@
       var fill = ' fill="' + (e.c || '#000') + '"';
       if (e.t === 'rect' || e.t === 'line') out.push('<rect x="' + e.x + '" y="' + e.y + '" width="' + e.w + '" height="' + e.h + '"' + fill + '/>');
       else if (e.t === 'path') out.push('<path fill-rule="evenodd" d="' + e.rings.map(function (r) { return 'M' + r.map(function (p) { return p[0] + ',' + p[1]; }).join('L') + 'Z'; }).join('') + '"' + fill + '/>');
-      else if (e.t === 'mark') { // BRAND-6: the handoff PNG as a mask over the element's colour
-        var BM = D.marks || root.RaBrandMarks, mk = BM && BM[e.m];
-        if (!mk) { out.push('<rect x="' + e.x + '" y="' + e.y + '" width="' + e.w + '" height="' + e.h + '" fill="none" stroke="' + (e.c || '#000') + '" stroke-width="0.2" data-mark-missing="' + e.m + '"/>'); return; }
-        var mid = 'mk-' + e.m + '-' + Math.round(e.x * 10) + '-' + Math.round(e.y * 10);
-        out.push('<mask id="' + mid + '"><image href="data:image/png;base64,' + mk.png + '" x="' + e.x + '" y="' + e.y + '" width="' + e.w + '" height="' + e.h + '" preserveAspectRatio="none"/></mask>' +
-          '<rect x="' + e.x + '" y="' + e.y + '" width="' + e.w + '" height="' + e.h + '"' + fill + ' mask="url(#' + mid + ')" data-mark="' + e.m + '"/>');
+      else if (e.t === 'logo') { // REBRAND-2: the kit's outlines
+        var BM = D.marks || root.RaBrandMarks;
+        if (!BM) { out.push('<rect x="' + e.x + '" y="' + e.y + '" width="' + e.w + '" height="' + e.h + '" fill="none" stroke="' + e.c + '" stroke-width="0.2" data-mark-missing="logo"/>'); return; }
+        out.push('<g data-logo="' + e.w + '">' + BM.logoShapes(e.x, e.y, e.w, e.c, e.v, e.bg) + '</g>');
       }
       else if (e.t === 'poly') out.push('<polygon points="' + e.pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '"' + fill + '/>');
       else if (e.t === 'circle') out.push('<circle cx="' + e.x + '" cy="' + e.y + '" r="' + e.r + '"' + (e.sw ? ' fill="none" stroke="' + e.c + '" stroke-width="' + e.sw + '"' : fill) + '/>');
