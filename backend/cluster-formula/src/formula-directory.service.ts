@@ -24,8 +24,9 @@
  *     email is not known here (it lives in the main database's `iam.user_master`); the main box
  *     adds it, the Vault console shows the actor id.
  */
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Optional } from '@nestjs/common';
 import { desc, eq, inArray, sql } from 'drizzle-orm';
+import { VaultService } from './vault.service.js';
 import { FORMULA_DB, formulaSchema, type FormulaDb } from './formula.tokens.js';
 
 const { formulaMaster, formulaVersion, formulaEventHist, auditEvents } = formulaSchema;
@@ -51,11 +52,19 @@ export interface FormulaLabel {
    * does not send it reads as null (no approved formula) on the main box.
    */
   approvedVersion?: { formulaVersionId: string; versionNumber: number | null } | null;
+  /**
+   * MAP-RP-2: present only when `retiredMaterialIds` was asked and there is an approved version.
+   * true: none of its ingredients is among them; false: at least one is (never which, nor how many);
+   * null: the Vault could not tell. An older Vault does not send it, which reads as "could not tell".
+   */
+  ingredientsActive?: boolean | null;
 }
 
 export interface FormulaLabelsQuery {
   formulaVersionIds: string[];
   formulaIds: string[];
+  /** The materials the main box no longer has in use; asks for `ingredientsActive` on each formula. */
+  retiredMaterialIds?: string[];
   /** Also return the dashboard's "recent" block (the first formula codes + the latest events). */
   recent?: boolean;
 }
@@ -138,6 +147,8 @@ export const RECENT_FORMULA_CODES = 3;
 export const RECENT_EVENTS = 5;
 /** Upper bound on ids per labels call (the dashboard asks for at most a dozen). */
 export const MAX_LABEL_IDS = 200;
+/** Upper bound on the retired materials one labels call may name. */
+export const MAX_RETIRED_IDS = 10_000;
 
 /** Upper bound on the offset cursor (it crosses the signed channel as at most 9 digits). */
 export const MAX_AUDIT_OFFSET = 999_999_999;
@@ -154,7 +165,30 @@ const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() 
 
 @Injectable()
 export class FormulaDirectoryService {
-  constructor(@Inject(FORMULA_DB) private readonly db: FormulaDb) {}
+  /** Approved versions never change, so each is unsealed (and audited) once per process, not once per
+   *  nightly check. Ids only, in the Vault's own memory. */
+  private readonly madeOf = new Map<string, ReadonlySet<string>>();
+
+  constructor(
+    @Inject(FORMULA_DB) private readonly db: FormulaDb,
+    @Optional() @Inject(VaultService) private readonly vault?: Pick<VaultService, 'approvedMaterialIds'>,
+  ) {}
+
+  /** Is every ingredient of this approved version still in use? null: could not tell. */
+  private async ingredientsActive(formulaVersionId: string, retired: ReadonlySet<string>): Promise<boolean | null> {
+    try {
+      let ids = this.madeOf.get(formulaVersionId);
+      if (!ids) {
+        const read = await this.vault?.approvedMaterialIds(formulaVersionId);
+        if (!read || read.size === 0) return null;
+        this.madeOf.set(formulaVersionId, (ids = read));
+      }
+      for (const id of ids) if (retired.has(id)) return false;
+      return true;
+    } catch {
+      return null; // said as "could not tell"; the reason may name the formula, so it goes nowhere
+    }
+  }
 
   async labels(query: FormulaLabelsQuery): Promise<FormulaLabels> {
     const versionIds = [...new Set(query.formulaVersionIds)].slice(0, MAX_LABEL_IDS);
@@ -195,6 +229,10 @@ export class FormulaDirectoryService {
           ? { formulaVersionId: f.currentVersionId, versionNumber: f.currentVersionNumber ?? null }
           : null,
     }));
+    if (query.retiredMaterialIds) {
+      const retired = new Set(query.retiredMaterialIds.map((id) => id.trim().toLowerCase()));
+      for (const f of formulas) if (f.approvedVersion) f.ingredientsActive = await this.ingredientsActive(f.approvedVersion.formulaVersionId, retired);
+    }
 
     let recent: FormulaLabels['recent'] = null;
     if (query.recent) {

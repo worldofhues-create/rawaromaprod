@@ -16,7 +16,8 @@
  *   POST /internal/vault/security-audit — appends a `security.*` record to the Vault's
  *        hash-chained `formula.audit_events` (the edge guards' sensitive refusals on the main box).
  *   POST /internal/vault/formula-labels — formula code, version number and status per id, plus
- *        (for the dashboard) the first formula codes and the latest lifecycle event types. Never a
+ *        (for the dashboard) the first formula codes and the latest lifecycle event types; asked with
+ *        the materials no longer in use, one yes/no per approved recipe (still all in use?). Never a
  *        formula name or an event's remarks (formula-directory.service.ts says why).
  *   POST /internal/vault/access-audit — one page of `formula.audit_events` for the main box's
  *        `/v1/formula-access-audit` (the caller's `formula:actual:read` is checked there).
@@ -58,6 +59,7 @@ import {
   FORMULA_LOOKUP,
   FormulaDirectoryService,
   MATERIAL_CATALOGUE_PART_SIZE,
+  MAX_RETIRED_IDS,
   MaterialCatalogue,
   RuhVaultService,
   type AccessAuditPage,
@@ -117,6 +119,8 @@ const formulaLabelsBody = z.object({
   formulaVersionIds: z.array(z.string().uuid()).max(200).default([]),
   formulaIds: z.array(z.string().uuid()).max(200).default([]),
   recent: z.boolean().optional(),
+  /** MAP-RP-2: ask, per formula, whether its approved version still uses only materials in use (yes/no). */
+  retiredMaterialIds: z.array(z.string().uuid()).max(MAX_RETIRED_IDS).optional(),
 });
 
 export const accessAuditBody = z.object({

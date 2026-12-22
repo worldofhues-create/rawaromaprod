@@ -79,6 +79,34 @@ test('labels: a version is its formula code + version number + status, a formula
   assert.doesNotMatch(JSON.stringify(labels), new RegExp(SECRET_NAME));
 });
 
+// MAP-RP-2: an approved recipe that uses an ingredient no longer in use was labelled exactly like a good one.
+test('labels (retired ingredients): one yes/no per approved recipe, asked for only; never which one', async () => {
+  const kms = new EnvKmsAdapter(config);
+  const formulas = new FormulasService(formulaDb() as any, kms, vaultSvc, noMasterdata as any);
+  const approvals = new ApprovalsService(formulaDb() as any, vaultSvc);
+  const dir = new FormulaDirectoryService(formulaDb() as any, vaultSvc);
+  const used = uuidv7(), other = uuidv7(), code = `RET-${uuidv7().slice(-12)}`;
+  const f = await formulas.createFormula({ formulaCode: code, formulaName: SECRET_NAME }, author);
+  const v = await formulas.createVersion({ formulaId: f.formulaId, versionNumber: 1 }, author);
+  await formulas.addIngredients(v.formulaVersionId, { ingredients: [{ materialId: used, percentage: 61.13771, sequenceNo: 1 }, { materialId: uuidv7(), percentage: 38.86229, sequenceNo: 2 }] }, author);
+  const say = async (retiredMaterialIds: string[], d = dir) => (await d.labels({ formulaIds: [f.formulaId], formulaVersionIds: [], retiredMaterialIds })).formulas[0]!;
+  assert.equal('ingredientsActive' in (await say([used])), false, 'no approved version: nothing to say');
+  await approvals.approveVersion(v.formulaVersionId, { remarks: 'ok' }, approver);
+
+  assert.equal((await say([other])).ingredientsActive, true);
+  const no = await say([other, used.toUpperCase()]);
+  assert.equal(no.ingredientsActive, false);
+  assert.deepEqual(Object.keys(no).sort(), ['approvedVersion', 'formulaCode', 'formulaId', 'ingredientsActive']);
+  assert.doesNotMatch(JSON.stringify(no), new RegExp(`${used}|61\\.13771`, 'i'));
+  assert.equal('ingredientsActive' in (await dir.labels({ formulaIds: [f.formulaId], formulaVersionIds: [] })).formulas[0]!, false, 'only when asked');
+  assert.equal((await say([used], new FormulaDirectoryService(formulaDb() as any, { approvedMaterialIds: async () => { throw new Error('no key'); } }))).ingredientsActive, null, 'could not tell');
+
+  const { sql: q } = await import('drizzle-orm');
+  const [n] = (await (formulaDb() as any).execute(q`select count(*)::int as n from formula.audit_events where action = 'formula.retired_ingredient_check' and entity_id = ${v.formulaVersionId}`)) as Array<{ n: number }>;
+  assert.equal(n!.n, 1, 'the recipe is opened, and that is on the audit chain, once');
+  assert.equal((await vaultSvc.verifyAuditChain()).ok, true);
+});
+
 test('labels (recent): formula codes and lifecycle event types/times — never names or remarks', async () => {
   const labels = await directory.labels({ formulaVersionIds: [], formulaIds: [], recent: true });
   assert.ok(labels.recent);

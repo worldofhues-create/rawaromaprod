@@ -26,6 +26,7 @@ export {
   FormulaDirectoryService,
   accessAuditBounds,
   AUDIT_KIND_PREFIXES,
+  MAX_RETIRED_IDS,
   AUDIT_KINDS,
   auditKind,
   type AuditKind,

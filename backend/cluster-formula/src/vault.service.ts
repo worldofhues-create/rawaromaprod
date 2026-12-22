@@ -145,6 +145,37 @@ export class VaultService {
   }
 
   /**
+   * MAP-RP-2: which materials an APPROVED/LOCKED version is made of, for ONE use inside the Vault:
+   * FormulaDirectoryService asks whether any of them has been retired and answers yes or no. The ids
+   * never leave this process. Shares are not returned even here. Audited in the same transaction
+   * like every other unseal; null when the version is not on file or is not approved. A version
+   * sealed only into stages is read across its stages, as sealedTotalMicro reads it.
+   */
+  async approvedMaterialIds(formulaVersionId: string): Promise<Set<string> | null> {
+    return this.db.transaction(async (tx) => {
+      const version = (await tx.select().from(formulaVersion).where(eq(formulaVersion.formulaVersionId, formulaVersionId)).limit(1))[0];
+      if (!version || (version.status !== 'APPROVED' && version.status !== 'LOCKED')) return null;
+      let rows: Array<{ encPayload: string; encIv: string; encTag: string }> = await tx
+        .select({ encPayload: formulaIngredients.encPayload, encIv: formulaIngredients.encIv, encTag: formulaIngredients.encTag })
+        .from(formulaIngredients).where(eq(formulaIngredients.formulaVersionId, formulaVersionId));
+      if (rows.length === 0) {
+        rows = await tx
+          .select({ encPayload: formulaStageIngredients.encPayload, encIv: formulaStageIngredients.encIv, encTag: formulaStageIngredients.encTag })
+          .from(formulaStageIngredients)
+          .innerJoin(formulaStageMaster, eq(formulaStageMaster.formulaStageId, formulaStageIngredients.formulaStageId))
+          .where(eq(formulaStageMaster.formulaVersionId, formulaVersionId));
+      }
+      const ids = new Set<string>();
+      if (rows.length > 0) {
+        const dek = await this.getDekForFormula(version.formulaId, tx);
+        for (const r of rows) ids.add(unseal(r, dek).materialId.trim().toLowerCase());
+      }
+      await this.writeAudit(tx, { actorId: null, action: 'formula.retired_ingredient_check', entityType: 'formula_version', entityId: formulaVersionId });
+      return ids;
+    });
+  }
+
+  /**
    * Append one hash-chained audit row. The tx-scoped advisory lock (held to commit) serializes
    * appends so concurrent readers can't fork the chain; the head is read by the monotonic
    * `chain_seq` (not a mutable timestamp), the next seq is folded INTO the MAC, and row_hash
