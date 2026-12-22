@@ -79,7 +79,7 @@ test('unit: weight within tolerance (exact mg), sealed; the branded customer lab
   assert.equal(u.unit.netMg, 101_000);
   const t = u.label.template;
   const text = t.elements.map((e) => e.s ?? e.d).join(' | ');
-  assert.match(text, /RESEARCH-LED AROMA WORKS/); // RAW-NAME: a new print carries the new name
+  assert.ok(t.elements.some((e) => e.t === 'logo'), 'REBRAND-2: the RAW logo stands where the company name was typed');
   assert.match(text, /Oud Noir EDP/);
   assert.match(text, /100 ml/);
   assert.match(text, /FG-/);

@@ -60,6 +60,8 @@ test('raw flow: every step prints both codes, reprints with a reason, and its la
   await expect(page.locator('#fb-gate')).toHaveValue(po.gate.gateEntryId);
   await page.locator('#fb-final').check();
   await page.locator('[data-rec="0"]').fill('7000'); // 30% short at PO close: a partial accept, line rejected
+  await page.locator('[data-slot="0"]').fill('WALK-LOT-1'); // FA-1: the supplier's lot and the CoA number, or why there is none
+  await page.locator('[data-coawhy="0"]').fill('Follows by mail');
   await page.locator('#fb-rsave').click();
   await expect(page.getByText('Reject line')).toBeVisible();
 
