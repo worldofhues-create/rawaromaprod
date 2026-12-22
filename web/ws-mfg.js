@@ -155,13 +155,13 @@
     if (!w) { toast('Allow pop-ups to print.', 'warn'); return; }
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); };
     w.document.write('<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + esc(title) + '</title>' +
-      '<style>body{font-family:Manrope, system-ui, sans-serif;text-align:center;padding:26px;margin:0;color:#141413}' +
+      '<style>body{font-family:Manrope, system-ui, sans-serif;text-align:center;padding:26px;margin:0;color:#000}.raw-logo{margin:18px auto 0}' +
       '.qr{width:250px;height:250px;margin:0 auto 10px}.qr svg{width:100%;height:100%}' +
       '.code{font-family:JetBrains Mono, ui-monospace, monospace;font-size:22px;font-weight:800;letter-spacing:.04em;margin:6px 0 2px}' +
-      '.sub{color:#66665E;font-size:13px}.brand{margin-top:18px;font-size:10px;letter-spacing:.22em;color:#66665E}' +
+      '.sub{font-size:13px}' +
       '@media print{@page{margin:8mm}}</style></head><body>' +
       '<div class="qr">' + svg + '</div><div class="code">' + esc(code) + '</div><div class="sub">' + esc(sub) + '</div>' +
-      '<div class="brand">Research-led Aroma Works</div>' +
+      window.RaLabel.brandHtml(30) +
       '<scr' + 'ipt>window.onload=function(){setTimeout(function(){window.print();},180);};</scr' + 'ipt>' +
       '</body></html>');
     w.document.close();

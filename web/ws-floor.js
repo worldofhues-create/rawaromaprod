@@ -143,9 +143,9 @@
     if (!w) { toast('The label window was blocked. Allow pop-ups for this site, then reprint.', 'bad'); return; }
     var time = localTime(l.printedDt);
     w.document.write('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + esc(l.kind) + ' ' + esc(l.jobNo) + '</title>' +
-      '<style>@page{size:75mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{width:71mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.cd{margin-top:auto}' +
+      '<style>@page{size:75mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{position:relative;width:71mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.cd{margin-top:auto}' +
       'h1{margin:0 0 .5mm;font-size:18px;letter-spacing:.06em}.r{font-weight:700;border:2px solid #000;padding:0 3px;margin-left:6px;font-size:13px}td{padding:0 4px 0 0;vertical-align:top}</style>' +
-      '<div class="l"><h1>' + esc(l.kind) + (l.reprint ? '<span class="r">REPRINT</span>' : '') + '</h1><table>' +
+      '<div class="l">' + window.RaLabel.brandHtml(18, 'position:absolute;right:2mm;top:2mm') + '<h1>' + esc(l.kind) + (l.reprint ? '<span class="r">REPRINT</span>' : '') + '</h1><table>' +
       '<tr><td>Order</td><td><b>' + esc(l.orderRef || '—') + '</b></td></tr><tr><td>Job</td><td><b>' + esc(l.jobNo) + '</b></td></tr>' +
       (l.tote ? '<tr><td>Tote</td><td><b>' + esc(l.tote) + '</b></td></tr>' : '') +
       (l.batchNo ? '<tr><td>Batch</td><td><b>' + esc(l.batchNo) + '</b></td></tr>' : '') +
@@ -165,9 +165,9 @@
     var w = window.open('', '_blank', 'width=420,height=320');
     if (!w) { toast('The label window was blocked. Allow pop-ups for this site, then reprint.', 'bad'); return false; }
     w.document.write('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + esc(title) + '</title>' +
-      '<style>@page{size:75mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{width:71mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.cd{margin-top:auto}' +
+      '<style>@page{size:75mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{position:relative;width:71mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.cd{margin-top:auto}' +
       'h1{margin:0 0 .5mm;font-size:16px;letter-spacing:.06em}.r{font-weight:700;border:2px solid #000;padding:0 3px;margin-left:6px;font-size:12px}td{padding:0 4px 0 0;vertical-align:top}</style>' +
-      '<div class="l"><h1>' + esc(title) + (reprinted ? '<span class="r">REPRINT</span>' : '') + '</h1><table>' +
+      '<div class="l">' + window.RaLabel.brandHtml(18, 'position:absolute;right:2mm;top:2mm') + '<h1>' + esc(title) + (reprinted ? '<span class="r">REPRINT</span>' : '') + '</h1><table>' +
       rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td><b>' + esc(r[1] == null ? '—' : r[1]) + '</b></td></tr>'; }).join('') + '</table>' +
       (payload ? '<div class="cd">' + scanCodes(payload, 66, { barHeightMm: 7, textMm: 2.2 }) + '</div>' : '') + '</div>' +
       '<script>window.onload=function(){window.print()}<\/script>');
@@ -246,9 +246,9 @@
     if (!w) { toast('The label window was blocked. Allow pop-ups for this site, then reprint.', 'bad'); return; }
     var row = function (k, v) { return v ? '<div>' + esc(k) + ' <b>' + esc(v) + '</b></div>' : ''; };
     w.document.write('<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>Lot ' + esc(l.barcode) + '</title>' +
-      '<style>@page{size:100mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{width:96mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.t{min-width:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 3mm;font-size:8px}.g div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.g .w{grid-column:1/-1}.cd{margin-top:auto}' +
+      '<style>@page{size:100mm 50mm;margin:0}body{margin:0;font:9px/1.15 Manrope, system-ui, sans-serif}.l{position:relative;width:96mm;height:46mm;padding:2mm;box-sizing:border-box;border:1px solid #000;display:flex;flex-direction:column}.t{min-width:0}.g{display:grid;grid-template-columns:1fr 1fr;gap:0 3mm;font-size:8px;margin-right:20mm}.g div{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.g .w{grid-column:1/-1}.cd{margin-top:auto}' +
       'h1{margin:0 0 .5mm;font-size:14px;letter-spacing:.04em}.r{font-weight:700;border:2px solid #000;padding:0 3px;margin-left:4px;font-size:11px}td{padding:0 4px 0 0;vertical-align:top}.sw{display:inline-block;width:9px;height:9px;border:1px solid #000;vertical-align:middle;margin-right:3px}</style>' +
-      '<div class="l"><div class="t"><h1>' + (l.kind === 'RETURN' ? 'RAW LOT · RETURNED' : 'RAW LOT · SPLIT') + (l.reprint ? '<span class="r">REPRINT</span>' : '') + '</h1><div class="g">' +
+      '<div class="l">' + window.RaLabel.brandHtml(18, 'position:absolute;right:2mm;top:1mm') + '<div class="t"><h1>' + (l.kind === 'RETURN' ? 'RAW LOT · RETURNED' : 'RAW LOT · SPLIT') + (l.reprint ? '<span class="r">REPRINT</span>' : '') + '</h1><div class="g">' +
       row('Code', l.floorCode) + (l.colourName ? '<div>Colour <span class="sw" style="background:' + esc(l.colourHex) + '"></span><b>' + esc(l.colourName) + ' (' + esc(l.initial) + ')</b></div>' : '') +
       row('Lot', l.lot) + row('From', l.splitFrom) + row('Job', l.jobNo) + row('Qty', l.qtyMg != null ? W.formatWeight(l.qtyMg) : null) + row('Bin', l.bin) + row('Expiry', l.expiry || 'Not on file') +
       row('By', l.person) + row('Time', localTime(l.printedDt)) + '<div class="w">' + esc(l.hazard) + '</div></div></div>' +

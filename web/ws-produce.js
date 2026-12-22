@@ -383,18 +383,19 @@
           : '<tr><td>' + (i + 1) + '</td><td class="loc">' + escHtml(t.label || 'ANY BIN') + '</td><td>' + escHtml(t.taskNo) + '</td><td>' + escHtml(t.batchNo || '') + '</td><td>' + escHtml((t.sku || '') + (t.packSize ? ' · ' + t.packSize : '')) + '</td><td class="q">' + escHtml(num(t.qty) + ' ' + (t.uom || '')) + '</td><td>' + escHtml(t.reference || '') + '</td><td>' + qrSvg(t.qr, 2) + '</td><td class="tick"></td></tr>';
       }).join('');
       var css = thermal
-        ? '@page{size:80mm auto;margin:3mm}body{font-family:Manrope, system-ui, sans-serif;width:74mm;margin:0;color:#000}h1{font-size:14px;margin:0 0 4px}.t{border-bottom:1px dashed #000;padding:6px 0;font-size:12px}.loc{font:700 20px/1.1 Manrope, system-ui, sans-serif}.q{font-weight:700}svg{margin-top:4px}'
-        : '@page{size:A4;margin:12mm}body{font-family:Manrope, system-ui, sans-serif;color:#141413}h1{font-size:16px;letter-spacing:.12em;margin:0}table{width:100%;border-collapse:collapse;margin-top:10px}th,td{border-bottom:1px solid #ccc;padding:6px;font-size:12px;text-align:left;vertical-align:middle}.loc{font:700 16px Manrope, system-ui, sans-serif}.q{font-weight:700}.tick{width:22px;border:1px solid #000}';
+        ? '@page{size:80mm auto;margin:3mm}body{font-family:Manrope, system-ui, sans-serif;width:74mm;margin:0;color:#000}h1{font-size:14px;margin:0 0 4px}.t{border-bottom:1px dashed #000;padding:6px 0;font-size:12px}.loc{font:700 20px/1.1 Manrope, system-ui, sans-serif}.q{font-weight:700}svg{margin-top:4px}.raw-logo{margin:0 0 2mm}'
+        : window.RaBrandMarks.docCss() + 'th,td{padding:1.6mm 2mm 1.6mm 0;font-size:9pt;vertical-align:middle}.loc{font:700 16px Manrope, system-ui, sans-serif}.q{font-weight:700}.tick{width:22px;border:1px solid #000}';
+      var meta = d.items.length + ' task(s) · rack walking order · ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
       openPrint(title, '<style>' + css + '@media print{.noprint{display:none}}</style>' +
-        '<h1>Research-led Aroma Works · ' + title + '</h1><div style="font-size:11px;color:#555">' + d.items.length + ' task(s) · rack walking order · ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>' +
-        (thermal ? rows : '<table><thead><tr><th>#</th><th>Location</th><th>Task</th><th>Batch</th><th>SKU</th><th>Qty</th><th>For</th><th>QR</th><th>✓</th></tr></thead><tbody>' + rows + '</tbody></table>'));
+        (thermal ? window.RaLabel.brandHtml(30) + '<h1>' + title + '</h1><div style="font-size:11px">' + meta + '</div>' : window.RaBrandMarks.docHead({ title: title, sub: meta })) +
+        (thermal ? rows : '<table><thead><tr><th>#</th><th>Location</th><th>Task</th><th>Batch</th><th>SKU</th><th>Qty</th><th>For</th><th>QR</th><th>✓</th></tr></thead><tbody>' + rows + '</tbody></table>' + window.RaBrandMarks.docFoot()));
     }).catch(function () { toast('Can\'t connect. Try again.', 'bad'); });
   }
 
   function openPrint(title, inner) {
     var w = window.open('', '_blank', 'width=820,height=920'); if (!w) { toast('Allow pop-ups to print.', 'bad'); return null; }
     w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + escHtml(title) + '</title></head><body>' + inner +
-      '<div class="noprint" style="margin:20px 0;text-align:center"><button onclick="window.print()" style="padding:10px 26px;background:#E9F260;color:#141413;border:none;border-radius:10px;font-weight:600;cursor:pointer;font-size:14px">Print</button></div></body></html>');
+      window.RaBrandMarks.printButton() + '</body></html>');
     w.document.close();
     return w;
   }
@@ -492,9 +493,9 @@
   async function printBinLabels(bins) {
     function binSheetHtml(bins, reprint) {
       var cells = bins.map(function (b) {
-        return '<div class="lb">' + (reprint ? '<div class="rp">REPRINT</div>' : '') + '<div class="c">' + escHtml(b.label) + '</div>' + scanCodes(b.binCode, 58, { barHeightMm: 8 }) + '<div class="z">' + escHtml((b.zoneCode || '') + (b.walkSeq != null ? ' · walk ' + b.walkSeq : '')) + '</div></div>';
+        return '<div class="lb">' + (reprint ? '<div class="rp">REPRINT</div>' : '') + '<div class="hd">' + window.RaLabel.brandHtml(18) + '<div class="c">' + escHtml(b.label) + '</div></div>' + scanCodes(b.binCode, 58, { barHeightMm: 8 }) + '<div class="z">' + escHtml((b.zoneCode || '') + (b.walkSeq != null ? ' · walk ' + b.walkSeq : '')) + '</div></div>';
       }).join('');
-      return '<style>@page{size:A4;margin:8mm}body{font-family:Manrope, system-ui, sans-serif;margin:0}.grid{display:flex;flex-wrap:wrap;gap:4mm}.lb{width:60mm;height:32mm;border:1px solid #000;border-radius:2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-inside:avoid;position:relative}.c{font:700 18px Manrope, system-ui, sans-serif}.z{font-size:10px;color:#444}.rp{position:absolute;top:1mm;right:1.5mm;font:700 9px Manrope, system-ui, sans-serif;border:1.5px solid #000;padding:0 2px}@media print{.noprint{display:none}}</style>' +
+      return '<style>@page{size:A4;margin:8mm}body{font-family:Manrope, system-ui, sans-serif;margin:0}.grid{display:flex;flex-wrap:wrap;gap:4mm}.lb{width:60mm;height:32mm;border:1px solid #000;border-radius:2mm;display:flex;flex-direction:column;align-items:center;justify-content:center;page-break-inside:avoid;position:relative}.hd{display:flex;align-items:center;gap:2mm;max-width:56mm}.c{font:700 18px Manrope, system-ui, sans-serif;min-width:0;overflow-wrap:anywhere}.z{font-size:10px;color:#444}.rp{position:absolute;top:1mm;right:1.5mm;font:700 9px Manrope, system-ui, sans-serif;border:1.5px solid #000;padding:0 2px}@media print{.noprint{display:none}}</style>' +
         '<div class="grid">' + cells + '</div>';
     }
     function openSheet2(bins, d) {
@@ -623,9 +624,15 @@
     var s = SIZES[size];
     var dg = c.dg ? '<div class="dg"><b>' + escHtml([c.dg.unNumber ? (/^UN/i.test(c.dg.unNumber) ? c.dg.unNumber : 'UN' + c.dg.unNumber) : '', c.dg.dgClass ? 'Class ' + c.dg.dgClass : '', c.dg.packingGroup ? 'PG ' + c.dg.packingGroup : ''].filter(Boolean).join(' · ')) + '</b>' +
       (c.dg.properShippingName ? '<div>' + escHtml(c.dg.properShippingName) + '</div>' : '') + (c.dg.signalWord ? '<div class="sw">' + escHtml(c.dg.signalWord.toUpperCase()) + '</div>' : '') + (c.dg.hazardStatements && !s.small ? '<div>' + escHtml(c.dg.hazardStatements) + '</div>' : '') + '</div>' : '';
+    /* REBRAND-2: the logo, the rack and the zone. On 100 x 50 mm they stand beside the batch rows: under them, a
+       pack with a hazard box pushed the rack and the zone off the bottom of the label. */
+    var side = size === '100x50', logo = self.RaLabel ? self.RaLabel.brandHtml(s.small ? 18 : 30, side ? '' : 'margin-left:auto') : '';
+    var place = '<div class="rack"><span>RACK</span><b>' + escHtml(c.rack || '—') + '</b>' + (side ? '' : logo) + '</div>' +
+      // FLOOR-2 (F7): the FG zone, its colour NAME and initials (a thermal print loses the colour; the words do not).
+      (c.zone ? '<div class="zone"><span>ZONE</span><b>' + escHtml(c.zone.code) + '</b>' + (c.zone.colourName ? '<span class="zsw" style="background:' + escHtml(c.zone.colourHex) + '"></span><b>' + escHtml(c.zone.colourName) + ' (' + escHtml(c.zone.initials) + ')</b>' : '<span>no colour set</span>') + '</div>' : '');
     return '<div class="lbl" style="width:' + s.w + ';height:' + s.h + '">' +
       '<div class="top"><div><div class="pn">' + escHtml(c.productName || c.productCode || c.skuCode) + '</div><div class="sm">' + escHtml((self.RacCode && self.RacCode.parse(c.skuCode) ? self.RacCode.line(c.productCode, c.skuCode) : (c.productCode ? c.productCode + ' · ' : '') + c.skuCode) + (c.packSize ? ' · ' + c.packSize : '')) /* RAC-CODES-RP-2: code + grade */ + '</div></div>' + scanCodes(c.batchNumber, s.small ? 56 : 60, { barHeightMm: s.small ? 6 : 10, textMm: s.small ? 2 : 3 }) + '</div>' +
-      '<div class="row"><span>Batch</span><b class="big">' + escHtml(c.batchNumber) + '</b></div>' +
+      (side ? '<div class="mid"><div class="rows">' : '') + '<div class="row"><span>Batch</span><b class="big">' + escHtml(c.batchNumber) + '</b></div>' +
       /* STAGE-2-RP (b): this row read "100 g × 100 g": one pack's net content, then the pack size again
          as if it were a count, and the lot's quantity nowhere. The server sends each figure in its own
          field (fg-label.service.ts: netQuantity/unit is ONE pack, lotQuantity/lotUnit is the lot), so
@@ -634,9 +641,7 @@
         (c.lotQuantity ? '<span>Lot qty</span><b>' + escHtml(c.lotQuantity + (c.lotUnit ? ' ' + c.lotUnit : '')) + '</b>' : '') + '</div>' +
       '<div class="row"><span>Mfg</span><b>' + escHtml(c.manufacturingDate) + '</b><span>Exp</span><b>' + escHtml(c.expiryDate) + '</b></div>' +
       '<div class="row"><span>QC</span><b class="qc">' + escHtml(c.qcStatus) + '</b>' + (c.qcReleasedAt ? '<span>' + escHtml(String(c.qcReleasedAt).slice(0, 10)) + '</span>' : '') + '</div>' +
-      dg + '<div class="rack"><span>RACK</span><b>' + escHtml(c.rack || '—') + '</b></div>' +
-      // FLOOR-2 (F7): the FG zone, its colour NAME and initials (a thermal print loses the colour; the words do not).
-      (c.zone ? '<div class="zone"><span>ZONE</span><b>' + escHtml(c.zone.code) + '</b>' + (c.zone.colourName ? '<span class="zsw" style="background:' + escHtml(c.zone.colourHex) + '"></span><b>' + escHtml(c.zone.colourName) + ' (' + escHtml(c.zone.initials) + ')</b>' : '<span>no colour set</span>') + '</div>' : '') + '</div>';
+      (side ? '</div><div class="side">' + logo + place + '</div></div>' + dg : dg + place) + '</div>';
   }
   function printLabel(fgId, size) {
     /* BRAND-6: the handoff's RAC marks load with the first wrap, not with the kiosk. */
@@ -650,6 +655,7 @@
         '.wrap{display:flex;flex-wrap:wrap;gap:4mm}.lbl{box-sizing:border-box;border:1px solid #000;border-radius:2mm;padding:2.5mm;display:flex;flex-direction:column;gap:1.2mm;page-break-inside:avoid;overflow:hidden}' +
         '.top{display:flex;justify-content:space-between;gap:2mm}.pn{font-weight:700;font-size:' + (s.small ? '12px' : '18px') + '}.sm{font-size:' + (s.small ? '8px' : '11px') + '}' +
         '.row{display:flex;gap:2mm;align-items:baseline;font-size:' + (s.small ? '8px' : '12px') + '}.row span{color:#333}.big{font-size:' + (s.small ? '12px' : '20px') + '}.qc{border:1px solid #000;padding:0 1mm}' +
+        '.mid{display:flex;justify-content:space-between;gap:3mm}.rows,.side{display:flex;flex-direction:column;gap:.8mm;min-width:0}.side .rack{border:0;margin:0;padding:0}' +
         '.zone{display:flex;gap:2mm;align-items:center;font-size:' + (s.small ? '9px' : '14px') + '}.zsw{display:inline-block;width:3mm;height:3mm;border:1px solid #000}' +
         '.dg{border:1.5px solid #000;padding:1mm;font-size:' + (s.small ? '7px' : '10px') + '}.sw{font-weight:700}.rack{margin-top:auto;display:flex;gap:2mm;align-items:baseline;border-top:1px solid #000;padding-top:1mm}.rack b{font-size:' + (s.small ? '14px' : '26px') + '}' +
         '@media print{.noprint{display:none}}</style><div class="wrap">' + body + '</div>');
@@ -675,14 +681,14 @@
       var t = window.ShellFluke.template(composed, { mode: mode });
       var why = composed.problems.length ? '<div class="noprint" style="font:13px/1.5 Manrope, system-ui, sans-serif;margin:12px 0"><b>Preview only, not for sale. A production print needs:</b><ul>' +
         composed.problems.map(function (p) { return '<li>' + escHtml(p.message) + '</li>'; }).join('') + '</ul></div>' : '';
-      openPrint((mode === 'preview' ? 'PREVIEW ' : '') + 'Shell Fluke ' + c.batchNumber, '<style>@page{size:240mm 100mm;margin:0}body{margin:0}@media print{.noprint{display:none}}</style>' +
+      openPrint((mode === 'preview' ? 'PREVIEW ' : '') + 'Pack wrap ' + c.batchNumber, '<style>@page{size:240mm 100mm;margin:0}body{margin:0}@media print{.noprint{display:none}}</style>' +
         window.ShellFluke.svg(t, { code128Bars: window.RaLabel.code128Bars, qrMatrix: window.RaLabel.qrMatrix, marks: window.RaBrandMarks }) + why);
     }).catch(function () { toast('Can\'t connect. Try again.', 'bad'); });
   }
   function chooseLabelSize(fgId) {
     var m = openSheet({ tag: 'div', style: 'max-width:420px', title: 'Print label', meta: 'Browser print or save as PDF',
       body: Object.keys(SIZES).map(function (k) { return '<button type="button" class="btn" data-size="' + k + '" style="width:100%;justify-content:center">' + escHtml(SIZES[k].name) + '</button>'; }).join('') +
-        '<button type="button" class="btn" data-wrap="1" style="width:100%;justify-content:center">Pack wrap, Shell Fluke (240 × 100 mm)</button>' });
+        '<button type="button" class="btn" data-wrap="1" style="width:100%;justify-content:center">Pack wrap (240 × 100 mm)</button>' });
     var wb = m.sheet.querySelector('[data-wrap]'); if (wb) wb.onclick = function () { m.close(); shellFluke(fgId); }; /* SHELL-FLUKE-4 */
     [].forEach.call(m.sheet.querySelectorAll('[data-size]'), function (b) { b.onclick = function () { m.close(); printLabel(fgId, b.getAttribute('data-size')); }; });
   }
