@@ -677,18 +677,21 @@
         mrp: null, sds: null, ifra: null, seller: null, accords: [],
         verifyUrl: typeof window.ALEMBIC_LOT_VERIFY_URL === 'string' ? window.ALEMBIC_LOT_VERIFY_URL : null /* SHELL-FLUKE-8: console-config.js, per environment */
       });
-      var mode = composed.production ? 'production' : 'preview';
-      var t = window.ShellFluke.template(composed, { mode: mode });
-      var why = composed.problems.length ? '<div class="noprint" style="font:13px/1.5 Manrope, system-ui, sans-serif;margin:12px 0"><b>Preview only, not for sale. A production print needs:</b><ul>' +
-        composed.problems.map(function (p) { return '<li>' + escHtml(p.message) + '</li>'; }).join('') + '</ul></div>' : '';
-      openPrint((mode === 'preview' ? 'PREVIEW ' : '') + 'Pack wrap ' + c.batchNumber, '<style>@page{size:240mm 100mm;margin:0}body{margin:0}@media print{.noprint{display:none}}</style>' +
+      // RP-WRAP: a size with no room for a statutory line is a reason not to print it for sale, like a missing fact.
+      var t = window.ShellFluke.template(composed, { mode: 'preview' });
+      var reasons = composed.problems.map(function (p) { return p.message; }).concat((t.leftOff || []).map(function (l) { return 'No room on this size for ' + l.field + (l.statutory ? ': it has to go on a peel-back ply or the carton.' : '.'); }));
+      var mode = composed.production && !(t.leftOff || []).some(function (l) { return l.statutory; }) ? 'production' : 'preview';
+      if (mode === 'production') t = window.ShellFluke.template(composed, { mode: mode });
+      var why = reasons.length ? '<div class="noprint" style="font:13px/1.5 Manrope, system-ui, sans-serif;margin:12px 0"><b>' + (mode === 'preview' ? 'Preview only, not for sale. A production print needs:' : 'Left off this size:') + '</b><ul>' +
+        reasons.map(function (p) { return '<li>' + escHtml(p) + '</li>'; }).join('') + '</ul></div>' : '';
+      openPrint((mode === 'preview' ? 'PREVIEW ' : '') + 'Pack wrap ' + c.batchNumber, '<style>@page{size:' + t.w + 'mm ' + t.h + 'mm;margin:0}body{margin:0}@media print{.noprint{display:none}}</style>' +
         window.ShellFluke.svg(t, { code128Bars: window.RaLabel.code128Bars, qrMatrix: window.RaLabel.qrMatrix, marks: window.RaBrandMarks }) + why);
     }).catch(function () { toast('Can\'t connect. Try again.', 'bad'); });
   }
   function chooseLabelSize(fgId) {
     var m = openSheet({ tag: 'div', style: 'max-width:420px', title: 'Print label', meta: 'Browser print or save as PDF',
       body: Object.keys(SIZES).map(function (k) { return '<button type="button" class="btn" data-size="' + k + '" style="width:100%;justify-content:center">' + escHtml(SIZES[k].name) + '</button>'; }).join('') +
-        '<button type="button" class="btn" data-wrap="1" style="width:100%;justify-content:center">Pack wrap (240 × 100 mm)</button>' });
+        '<button type="button" class="btn" data-wrap="1" style="width:100%;justify-content:center">Pack label (its own size, 10 g to 25 kg)</button>' });
     var wb = m.sheet.querySelector('[data-wrap]'); if (wb) wb.onclick = function () { m.close(); shellFluke(fgId); }; /* SHELL-FLUKE-4 */
     [].forEach.call(m.sheet.querySelectorAll('[data-size]'), function (b) { b.onclick = function () { m.close(); printLabel(fgId, b.getAttribute('data-size')); }; });
   }

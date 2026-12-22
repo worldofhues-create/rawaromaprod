@@ -144,7 +144,8 @@
   }
 
   /**
-   * content: { brand?, title, lines: [[label, value]...], code?, footer?, reprint?, banner? }
+   * content: { brand?, title, lines: [[label, value]...], code?, footer?, reprint?, banner?, stripe? }
+   *   stripe: the pack label's grade stripe at the foot, 'close' | 'alike' | 'resemble' | 'material'
    * Returns the template. Nothing in it is invented: it carries only what the caller passed.
    * A house brand prints as the logo; a title that is a QC status (brand-marks.js) prints as its band,
    * and a QC label with no Checked by on the record gets a blank line to sign.
@@ -158,6 +159,11 @@
     var lines = (c.lines || []).filter(function (l) { return l && l[1] !== undefined && l[1] !== null && String(l[1]) !== ''; });
     var B = house(c) ? brandOrNull() : null;
     if (B && size === 'a4') return buildDocument(c, code, lines, B);
+    if (c.stripe && !S.continuous) { // RP-WRAP: the stripe takes the foot; if a scan code would lose its place, it goes
+      var foot = r2(S.h * 0.045), full0 = layout(c, S, size, code, lines, B, null, 0), up = {}; for (var sk in S) up[sk] = S[sk]; up.h = r2(S.h - foot - 1.6);
+      var ts = layout(c, up, size, code, lines, B, null, 0);
+      if (!ts.over && (!full0.codes || full0.codes.code128 === ts.codes.code128)) { ts.h = S.h; ts.elements = ts.elements.concat(stripe(c.stripe, S.w, r2(S.h - foot - 0.8), foot)); delete ts.over; return ts; }
+    }
     var st = B ? B.status(c.title) : null, t = null;
     // The band as tall as the label allows while both scan codes keep the sizes and rules they had without it.
     if (st) {
@@ -171,6 +177,16 @@
     } else t = layout(c, S, size, code, lines, B, null, 0);
     delete t.over;
     return t;
+  }
+
+  /** The grade stripe in one colour, from rules every printer has. Lab Silver has no dots of its own: fine uprights. */
+  function stripe(kind, W, y, h) {
+    var out = [], bar = function (x, yy, w, hh) { out.push({ t: 'line', x: r2(x), y: r2(yy), w: r2(w), h: r2(hh) }); }, x;
+    if (kind === 'close') { bar(0, y, W, h); return out; }
+    if (kind === 'material') { for (x = 0.5; x + 0.5 < W; x += 1.5) { bar(x, y, 0.5, 0.5); bar(x, y + h - 0.5, 0.5, 0.5); } return out; }
+    bar(0, y, W, 0.25); bar(0, y + h - 0.25, W, 0.25);
+    if (kind === 'resemble') for (x = 0.5; x + 0.25 < W; x += 1) bar(x, y + 0.25, 0.25, h - 0.5);
+    return out;
   }
 
   /** One label. st + bandH: the status band across the top, the rest of the label under it. */
@@ -637,7 +653,7 @@
     }
     function mix(a, b, f) { var h = function (c, i) { return parseInt(c.slice(1 + i * 2, 3 + i * 2), 16) / 255; }; return [0, 1, 2].map(function (i) { return (h(a, i) * f + h(b, i) * (1 - f)).toFixed(3); }).join(' '); }
     withReprint(t).forEach(function (e) {
-      var col = e.c && e.c !== '#000000' ? rgbOp(e.c) : null;
+      var col = e.tint ? mix(e.c || '#000000', '#FFFFFF', e.tint) : e.c && e.c !== '#000000' ? rgbOp(e.c) : null;
       if (col) ops.push('q ' + col + ' rg ' + col + ' RG');
       if (e.t === 'text') {
         var fk = faceKey(F, e), face = F[fk], gs = glyphs(face, String(e.s)), fs = e.h * TEXT_EM;
@@ -670,6 +686,8 @@
         var lg = brandMarks().logo(e.x, e.y, e.w, e.v);
         ops.push(pathOps(lg.segs) + ' f');
         if (lg.ripple) ops.push('q ' + pathOps(lg.dot) + ' W n ' + mix(e.bg || '#FFFFFF', e.c || '#000000', 0.38) + ' RG ' + (lg.sw * k).toFixed(3) + ' w ' + pathOps(lg.ripple) + ' S Q');
+      } else if (e.t === 'art') { // RP-WRAP: outlines a template carries itself, filled or stroked, clipped or not
+        ops.push((e.clip ? 'q ' + pathOps(e.clip) + ' W n ' : '') + (e.sw ? (e.sw * k).toFixed(3) + ' w ' : '') + pathOps(e.segs) + (e.sw ? ' S' : ' f') + (e.clip ? ' Q' : ''));
       } else if (e.t === 'band') {
         ops.push('q'); brandMarks().band(e.k, e.s, e.x, e.y, e.w, e.h).forEach(function (ly) { ops.push((ly.ink ? '0 0 0' : '1 1 1') + ' rg ' + pathOps(ly.segs) + ' f'); }); ops.push('Q');
       } else if (e.t === 'poly') {

@@ -66,7 +66,7 @@ test('RAW-NAME: no user-facing server message says ALEMBIC', () => {
 });
 
 const sb: Record<string, unknown> = { Buffer };
-for (const f of ['qrcode.js', 'label-pdf-font.js', 'brand-marks.js', 'label-render.js', 'rac-code.js', 'shell-fluke.js']) runInNewContext(read('web/' + f), sb);
+for (const f of ['qrcode.js', 'label-pdf-font.js', 'brand-marks.js', 'pack-art.js', 'label-render.js', 'rac-code.js', 'shell-fluke.js']) runInNewContext(read('web/' + f), sb);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const SF = sb.ShellFluke as any; const RC = sb.RacCode as any;
 

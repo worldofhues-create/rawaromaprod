@@ -58,10 +58,13 @@
   /** The logo at x, y, w mm wide: { segs (fill, non-zero), dot, ripple (stroke segs), sw }. */
   function logo(x, y, w, variant) {
     var L = DATA.logo, k = w / L.w, segs = [];
-    L.paths.forEach(function (p) { segs = segs.concat(segments(p.d, x + (p.x || 0) * k, y + (p.y || 0) * k, k * (p.k || 1))); });
+    // 'letters': the small sign-off, RAW and its dot without the AROMA WORKS line, which cannot print that small
+    (variant === 'letters' ? L.paths.slice(0, 2) : L.paths).forEach(function (p) { segs = segs.concat(segments(p.d, x + (p.x || 0) * k, y + (p.y || 0) * k, k * (p.k || 1))); });
     var dot = circle(x + L.dot.x * k, y + L.dot.y * k, L.dot.r * k);
     return { segs: segs.concat(dot), dot: dot, ripple: variant === 'ripple' ? segments(L.ripple, x, y, k) : null, sw: k };
   }
+  /** The dot of the logo by itself, centred on x, y: { dot, ripple, sw }. */
+  function dot(x, y, r) { var L = DATA.logo.dot, k = r / L.r, g = logo(x - L.x * k, y - L.y * k, k * DATA.logo.w, 'ripple'); return { dot: g.dot, ripple: g.ripple, sw: g.sw }; }
   /** A word in the band's letters, `cap` mm tall, its baseline at y; null when a character is not held. */
   function word(s, x, y, cap) {
     var T = DATA.type, em = cap / (T.cap / 1000), segs = [], w = 0;
@@ -198,7 +201,7 @@
   function docFoot(details) { return '<div class="df">' + (details || [HOUSE.name, HOUSE.phone]).map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '</div>'; }
   function printButton() { return '<div class="noprint" style="margin:30px 0;text-align:center"><button class="pb" onclick="window.print()">Print</button></div>'; }
 
-  var api = { COLOUR: COLOUR, FONT: FONT, HOUSE: HOUSE, LOGO_K: LOGO_K, LOGO_MIN_W: LOGO_MIN_W, logo: logo, band: band, status: status, raster: raster, dOf: dOf,
+  var api = { COLOUR: COLOUR, FONT: FONT, HOUSE: HOUSE, LOGO_K: LOGO_K, LOGO_MIN_W: LOGO_MIN_W, logo: logo, dot: dot, segments: segments, circle: circle, band: band, status: status, raster: raster, dOf: dOf,
     logoShapes: logoShapes, logoHtml: logoHtml, docCss: docCss, docHead: docHead, docFoot: docFoot, printButton: printButton };
   if (typeof module === 'object' && module.exports) module.exports = api; else root.RaBrandMarks = api;
 })(typeof self !== 'undefined' ? self : this);

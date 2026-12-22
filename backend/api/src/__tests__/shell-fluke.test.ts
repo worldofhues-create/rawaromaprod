@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
 const sb: Record<string, unknown> = { Buffer };
-for (const f of ['qrcode.js', 'label-pdf-font.js', 'brand-marks.js', 'label-render.js', 'rac-code.js', 'shell-fluke.js']) {
+for (const f of ['qrcode.js', 'label-pdf-font.js', 'brand-marks.js', 'pack-art.js', 'label-render.js', 'rac-code.js', 'shell-fluke.js']) {
   runInNewContext(readFileSync(new URL('../../../../web/' + f, import.meta.url), 'utf8'), sb);
 }
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,7 +35,7 @@ test('complete facts compose to a production label with no problems', () => {
   assert.equal(c.production, true);
   const t = SF.template(c, { mode: 'production' });
   assert.equal(t.notForSale, false);
-  assert.equal(t.w, 240); assert.equal(t.h, 100);
+  assert.equal(t.w, 279.5); assert.equal(t.h, 130); // RP-WRAP: the 1 kg label of the v7 spec
 });
 
 test('reference fragrance / INSPIRED BY never prints, even when handed over (OQ-LABEL-1)', () => {
@@ -46,11 +46,12 @@ test('reference fragrance / INSPIRED BY never prints, even when handed over (OQ-
   assert.match('INSPIRED BY Creed Aventus', /Creed|inspired/i);
 });
 
-test('grade: only RESEMBLE 90% / ALIKE 95% / CLOSE 99%, and it agrees with rac-code.js', () => {
-  assert.match(printed(facts(), 'production'), /ALIKE 95%/);
+test('grade: only RESEMBLE 90 / ALIKE 95 / CLOSE 99, printed with no percent sign, and it agrees with rac-code.js', () => {
+  assert.match(printed(facts(), 'production'), /\bALIKE 95\b/);
+  assert.doesNotMatch(printed(facts(), 'production'), /%/);
   for (const g of ['RESEMBLE', 'ALIKE', 'CLOSE']) {
     const t = printed(facts({ variantCode: 'RAC 27 / 1150 / 1K / ' + g }), 'production');
-    assert.ok(t.includes(RC.gradeLabel(g)), g);
+    assert.ok(t.includes(RC.gradeLabel(g).replace('%', '')), g);
   }
   for (const old of ['INTERPRETATION', 'REFERENCE', 'FIDELITY']) {
     const c = SF.compose(facts({ variantCode: null, grade: old }));
@@ -67,13 +68,13 @@ test('hazard: no SDS -> "Hazard data not on file — see SDS", no diamond, no bl
     const txt = SF.texts(t).join(' ');
     assert.ok(txt.includes('Hazard data not on file — see SDS'));
     assert.doesNotMatch(txt, /SIGNAL WORD|HAZARDOUS|ALLERGENS|FLAMMABLE|GHS0/);
-    assert.equal(t.elements.filter((e: { t: string; pts?: unknown[] }) => e.t === 'poly' && e.pts!.length === 4).length, 0, 'no pictogram diamond');
+    assert.equal(t.elements.filter((e: { ghs?: string; c?: string }) => e.ghs || e.c === SF.INK.red).length, 0, 'no pictogram and no empty diamond');
     assert.equal(t.notForSale, true);
     assert.throws(() => SF.template(SF.compose(f), { mode: 'production' }), /Production print refused: Hazard data not on file/);
   }
   // held: diamonds and words from the SDS
   const t = SF.template(SF.compose(facts()), { mode: 'production' });
-  assert.equal(t.elements.filter((e: { t: string; pts?: unknown[] }) => e.t === 'poly' && e.pts!.length === 4).length, 4); // 2 pictograms x frame + inner
+  assert.deepEqual(t.elements.filter((e: { ghs?: string }) => e.ghs).map((e: { ghs: string }) => e.ghs).join(), 'GHS02,GHS07', 'exactly the pictograms on the record');
   assert.match(SF.texts(t).join('\n'), /SIGNAL WORD · WARNING/);
   assert.doesNotMatch(SF.texts(t).join('\n'), /HAZARDOUS\s*[–-]\s*$/m);
 });
@@ -87,7 +88,7 @@ test('IFRA: a conformity line only with a certificate on file, never "certified"
 });
 
 test('batch: lot and dates come from the batch; missing or sample values refuse production', () => {
-  assert.match(printed(facts(), 'production'), /11-2026 · 11-2028/);
+  assert.match(printed(facts(), 'production'), /MADE 11-2026 USE BY 11-2028/);
   assert.ok(codes(facts({ batch: null })).includes('lot'));
   assert.ok(codes(facts({ batch: null })).includes('mfd'));
   assert.ok(codes(facts({ batch: { lotCode: 'Printed at fill', manufacturingDate: '2026-11-04', useByDate: '2028-11-03' } })).includes('lot'));
@@ -144,14 +145,15 @@ test('barcodes: no EAN-13; the lot Code 128 carries exactly batch_no; QR is the 
   }
 });
 
-test('print plates are exactly the two spot inks: Abyss, and Burnt Honey for the grade number alone', () => {
+test('print plates: the spec\'s inks and no others; Burnt Honey is the grade number alone, red the pictogram frames alone', () => {
   const t = SF.template(SF.compose(facts()), { mode: 'production', plates: 'print' });
   const inks = new Set(t.elements.map((e: { c?: string }) => e.c).filter((c: string) => c && c !== SF.INK.paper));
-  assert.deepEqual([...inks].sort(), [...SF.PRINT_INKS].sort());
-  const preview = SF.template(SF.compose(facts()), { mode: 'production' });
-  assert.ok(preview.elements.some((e: { layer?: string }) => e.layer === 'stock') && !t.elements.some((e: { layer?: string }) => e.layer === 'stock'), 'the stock is on the preview and off the plates');
-  assert.deepEqual([...SF.PRINT_INKS], ['#0E1420', '#A6692B']);
-  assert.equal(t.elements.filter((e: { c?: string }) => e.c === SF.INK.honey).map((e: { s?: string }) => e.s).join(), '95%');
+  for (const c of inks) assert.ok([...SF.PRINT_INKS].includes(c), String(c));
+  assert.equal([...SF.PRINT_INKS].join(), '#0E1420,#C9CCD1,#A6692B,#ED1C24,#000000');
+  assert.equal(t.elements.filter((e: { c?: string }) => e.c === SF.INK.honey).map((e: { s?: string }) => e.s).join(), '95');
+  assert.ok(t.elements.filter((e: { c?: string }) => e.c === SF.INK.red).every((e: { ghs?: string }) => e.ghs));
+  const preview = SF.template(SF.compose(facts()), { mode: 'production' }), has = (x: any, l: string) => x.elements.some((e: { layer?: string }) => e.layer === l); // eslint-disable-line @typescript-eslint/no-explicit-any
+  assert.ok(has(preview, 'stock') && has(preview, 'ripple') && !has(t, 'stock') && !has(t, 'ripple'), 'the stock and the light ripple are off the plates');
 });
 
 test('text sizing keeps label-render\'s 1.15 rule, and wrapped lines do not overlap', () => {
@@ -190,8 +192,8 @@ test('REBRAND-2: the wrap and the cap strip draw the RAW logo, readable, and not
   const t = SF.template(SF.compose(facts()), { mode: 'preview' }), cap = SF.capStrip();
   for (const x of [t, cap]) {
     const logos = x.elements.filter((e: { t: string }) => e.t === 'logo');
-    assert.equal(logos.length, 1);
-    assert.ok(logos[0].x + logos[0].w <= x.w && logos[0].y + logos[0].h <= x.h);
+    assert.ok(logos.length >= 1);
+    assert.ok(logos.every((e: any) => e.x + e.w <= x.w && e.y + e.h <= x.h));
     const svg = SF.svg(x, { marks: sb.RaBrandMarks });
     assert.match(svg, /data-logo=/); assert.doesNotMatch(svg, /data-mark-missing|<image/);
     assert.doesNotMatch(svg, /#0B0B0D|#2F5DFF|#9C9BD6|#829EFF|#EFE6D8/i);
@@ -200,5 +202,65 @@ test('REBRAND-2: the wrap and the cap strip draw the RAW logo, readable, and not
   assert.ok(!SF.texts(t).some((s: string) => s.trim() === 'RAC' || /DISTINCT BY DESIGN|CONSISTENT BY SYSTEM/.test(s)));
   const pdf = Buffer.from(L.render(t, 'pdf').body, 'base64').toString('latin1');
   assert.doesNotMatch(pdf, /ImageMask/);
-  assert.ok(SF.texts(t).includes('Because every great fragrance starts RAW.'));
+  assert.ok(!SF.texts(t).some((s: string) => /Because every/.test(s)), 'the line is never on the bottle label');
+  assert.ok(SF.texts(cap).includes('Because every great fragrance starts') && SF.texts(cap).includes('RIP IT TO SNIFF IT'), 'it is on the tamper band');
+});
+
+/* RP-WRAP: the approved label at each pack's own size. */
+type E = { t: string; x: number; y: number; w: number; h: number; d?: string; s?: string; layer?: string; r?: number };
+const PACKS: Array<[string, string, number, number]> = [['10', 'g', 81.5, 30], ['25', 'g', 103.5, 54], ['50', 'g', 128.7, 35], ['100', 'g', 147.5, 71], ['250', 'g', 191.5, 89], ['500', 'g', 235.5, 110], ['1', 'kg', 279.5, 130], ['5', 'kg', 360, 170], ['10', 'kg', 300, 160], ['25', 'kg', 340, 180]];
+const pack = (value: string, unit: string, patch: Record<string, unknown> = {}) => facts({ netQuantity: { value, unit }, ...patch });
+
+test('RP-WRAP: every pack prints at its size in the spec; nothing under 5.5 pt, nothing outside the label, both notes only as a pair', () => {
+  for (const [v, u, w, h] of PACKS) for (const lotCode of ['L-7Q3K9XA', 'FG-2611-000123']) {
+    const f = pack(v, u, { base: 'Birch', top: 'Bergamot', batch: { ...FULL.batch, lotCode }, verifyUrl: 'https://raw.huecycle.in/store/lot/' }), t = SF.template(SF.compose(f), { mode: 'preview' }), at = `${v} ${u} ${lotCode}`;
+    assert.deepEqual([t.w, t.h], [w, h], at);
+    for (const e of t.elements as E[]) if (e.t === 'text') { assert.ok(e.h * 1.15 / 25.4 * 72 >= 5.499, `${at} "${e.s}" is under 5.5 pt`); assert.ok(e.x >= 0 && e.x + e.w <= w + 0.01 && e.y >= -0.01 && e.y + e.h <= h, `${at} "${e.s}"`); }
+    const txt = SF.texts(t).join(' ');
+    assert.ok(txt.includes(lotCode) && /PREVIEW · NOT FOR SALE/.test(txt), at);
+    assert.equal(/BASE/.test(txt), /TOP/.test(txt), at);
+    assert.ok(!/BASE|TOP/.test(SF.texts(SF.template(SF.compose({ ...f, top: null }), {})).join(' ')), at + ': half a pair is left out');
+  }
+  assert.equal(SF.labelSize({ value: '1000', unit: 'g' }), '1 kg'); assert.equal(SF.labelSize({ value: '10', unit: 'ml' }), '10 g', 'the 10 ml bottle of the panels');
+});
+
+test('RP-WRAP: a pack the spec has no size for keeps the label it had, and no size is invented', () => {
+  for (const [v, u] of [['35', 'kg'], ['1', 'L'], ['10', 'L'], ['200', 'L'], ['220', 'L'], ['1000', 'ml'], ['', 'kg']]) { const t = SF.template(SF.compose(pack(v!, u!)), {}); assert.deepEqual([t.w, t.h, t.size], [240, 100, 'wrap240'], `${v} ${u}`); }
+});
+
+test('RP-WRAP: scan codes keep their values, a whole number of 300 dpi dots a bar, and a clear white quiet zone over the ripple', () => {
+  for (const [v, u] of PACKS) for (const verifyUrl of [null, 'https://raw.huecycle.in/store/lot/']) {
+    const t = SF.template(SF.compose(pack(v, u, { verifyUrl })), {}), els = t.elements as E[], rip = els.findIndex((e) => e.layer === 'ripple');
+    const qr = els.find((e) => e.t === 'qr')!, bar = els.find((e) => e.t === 'code128');
+    assert.equal(qr.d, verifyUrl ? verifyUrl + 'L-7Q3K9XA' : 'L-7Q3K9XA'); if (bar) assert.equal(bar.d, 'L-7Q3K9XA');
+    for (const [c, mod, zone] of [[qr, qr.w / L.qrMatrix(qr.d).length, 4], ...(bar ? [[bar, bar.w / L.code128Bars(bar.d).modules, 10]] : [])] as Array<[E, number, number]>) {
+      const dots = mod / (25.4 / 300); assert.ok(dots >= (c === qr ? 2.99 : 1.99), `${v} ${u} module ${mod}`);
+      if (c === bar) assert.ok(Math.abs(dots - Math.round(dots)) < 0.02, `${v} ${u} ${dots} dots`);
+      const q = zone * mod - 0.02, clear = els.findIndex((e, i) => i > rip && e.layer === 'knockout' && e.x <= c.x - q && e.x + e.w >= c.x + c.w + q && e.y <= c.y && e.y + e.h >= c.y + c.h);
+      assert.ok(clear > rip && clear < els.indexOf(c), `${v} ${u}: a white ground over the ripple, under the ${c.t}`);
+      for (const e of els) if (e.t === 'text') assert.ok(e.x + e.w <= c.x - q + 0.4 || e.x >= c.x + c.w + q - 0.4 || e.y + e.h <= c.y + 0.01 || e.y >= c.y + c.h - 0.01, `${v} ${u}: "${e.s}" is in the ${c.t}`);
+    }
+  }
+});
+
+test('RP-WRAP: a statutory line a size cannot hold is named, and production is refused; it is never dropped in silence', () => {
+  const c = SF.compose(pack('10', 'g')), t = SF.template(c, {}), must = t.leftOff.filter((l: { statutory: boolean }) => l.statutory).map((l: { field: string }) => l.field);
+  assert.ok(must.length > 0); assert.throws(() => SF.template(c, { mode: 'production' }), /10 g label has no room for .* at 5\.5 pt/);
+  for (const [v, u] of PACKS) {
+    const s = SF.template(SF.compose(pack(v, u)), {}), off = s.leftOff.map((l: { field: string }) => l.field).join('|'), txt = SF.texts(s).join(' ');
+    for (const [re, field] of [[/SIGNAL WORD ·/, 'signal word'], [/H226/, 'hazard statements'], [/Mfd\. & packed by/, 'name, address'], [/Consumer care/, 'customer care'], [/Keep away from heat/, 'precautionary'], [/Linalool/, 'allergens'], [/FLAMMABLE/, 'flammable'], [/4,250\.00/, 'mrp'], [/NET \d/, 'net'], [/Fragrance/, 'generic name'], [/11-2028/, 'use by'], [/Conforms to IFRA/, 'IFRA']] as Array<[RegExp, string]>) assert.ok(re.test(txt) !== off.includes(field), `${v} ${u}: ${field} is ${re.test(txt) ? 'printed and also named' : 'missing and not named'}`);
+  }
+});
+
+test('RP-WRAP: the stripe says the grade; a material is dotted, named, and has no number', () => {
+  const stripe = (f: unknown) => (SF.template(SF.compose(f), {}).elements as Array<E & { c: string }>).filter((e) => e.layer === 'stripe');
+  const g = (x: string) => stripe(facts({ variantCode: 'RAC 27 / 1150 / 1K / ' + x }));
+  assert.equal(g('CLOSE').map((e) => e.c).join(), '#0E1420'); assert.equal(g('ALIKE').map((e) => e.c).join(), '#FFFFFF,#0E1420,#0E1420'); assert.equal(g('RESEMBLE').map((e) => e.c).join(), '#C9CCD1,#0E1420,#0E1420');
+  const m = facts({ variantCode: null, material: { kind: 'solvent', use: 'Dilutes the oil' } }), c = SF.compose(m), dots = stripe(m);
+  assert.ok(!c.problems.some((p: { code: string }) => p.code === 'grade')); assert.ok(dots.length > 100 && dots.every((e) => e.t === 'circle'));
+  const txt = SF.texts(SF.template(c, {})).join(' '); assert.match(txt, /SOLVENT/); assert.match(txt, /MATERIAL/); assert.match(txt, /USE Dilutes the oil/); assert.doesNotMatch(txt, /ALIKE|CLOSE|RESEMBLE|GRADE/);
+});
+
+test('RP-WRAP: nothing from the picture that is not on a record: no FF code, no placeholder sentence, no unapproved use or storage words', () => {
+  for (const f of [facts(), facts({ sds: null }), facts({ batch: null })]) assert.doesNotMatch(printed(f), /RAW FF|1437|come from this product|external use|cool and dark|PRINTED AT FILLING|RETEST/i);
 });
