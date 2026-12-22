@@ -144,6 +144,13 @@
     return null;
   }
 
-  g.RaRoutes = { WORKSPACE: WORKSPACE, SLUG: SLUG, REF_FIELDS: REF_FIELDS, slugOf: slugOf, refOf: refOf, rowMatches: rowMatches,
+  /** MAP-FIXHREF: the screen a hand-off from RAW OS names (`#assertion=…&to=<workspace>/<screen>/<code>`). Only the
+   *  two product set-up screens are honoured; anything else lands on the person's own first screen, as before. */
+  function landing(hash) {
+    var m = /(?:^|[#&])to=((?:packaging\/packing-lists|qc\/product-test-specs)(?:\/[A-Za-z0-9%._-]{1,80})?)(?:&|$)/.exec(String(hash || ''));
+    return m ? '#/' + m[1] : '';
+  }
+
+  g.RaRoutes = { landing: landing, WORKSPACE: WORKSPACE, SLUG: SLUG, REF_FIELDS: REF_FIELDS, slugOf: slugOf, refOf: refOf, rowMatches: rowMatches,
     build: build, parse: parse, resolve: resolve, findScreen: findScreen, roleOfWorkspace: roleOfWorkspace };
 })(typeof window !== 'undefined' ? window : this);

@@ -93,6 +93,14 @@ test('the route table (what the address bar says for the main screens)', () => {
   for (const [role, key, hash] of table) assert.equal(map(role, key), hash, `${role}/${key}`);
 });
 
+test('MAP-FIXHREF: a hand-off opens the product set-up screen it names, and nothing else', () => {
+  const ctx = factory();
+  const land = (h: string) => run(ctx, `RaRoutes.landing(${JSON.stringify(h)})`);
+  assert.equal(land('#assertion=a.b.c&to=packaging/packing-lists/RAW-1007'), '#/packaging/packing-lists/RAW-1007');
+  assert.equal(land('#assertion=a.b.c&to=qc/product-test-specs/RAW-1007'), '#/qc/product-test-specs/RAW-1007');
+  for (const h of ['#assertion=a.b.c', '#assertion=a.b.c&to=owner/home', '#assertion=a.b.c&to=//evil.example', '#assertion=a.b.c&to=qc/product-test-specs/<x>']) assert.equal(land(h), '', h);
+});
+
 test('older links keep working: every #/go/… link Ruh writes opens a screen and is rewritten to the readable address', () => {
   const ctx = factory();
   const roles = J(run(ctx, 'ROLES'));

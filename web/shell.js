@@ -2956,7 +2956,7 @@
     var m = /(?:^|[#&])assertion=([^&]+)/.exec(location.hash);
     if (!m) return null;
     var token = decodeURIComponent(m[1]);
-    history.replaceState(null, '', location.pathname + location.search);
+    history.replaceState(null, '', location.pathname + location.search + (window.RaRoutes ? RaRoutes.landing(location.hash) : '')); // MAP-FIXHREF: the screen it was opened for stays; the token never does
     alembicRoles = assertionRoles(token);
     return loginWithAssertion(token).then(function (res) {
       var d = res.json && res.json.data;
