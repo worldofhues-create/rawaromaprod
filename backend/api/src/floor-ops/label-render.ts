@@ -7,9 +7,9 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-export interface LabelElement { t: 'text' | 'code128' | 'qr' | 'line'; x: number; y: number; w?: number; h?: number; s?: string; b?: boolean; d?: string; m?: number }
+export interface LabelElement { t: 'text' | 'code128' | 'qr' | 'line' | 'logo' | 'band'; x: number; y: number; w?: number; h?: number; s?: string; b?: boolean; d?: string; m?: number; c?: string; a?: 'r'; v?: 'solid' | 'ripple'; k?: string }
 export interface LabelTemplate { v: 1; size: string; w: number; h: number; reprint: boolean; elements: LabelElement[]; src?: LabelContent; codes?: { code128: boolean; qr: boolean; note: string | null } }
-export interface LabelContent { brand?: string; title?: string; lines?: Array<[string, string | number | null]>; code?: string; footer?: string; reprint?: boolean }
+export interface LabelContent { brand?: string; title?: string; lines?: Array<[string, string | number | null]>; code?: string; footer?: string; reprint?: boolean; banner?: string }
 interface RaLabel {
   SIZES: Record<string, { w: number; h: number | null; continuous?: boolean; name: string }>;
   LANGUAGES: string[];
@@ -25,7 +25,7 @@ export function label(): RaLabel {
     runInNewContext(readFileSync(new URL('../../../../web/qrcode.js', import.meta.url), 'utf8'), sandbox);
     // FONT-RP-5: the Manrope subset label PDFs embed (the page loads it on demand; the server always).
     runInNewContext(readFileSync(new URL('../../../../web/label-pdf-font.js', import.meta.url), 'utf8'), sandbox);
-    runInNewContext(readFileSync(new URL('../../../../web/brand-marks.js', import.meta.url), 'utf8'), sandbox); // BRAND-6
+    runInNewContext(readFileSync(new URL('../../../../web/brand-marks.js', import.meta.url), 'utf8'), sandbox); // REBRAND-2: the logo, colours and status bands
     runInNewContext(readFileSync(new URL('../../../../web/label-render.js', import.meta.url), 'utf8'), sandbox);
     loaded = sandbox.RaLabel as RaLabel;
   }

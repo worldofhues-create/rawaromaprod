@@ -41,7 +41,7 @@ import { spawn } from 'node:child_process';
 const here = dirname(fileURLToPath(import.meta.url));
 
 /** DV-2: bump with every change to this file; the devices list shows which PCs are behind. */
-export const AGENT_VERSION = '2.0.0';
+export const AGENT_VERSION = '2.0.1';
 /** The renderer, in load order (as the page loads it). */
 export const RENDERER_FILES = ['qrcode.js', 'label-pdf-font.js', 'brand-marks.js', 'label-render.js'];
 export const RENDERER_CACHE = join(homedir(), '.rawprod-print-agent', 'renderer');
@@ -214,7 +214,7 @@ async function main() {
   }
   const renderer = current.renderer;
   if (cmd === 'test') {
-    const t = renderer.build({ brand: 'RAW AROMA CHEM', title: 'TEST PRINT', lines: [['Station', cfg.station], ['Printer', cfg.name]], code: 'TEST-' + Date.now() }, arg('size') || '100x50');
+    const t = renderer.build({ brand: 'RESEARCH-LED AROMA WORKS', title: 'TEST PRINT', lines: [['Station', cfg.station], ['Printer', cfg.name]], code: 'TEST-' + Date.now() }, arg('size') || '100x50');
     const out = renderer.render(t, arg('language') || 'zpl');
     await sendToPrinter(cfg.printer, out.encoding === 'base64' ? Buffer.from(out.body, 'base64') : Buffer.from(out.body));
     console.log('Test label sent.');

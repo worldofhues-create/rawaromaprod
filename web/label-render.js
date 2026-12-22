@@ -7,6 +7,8 @@
  *       { t: 'code128', x, y, w, h, d }         Code 128 (set B)
  *       { t: 'qr',      x, y, w, h, m, d }      QR (model 2, ECC M), m = module mm (SCAN-1)
  *       { t: 'line',    x, y, w, h }            a filled rule
+ *       { t: 'logo',    x, y, w, h, v }         the RAW logo (REBRAND-2), v 'solid' (default) | 'ripple'
+ *       { t: 'band',    x, y, w, h, k, s }      a QC status band, k pass | hold | reject | plain, s its word
  *   ] }
  * and rendered to the printer's own language:
  *   zpl     Zebra (and ZPL emulation on TSC, Honeywell, Godex, TVS)
@@ -19,6 +21,11 @@
  * The server builds the template (build) and stores it on the print job; the print agent
  * (tools/print-agent) and this page both render that same stored template. A reprint is marked
  * REPRINT in every language, even if the template's own banner was dropped.
+ *
+ * REBRAND-2: the logo and the bands are outlines from web/brand-marks.js. The PDF and the browser draw
+ * them as shapes; the printer languages get dots made here at the head's own resolution: ^GFA in ZPL,
+ * GS v 0 in ESC/POS, and black boxes (BAR, LO) in TSPL and EPL, whose bitmap commands take raw bytes that
+ * a text job cannot carry. If brand-marks.js did not load, the name and the status word print as text.
  *
  * Pure: no DOM, no network. UMD so the page (window.RaLabel), the agent and the tests (require)
  * load this one file.
@@ -129,9 +136,18 @@
     return rows;
   }
 
+  /* REBRAND-2: the names the house has printed as text. A stored job reprinted today carries an older one;
+   * the reprint gets the logo, like a new label. Any other brand line prints as the text it is. */
+  var HOUSE_RE = /^(RESEARCH-LED AROMA WORKS|RAW AROMA ?CHEM|RAW)$/i, HOUSE_TEXT = 'RESEARCH-LED AROMA WORKS';
+  function brandOrNull() {
+    return typeof RaBrandMarks !== 'undefined' ? RaBrandMarks : (typeof self !== 'undefined' && self.RaBrandMarks ? self.RaBrandMarks : null);
+  }
+
   /**
-   * content: { brand?, title, lines: [[label, value]...], code?, footer?, reprint? }
+   * content: { brand?, title, lines: [[label, value]...], code?, footer?, reprint?, banner? }
    * Returns the template. Nothing in it is invented: it carries only what the caller passed.
+   * A house brand prints as the logo; a title that is a QC status (brand-marks.js) prints as its band,
+   * and a QC label with no Checked by on the record gets a blank line to sign.
    */
   function build(content, size) {
     var S = SIZES[size];
@@ -140,16 +156,40 @@
     var code = c.code === undefined || c.code === null || c.code === '' ? null : String(c.code);
     if (code !== null && !OPAQUE_RE.test(code)) throw new Error('A label code must be the opaque id only (letters, digits, hyphens; no spaces or symbols), not "' + code + '".');
     var lines = (c.lines || []).filter(function (l) { return l && l[1] !== undefined && l[1] !== null && String(l[1]) !== ''; });
+    var B = house(c) ? brandOrNull() : null;
+    if (B && size === 'a4') return buildDocument(c, code, lines, B);
+    var st = B ? B.status(c.title) : null, t = null;
+    // The band as tall as the label allows while both scan codes keep the sizes and rules they had without it.
+    if (st) {
+      var full = layout(c, S, size, code, lines, B, null, 0);
+      var tall = S.w <= 50 ? [6, 5, 4] : S.w <= 75 ? [10, 8, 6] : (S.h || 0) >= 100 ? [22, 16, 12] : [13, 11, 9];
+      for (var i = 0; i < tall.length && !t; i++) {
+        var o = layout(c, S, size, code, lines, B, st, tall[i]);
+        if (!o.over && (!full.codes || !full.codes.code128 || o.codes.code128)) t = o;
+      }
+      t = t || full; // too small for a band at all: the status stays the bold title it was
+    } else t = layout(c, S, size, code, lines, B, null, 0);
+    delete t.over;
+    return t;
+  }
+
+  /** One label. st + bandH: the status band across the top, the rest of the label under it. */
+  function layout(c, S, size, code, lines, B, st, bandH) {
     var W = S.w, m = W <= 50 ? 1.2 : W <= 75 ? 2 : 3;
-    var units = (c.reprint ? 1.2 : 0) + (c.brand ? 0.9 : 0) + (c.title ? 1.4 : 0) + lines.length + (c.footer ? 0.8 : 0);
+    var top0 = st ? m + bandH + (W <= 50 ? 0.6 : 1.5) : m; // where the label under the band starts
+    var title = st && (st.word === String(c.title) || c.title === 'ON HOLD') ? null : c.title; // the band already says exactly this
+    var sign = !!(st && st.sign && !lines.some(function (l) { return /^checked by$/i.test(String(l[0])); }));
+    var rest = (c.reprint ? 1.2 : 0) + (c.banner ? 1.2 : 0) + (title ? 1.4 : 0) + lines.length + (sign ? 1.3 : 0) + (c.footer ? 0.8 : 0);
+    var units = rest + (c.brand ? 0.9 : 0);
     var pitchK = 1.25, MIN_FH = 1.4;
     var minText = Math.max(units, 0) * MIN_FH * pitchK;
     var els = [], codes = code === null ? null : { code128: true, qr: true, note: null };
+    if (st) els.push({ t: 'band', x: r2(m), y: r2(m), w: r2(W - 2 * m), h: r2(bandH), k: st.kind, s: st.word });
 
     // ── choose where the codes go (heights are only bounded on fixed-size labels) ──
     var L = null;
     if (code !== null) {
-      var bars = code128Bars(code).modules, qn = qrMatrix(code).length, HU = S.continuous ? Infinity : S.h - 2 * m;
+      var bars = code128Bars(code).modules, qn = qrMatrix(code).length, HU = S.continuous ? Infinity : S.h - m - top0;
       for (var li = 0; li < 2 && !L; li++) {
         for (var bi = 0; bi < BAR_X.length && !L; bi++) {
           for (var qi = 0; qi < QR_X.length && !L; qi++) {
@@ -179,26 +219,69 @@
     }
 
     // ── the text block ──
-    var tw = W - 2 * m, textH;
-    if (!L) textH = S.continuous ? Infinity : S.h - 2 * m;
-    else if (L.kind === 'row') { textH = S.continuous ? Infinity : S.h - 2 * m - L.band - CODE_TEXT_H * pitchK - 0.5; }
-    else if (L.kind === 'corner') { tw = W - m - L.qw - L.qq - GAP; textH = S.continuous ? Infinity : S.h - 2 * m - BAR_MIN_H - GAP - CODE_TEXT_H * pitchK; }
-    else { tw = W - m - L.qw - L.qq - GAP; textH = S.continuous ? Infinity : S.h - 2 * m; }
-    var tUnits = units + (L && L.kind === 'qr' ? 1.2 : 0);
-    var fh = S.continuous ? 3.2 : clamp(textH / Math.max(tUnits, 1) / pitchK, MIN_FH, 7);
-    var y = m;
+    var tx = m, tw = W - 2 * m, textH, H0 = S.continuous ? Infinity : S.h - m - top0;
+    if (!L) textH = H0;
+    else if (L.kind === 'row') textH = H0 - L.band - CODE_TEXT_H * pitchK - 0.5;
+    else if (L.kind === 'corner') { tw = W - m - L.qw - L.qq - GAP; textH = H0 - BAR_MIN_H - GAP - CODE_TEXT_H * pitchK; }
+    else { tw = W - m - L.qw - L.qq - GAP; textH = H0; }
+    var codeU = L && L.kind === 'qr' ? 1.2 : 0, y = top0;
+
+    /* REBRAND-2: the logo beside the text, or above it, as large as leaves every line its place, and never
+     * under the width at which AROMA WORKS is readable. Where even that does not fit (a vial label with a
+     * full record), the name prints as text, as it did. */
+    var typed = house(c) && !B ? HOUSE_TEXT : c.brand, tUnits = units + codeU;
+    if (B) {
+      var strs = (title ? [String(title)] : []).concat(lines.map(function (l) { return l[0] + ': ' + l[1]; }), c.footer ? [String(c.footer)] : []);
+      var cut = function (w, h) { return strs.filter(function (s) { return s.length > Math.floor(w / (h * 0.62)); }).length; };
+      var fh0 = S.continuous ? 3.2 : clamp(textH / Math.max(tUnits, 1) / pitchK, MIN_FH, 7), was = cut(tw, fh0), put = null;
+      var want = st ? (S.h >= 100 ? [30, 24, 20, 18] : [20, 18]) : W >= 100 && S.h >= 100 ? [40, 34, 28, 24, 20, 18] : W >= 100 ? [26, 24, 22, 20, 18] : [24, 22, 20, 18];
+      for (var wi = 0; wi < want.length && !put; wi++) {
+        var lw = want[wi], lh = lw * B.LOGO_K, side = tw - lw - 2.5;
+        if (!S.continuous && W >= 75 && S.h < 100 && lh <= textH && side >= 40 && (rest + codeU) * MIN_FH * pitchK <= textH && cut(side, MIN_FH) <= was) put = { side: true, w: lw, h: lh };
+        else if (lw <= tw && (S.continuous || lh + 1 + (rest + codeU) * MIN_FH * pitchK <= textH)) put = { side: false, w: lw, h: lh };
+      }
+      if (put) {
+        els.push({ t: 'logo', x: r2(m), y: r2(y), w: r2(put.w), h: r2(put.h) });
+        typed = null; tUnits = rest + codeU;
+        if (put.side) { tx = m + put.w + 2.5; tw -= put.w + 2.5; } else { y += put.h + 1; textH -= put.h + 1; }
+      } else typed = HOUSE_TEXT;
+    }
+    var fh = S.continuous ? 3.2 : clamp(textH / Math.max(tUnits, 1) / pitchK, MIN_FH, W >= 100 ? 5 : 7);
+    /* A long name or reason takes a second line, in type as large as the space allows, before it is shrunk or cut. */
+    function rows(s, h) {
+      s = String(s); var need = s.length * h * 0.62;
+      return !B || need * 0.8 <= tw ? [s] : fold(s, tw, h);
+    }
+    if (B && !S.continuous) {
+      var fixed = tUnits - (title ? 1.4 : 0) - lines.length;
+      for (var f2 = fh; f2 >= MIN_FH; f2 -= 0.05) {
+        var u = fixed + (title ? 1.4 * rows(title, f2 * 1.4).length : 0) + lines.reduce(function (a, l) { return a + rows(l[0] + ': ' + l[1], f2).length; }, 0);
+        if (u * f2 * pitchK <= textH + 1e-9) break;
+      }
+      if (f2 >= MIN_FH) fh = f2; else rows = function (s) { return [s]; };
+    }
     function text(s, h, bold, x, w) {
-      els.push({ t: 'text', x: r2(x === undefined ? m : x), y: r2(y), w: r2(w === undefined ? tw : w), h: r2(h), s: fit(s, w === undefined ? tw : w, h), b: !!bold });
+      var ww = w === undefined ? tw : w, n = String(s).length;
+      var hh = n * h * 0.62 > ww ? Math.max(Math.min(h, MIN_FH), ww / (n * 0.62)) : h; // a long name gets smaller before it is cut
+      els.push({ t: 'text', x: r2(x === undefined ? tx : x), y: r2(y), w: r2(ww), h: Math.floor(hh * 100) / 100, s: fit(s, ww + 0.01, hh), b: !!bold });
       y += h * pitchK;
     }
     /* FONT-RP-1: the code printed as text is a code, so it is set in JetBrains Mono. */
     function codeText(s, h, bold, x, w) { text(s, h, bold, x, w); els[els.length - 1].mono = true; }
     if (c.reprint) text('REPRINT', fh * 1.2, true);
-    if (c.brand) text(c.brand, fh * 0.9, true);
-    if (c.title) text(c.title, fh * 1.4, true);
-    lines.forEach(function (l) { text(l[0] + ': ' + l[1], fh, false); });
+    if (c.banner) text(c.banner, fh * 1.2, true);
+    if (typed) text(typed, B ? Math.min(fh * 0.9, tw / (String(typed).length * 0.8)) : fh * 0.9, true); // capitals run wide: never into the QR
+    if (title) rows(title, fh * 1.4).forEach(function (s) { text(s, fh * 1.4, true); });
+    lines.forEach(function (l) { rows(l[0] + ': ' + l[1], fh).forEach(function (s) { text(s, fh, false); }); });
+    if (sign) { // nobody's name is on the record: a line to sign, never a name
+      y += fh * 0.3 * pitchK;
+      var lab = Math.min(fh * 0.62 * 12, tw * 0.5);
+      text('Checked by:', fh, false, tx, lab);
+      els.push({ t: 'line', x: r2(tx + lab), y: r2(y - fh * 0.25), w: r2(Math.min(tw - lab, 45)), h: 0.25 });
+    }
     if (c.footer) text(c.footer, fh * 0.8, false);
     if (L && L.kind === 'qr') codeText(code, Math.min(fh * 1.2, 3), true);
+    var over = !S.continuous && y > top0 + H0 - (L && L.kind === 'row' ? L.band + CODE_TEXT_H * pitchK : L && L.kind === 'corner' ? BAR_MIN_H + CODE_TEXT_H * pitchK : 0) + 0.3;
 
     // ── the codes ──
     var H = S.h;
@@ -212,27 +295,97 @@
         y = top + bh + 0.3;
         codeText(code, ch, false, L.bq, L.bw);
       } else if (L.kind === 'corner') {
-        els.push({ t: 'qr', x: r2(W - L.qq - L.qw), y: r2(m), w: r2(L.qw), h: r2(L.qw), m: L.qx, d: code });
-        var top2 = S.continuous ? Math.max(y, m + L.qw) + GAP : S.h - m - ch * pitchK - BAR_MIN_H;
-        var bh2 = S.continuous ? BAR_MIN_H : Math.max(BAR_MIN_H, top2 - Math.max(y, m + L.qw + GAP) + BAR_MIN_H);
+        els.push({ t: 'qr', x: r2(W - L.qq - L.qw), y: r2(top0), w: r2(L.qw), h: r2(L.qw), m: L.qx, d: code });
+        var top2 = S.continuous ? Math.max(y, top0 + L.qw) + GAP : S.h - m - ch * pitchK - BAR_MIN_H;
+        var bh2 = S.continuous ? BAR_MIN_H : Math.max(BAR_MIN_H, top2 - Math.max(y, top0 + L.qw + GAP) + BAR_MIN_H);
         top2 = S.continuous ? top2 : S.h - m - ch * pitchK - bh2;
         els.push({ t: 'code128', x: r2(L.bq), y: r2(top2), w: r2(L.bw), h: r2(bh2), m: L.bx, d: code });
         y = top2 + bh2 + 0.3;
         codeText(code, ch, false, L.bq, L.bw);
       } else {
-        els.push({ t: 'qr', x: r2(W - L.qq - L.qw), y: r2(m), w: r2(L.qw), h: r2(L.qw), m: L.qx, d: code });
-        y = Math.max(y, m + L.qw);
+        els.push({ t: 'qr', x: r2(W - L.qq - L.qw), y: r2(top0), w: r2(L.qw), h: r2(L.qw), m: L.qx, d: code });
+        y = Math.max(y, top0 + L.qw);
       }
       if (S.continuous) H = r2(y + m);
     } else if (S.continuous) H = r2(y + m);
-    var out = { v: 1, size: size, w: W, h: H, reprint: !!c.reprint, elements: els };
+    var out = { v: 1, size: size, w: W, h: H, reprint: !!c.reprint, elements: els, over: over };
     if (codes) out.codes = codes;
+    return out;
+  }
+  function house(c) { return !!c.brand && HOUSE_RE.test(String(c.brand)); }
+
+  /* REBRAND-2 (D20-D22): an A4 job is a document, not a big label: the logo top left, its name and number top
+   * right, one Lab Silver line, the record as a table that WRAPS (a goods description or a hazard note was
+   * cut with "…"), both scan codes, and the company with the page number at the foot. One job is one page. */
+  function buildDocument(c, code, lines, B) {
+    var S = SIZES.a4, M = 14, els = [], C = B.COLOUR, right = S.w - M;
+    function T(x, y, w, h, s, o) { var e = { t: 'text', x: r2(x), y: r2(y), w: r2(w), h: r2(h), s: String(s), b: false, c: C.abyss }; for (var k in o) e[k] = o[k]; els.push(e); }
+    els.push({ t: 'logo', x: M, y: M, w: 42, h: r2(42 * B.LOGO_K), c: C.abyss, v: 'ripple' });
+    var ty = M;
+    if (c.reprint) { T(66, ty, right - 66, 3.4, 'REPRINT', { b: true, a: 'r' }); ty += 6; }
+    if (c.title) { var th = Math.min(5, (right - 66) / (String(c.title).length * 0.62)); T(66, ty, right - 66, th, c.title, { b: true, a: 'r' }); ty += 8; }
+    if (code !== null) T(66, ty, right - 66, 3, code, { mono: true, a: 'r' });
+    var y = M + 42 * B.LOGO_K + 6;
+    els.push({ t: 'line', x: M, y: r2(y), w: right - M, h: 0.35, c: C.silver });
+    y += 7;
+    var qw = code === null ? 0 : qrMatrix(code).length * 0.75, foot = S.h - M - 3, codesTop = code === null ? foot - 8 : foot - 14 - qw;
+    var kw = 48, vw = right - M - kw - 4, room = codesTop - 4 - y, fh, rows;
+    for (fh = 3; ; fh -= 0.2) { // smaller type before a lost word
+      rows = lines.map(function (l) { return [fold(words(l[0]), kw, fh), fold(String(l[1]), vw, fh)]; });
+      var used = rows.reduce(function (a, r) { return a + Math.max(r[0].length, r[1].length) * fh * 1.35 + fh * 0.7; }, 0) + (c.footer ? fh * 2 : 0);
+      if (used <= room || fh <= 1.6) break;
+    }
+    var cut = false;
+    rows.forEach(function (r) {
+      for (var i = 0; i < Math.max(r[0].length, r[1].length); i++, y += fh * 1.35) {
+        if (y + fh * 2.7 > codesTop - 4) { if (!cut) T(M, y, right - M, fh, 'More on the record in RawProd: it does not fit on this page.', { b: true }); cut = true; return; }
+        if (r[0][i]) T(M, y, kw, fh, r[0][i], { c: C.gunmetal });
+        if (r[1][i]) T(M + kw + 4, y, vw, fh, r[1][i], { b: true, mono: RAC_CODE_RE.test(r[1][i]) || undefined });
+      }
+      y += fh * 0.7;
+    });
+    if (c.footer && !cut) T(M, y + fh * 0.5, right - M, fh * 0.9, c.footer, {});
+    var codes;
+    if (code !== null) {
+      var bars = code128Bars(code).modules, bx = bars * 0.5 <= 130 ? 0.5 : bars * 0.375 <= 130 ? 0.375 : 0.25, bw = bars * bx;
+      codes = { code128: true, qr: true, note: null };
+      if (bw > 130) codes = { code128: false, qr: true, note: 'Code 128 for ' + code + ' is ' + r2(bw) + ' mm wide at the 0.25 mm minimum bar and does not fit beside the QR. Printed: QR plus the code as text.' };
+      else {
+        els.push({ t: 'code128', x: M, y: r2(codesTop), w: r2(bw), h: r2(qw - 4), m: bx, d: code });
+      }
+      T(M, codesTop + qw - 2.6, 130, 2.4, code, { mono: true });
+      els.push({ t: 'qr', x: r2(right - qw), y: r2(codesTop), w: r2(qw), h: r2(qw), m: 0.75, d: code });
+    }
+    T(M, foot, 130, 2.4, B.HOUSE.name + ' · ' + B.HOUSE.phone, { c: C.gunmetal });
+    T(right - 40, foot, 40, 2.4, 'Page 1 of 1', { c: C.gunmetal, a: 'r' });
+    var out = { v: 1, size: 'a4', w: S.w, h: S.h, reprint: !!c.reprint, elements: els };
+    if (codes) out.codes = codes;
+    return out;
+  }
+  /** 'lotsWithoutCoa' -> 'Lots without COA'. A name already in words is left alone. */
+  function words(k) {
+    var s = String(k); if (!/^[a-z]+([A-Z][a-z]*)*$/.test(s)) return s;
+    s = s.replace(/([A-Z])/g, function (x) { return ' ' + x.toLowerCase(); }).replace(/\bcoa\b/, 'COA');
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+  function fold(s, w, h) {
+    var max = Math.max(4, Math.floor(w / (h * 0.62))), out = [], cur = '';
+    String(s).split(/\s+/).forEach(function (wd) {
+      while (wd.length > max) { if (cur) { out.push(cur); cur = ''; } out.push(wd.slice(0, max)); wd = wd.slice(max); }
+      if (cur && (cur + ' ' + wd).length > max) { out.push(cur); cur = wd; } else cur = cur ? cur + ' ' + wd : wd;
+    });
+    if (cur) out.push(cur);
     return out;
   }
 
   /** A reprint always says so, even if a stored template lost its banner. */
   function withReprint(t) {
     var els = (t.elements || []).slice();
+    if (!brandOrNull()) els = els.map(function (e) { // the artwork did not load: words, never a gap or garbage
+      if (e.t === 'logo') return { t: 'text', x: e.x, y: e.y, w: e.w, h: r2(Math.min(e.h, e.w / (HOUSE_TEXT.length * 0.62))), s: HOUSE_TEXT, b: true, c: e.c };
+      if (e.t === 'band') return { t: 'text', x: e.x, y: e.y, w: e.w, h: r2(Math.min(e.h * 0.7, e.w / (e.s.length * 0.8))), s: e.s, b: true };
+      return e;
+    });
     if (t.reprint && !els.some(function (e) { return e.t === 'text' && e.s === 'REPRINT'; })) {
       els.unshift({ t: 'text', x: 1, y: 0.5, w: t.w - 2, h: 2.5, s: 'REPRINT', b: true });
     }
@@ -247,11 +400,54 @@
   function dots(mm, dpmm, max) { return clamp(Math.floor(mm * dpmm + 1e-9), 1, max); }
   function barDots(e, d, dpmm) { return e.m ? dots(e.m, dpmm, 10) : clamp(Math.floor(d(e.w) / code128Bars(e.d).modules), 1, 10); }
 
+  /** The logo or a band as dots at this head's resolution. */
+  function artwork(e, dpmm) {
+    var B = brandOrNull();
+    var layers = e.t === 'logo' ? [{ segs: B.logo(e.x, e.y, e.w).segs, ink: true }] : B.band(e.k, e.s, e.x, e.y, e.w, e.h);
+    return B.raster(layers, e.x, e.y, e.w, e.h, dpmm);
+  }
+  /** Dots -> black boxes: a run of dots, grown down while the rows below repeat it. For TSPL and EPL. */
+  function boxes(a) {
+    var out = [], open = {};
+    for (var r = 0; r <= a.h; r++) {
+      var next = {};
+      if (r < a.h) for (var c = 0; c < a.w; c++) {
+        if (!a.rows[r][c]) continue;
+        var n = 1; while (c + n < a.w && a.rows[r][c + n]) n++;
+        var key = c + ':' + n; next[key] = open[key] || { x: c, y: r, w: n, h: 0 }; next[key].h++; delete open[key];
+        c += n - 1;
+      }
+      for (var k in open) out.push(open[k]);
+      open = next;
+    }
+    return out;
+  }
+  /** Dots -> bytes, eight to a byte, first dot in the high bit, 1 = black. */
+  function packed(a) {
+    var bpr = Math.ceil(a.w / 8), out = [];
+    a.rows.forEach(function (row) { for (var i = 0; i < bpr; i++) { var v = 0; for (var j = 0; j < 8; j++) v = (v << 1) | (row[i * 8 + j] ? 1 : 0); out.push(v); } });
+    return { bpr: bpr, bytes: out };
+  }
+  /** The largest built-in font (name, width, height in dots, times 1-8) that keeps the text inside its width. */
+  function resident(fonts, e, dpmm, maxMul) {
+    var best = null, wide = e.w * dpmm, high = Math.max(e.h * 1.35 * dpmm, 12);
+    fonts.forEach(function (f) {
+      if (f[3] && !f[3].test(e.s)) return;
+      for (var k = 1; k <= maxMul; k++) if (f[2] * k <= high * 1.15 && f[1] * k * e.s.length <= wide && (!best || f[2] * k > best.h)) best = { f: f[0], k: k, h: f[2] * k };
+    });
+    return best || { f: fonts[0][0], k: 1, h: fonts[0][2] };
+  }
+
   function zpl(t, o) {
     var dpmm = Math.round((o.dpi || 203) / 25.4), d = function (v) { return Math.round(v * dpmm); };
     var out = ['^XA', '^CI28', '^PW' + d(t.w), '^LL' + d(t.h), '^LH0,0'];
     withReprint(t).forEach(function (e) {
       if (e.t === 'text') out.push('^FO' + d(e.x) + ',' + d(e.y) + '^A0N,' + d(e.h * 1.35) + ',' + d(e.h * (e.b ? 1.3 : 1.15)) + '^FD' + zplSafe(e.s) + '^FS');
+      else if (e.t === 'logo' || e.t === 'band') {
+        var pk = packed(artwork(e, dpmm)), hex = pk.bytes.map(function (v) { return (v < 16 ? '0' : '') + v.toString(16).toUpperCase(); }).join('');
+        out.push('^FX' + (e.t === 'logo' ? 'RAW LOGO' : 'STATUS ' + zplSafe(e.s)) + '^FS'); // a comment: it prints nothing
+        out.push('^FO' + d(e.x) + ',' + d(e.y) + '^GFA,' + pk.bytes.length + ',' + pk.bytes.length + ',' + pk.bpr + ',' + hex + '^FS');
+      }
       else if (e.t === 'code128') {
         out.push('^FO' + d(e.x) + ',' + d(e.y) + '^BY' + barDots(e, d, dpmm) + '^BCN,' + d(e.h) + ',N,N,N^FD' + zplSafe(e.d) + '^FS');
       } else if (e.t === 'qr') {
@@ -263,18 +459,25 @@
     return out.join('\n') + '\n';
   }
 
+  /* [name, dots per character, dots high, characters it can print] */
+  var TSPL_FONTS = [['1', 8, 12], ['2', 12, 20], ['3', 16, 24], ['4', 24, 32], ['5', 32, 48]];
+  var EPL_FONTS = [['1', 10, 12], ['2', 12, 16], ['3', 14, 20], ['4', 16, 24], ['5', 36, 48, /^[A-Z0-9 .\/-]*$/]];
   function tspl(t, o) {
     var dpmm = Math.round((o.dpi || 203) / 25.4), d = function (v) { return Math.round(v * dpmm); };
     var out = ['SIZE ' + t.w + ' mm,' + t.h + ' mm', 'GAP 2 mm,0 mm', 'DIRECTION 1', 'CLS'];
     withReprint(t).forEach(function (e) {
       if (e.t === 'text') {
-        var mul = clamp(Math.round((e.h * dpmm) / 20), 1, 10);
-        out.push('TEXT ' + d(e.x) + ',' + d(e.y) + ',"3",0,' + mul + ',' + mul + ',"' + quoteSafe(e.s, '\\["]') + '"');
+        // REBRAND-2: font 3 at any length ran a long line off the label or into the QR; the font is now the
+        // largest that fits the width the layout gave it.
+        var rf = resident(TSPL_FONTS, e, dpmm, 8);
+        out.push('TEXT ' + d(e.x) + ',' + d(e.y) + ',"' + rf.f + '",0,' + rf.k + ',' + rf.k + ',"' + quoteSafe(e.s, '\\["]') + '"');
       } else if (e.t === 'code128') {
         var mw = barDots(e, d, dpmm);
         out.push('BARCODE ' + d(e.x) + ',' + d(e.y) + ',"128",' + d(e.h) + ',0,0,' + mw + ',' + mw + ',"' + quoteSafe(e.d, '\\["]') + '"');
       } else if (e.t === 'qr') {
         out.push('QRCODE ' + d(e.x) + ',' + d(e.y) + ',M,' + dots(e.m, dpmm, 10) + ',A,0,"' + quoteSafe(e.d, '\\["]') + '"');
+      } else if (e.t === 'logo' || e.t === 'band') {
+        boxes(artwork(e, dpmm)).forEach(function (b) { out.push('BAR ' + (d(e.x) + b.x) + ',' + (d(e.y) + b.y) + ',' + b.w + ',' + b.h); });
       } else if (e.t === 'line') out.push('BAR ' + d(e.x) + ',' + d(e.y) + ',' + d(e.w) + ',' + Math.max(1, d(e.h)));
     });
     out.push('PRINT ' + (o.copies || 1) + ',1');
@@ -286,8 +489,9 @@
     var out = ['', 'N', 'q' + d(t.w), 'Q' + d(t.h) + ',24'];
     withReprint(t).forEach(function (e) {
       if (e.t === 'text') {
-        var font = e.h * dpmm >= 40 ? 5 : e.h * dpmm >= 24 ? 4 : e.h * dpmm >= 16 ? 3 : 2;
-        out.push('A' + d(e.x) + ',' + d(e.y) + ',0,' + font + ',1,1,N,"' + quoteSafe(e.s, '\\"') + '"');
+        // font 5 holds capitals and digits only: a product name set in it lost its small letters.
+        var rf = resident(EPL_FONTS, e, dpmm, 6);
+        out.push('A' + d(e.x) + ',' + d(e.y) + ',0,' + rf.f + ',' + rf.k + ',' + rf.k + ',N,"' + quoteSafe(e.s, '\\"') + '"');
       } else if (e.t === 'code128') {
         var mw = barDots(e, d, dpmm);
         out.push('B' + d(e.x) + ',' + d(e.y) + ',0,1,' + mw + ',' + mw + ',' + d(e.h) + ',N,"' + quoteSafe(e.d, '\\"') + '"');
@@ -303,6 +507,8 @@
             cI += run - 1;
           }
         });
+      } else if (e.t === 'logo' || e.t === 'band') {
+        boxes(artwork(e, dpmm)).forEach(function (b) { out.push('LO' + (d(e.x) + b.x) + ',' + (d(e.y) + b.y) + ',' + b.w + ',' + b.h); });
       } else if (e.t === 'line') out.push('LO' + d(e.x) + ',' + d(e.y) + ',' + d(e.w) + ',' + Math.max(1, d(e.h)));
     });
     out.push('P' + (o.copies || 1), '');
@@ -330,6 +536,11 @@
           b.push(0x1b, 0x45, e.b ? 1 : 0);
           b.push(0x1d, 0x21, e.h >= 4 ? 0x11 : 0x00);
           b = b.concat(latin1Bytes(e.s.replace(/[\x00-\x1f]/g, ' ')), [0x0a]);
+        } else if (e.t === 'logo' || e.t === 'band') {
+          // GS v 0, a raster image. 48 mm is the printable width of the narrow (58 mm) roll.
+          var wide = Math.min(e.w, 48), pk = packed(artwork({ t: e.t, k: e.k, s: e.s, x: 0, y: 0, w: wide, h: e.t === 'logo' ? e.h * wide / e.w : Math.min(e.h, 10) }, 8)), hi = pk.bytes.length / pk.bpr;
+          b.push(0x1d, 0x76, 0x30, 0x00, pk.bpr & 0xff, pk.bpr >> 8, hi & 0xff, hi >> 8);
+          b = b.concat(pk.bytes, [0x0a]);
         } else if (e.t === 'code128') {
           var data = latin1Bytes('{B' + String(e.d).replace(/[^\x20-\x7e]/g, '?'));
           b.push(0x1d, 0x68, clamp(Math.round(e.h * 8), 24, 255), 0x1d, 0x77, 2, 0x1d, 0x48, 0x02, 0x1d, 0x6b, 0x49, data.length);
@@ -359,13 +570,13 @@
     if (!F) throw new Error('The label PDF font is not loaded: call RaLabel.loadPdfFont() first (web/label-pdf-font.js).');
     return F;
   }
-  /* BRAND-6: the handoff's RAC marks (web/brand-marks.js), loaded beside the font. */
+  /* REBRAND-2: the one brand source (web/brand-marks.js), loaded before this file by the page, the server and the agent. */
   function brandMarks() {
-    var M = typeof RaBrandMarks !== 'undefined' ? RaBrandMarks : (typeof self !== 'undefined' ? self.RaBrandMarks : undefined);
+    var M = brandOrNull();
     if (!M) throw new Error('The brand marks are not loaded (web/brand-marks.js).');
     return M;
   }
-  function loadBrandMarks(src) { // BRAND-6: fetched only by a page that draws the pack wrap
+  function loadBrandMarks(src) { // for a page that did not load it itself
     if (typeof RaBrandMarks !== 'undefined' || (typeof self !== 'undefined' && self.RaBrandMarks)) return Promise.resolve();
     return new Promise(function (ok, bad) {
       var el = document.createElement('script');
@@ -412,9 +623,19 @@
     var F = pdfFont();
     var k = 72 / 25.4, Wp = (t.w * k).toFixed(2), Hp = (t.h * k).toFixed(2), ops = [];
     var Y = function (mm) { return (t.h - mm) * k; };
-    var used = { regular: null, bold: null, mono: null, monoBold: null }, marksUsed = {};
+    var used = { regular: null, bold: null, mono: null, monoBold: null };
     function useGlyphs(fk, gs) { used[fk] = used[fk] || {}; gs.forEach(function (g) { used[fk][g[0]] = g[1]; }); }
     var P = function (v) { return (v * k).toFixed(2); };
+    function pathOps(segs) { // PDF has no quadratic curve: each becomes the cubic that is the same curve
+      var out = [], x = 0, y = 0, pt = function (a, b) { return (a * k).toFixed(3) + ' ' + Y(b).toFixed(3); };
+      segs.forEach(function (q) {
+        if (q[0] === 'Z') { out.push('h'); return; }
+        if (q[0] === 'Q') { out.push(pt(x + 2 / 3 * (q[1] - x), y + 2 / 3 * (q[2] - y)) + ' ' + pt(q[3] + 2 / 3 * (q[1] - q[3]), q[4] + 2 / 3 * (q[2] - q[4])) + ' ' + pt(q[3], q[4]) + ' c'); x = q[3]; y = q[4]; return; }
+        out.push(pt(q[1], q[2]) + (q[0] === 'M' ? ' m' : ' l')); x = q[1]; y = q[2];
+      });
+      return out.join(' ');
+    }
+    function mix(a, b, f) { var h = function (c, i) { return parseInt(c.slice(1 + i * 2, 3 + i * 2), 16) / 255; }; return [0, 1, 2].map(function (i) { return (h(a, i) * f + h(b, i) * (1 - f)).toFixed(3); }).join(' '); }
     withReprint(t).forEach(function (e) {
       var col = e.c && e.c !== '#000000' ? rgbOp(e.c) : null;
       if (col) ops.push('q ' + col + ' rg ' + col + ' RG');
@@ -445,11 +666,12 @@
         ops.push(P(e.x) + ' ' + Y(e.y + e.h).toFixed(2) + ' ' + P(e.w) + ' ' + P(e.h) + ' re f');
       } else if (e.t === 'path') { // SHELL-FLUKE-7: several rings, even-odd (the mark's gaps stay open)
         ops.push(e.rings.map(function (r) { return r.map(function (p, i) { return P(p[0]) + ' ' + Y(p[1]).toFixed(2) + (i ? ' l' : ' m'); }).join(' ') + ' h'; }).join(' ') + ' f*');
-      } else if (e.t === 'mark') { // BRAND-6: the handoff mark's 1-bit stencil, painted in the current fill colour
-        var MK = brandMarks()[e.m];
-        if (!MK) throw new Error('Unknown brand mark "' + e.m + '".');
-        if (!marksUsed[e.m]) marksUsed[e.m] = 'Mk' + (Object.keys(marksUsed).length + 1);
-        ops.push('q ' + P(e.w) + ' 0 0 ' + P(e.h) + ' ' + P(e.x) + ' ' + Y(e.y + e.h).toFixed(2) + ' cm /' + marksUsed[e.m] + ' Do Q');
+      } else if (e.t === 'logo') { // REBRAND-2: the kit's outlines, in the current fill colour
+        var lg = brandMarks().logo(e.x, e.y, e.w, e.v);
+        ops.push(pathOps(lg.segs) + ' f');
+        if (lg.ripple) ops.push('q ' + pathOps(lg.dot) + ' W n ' + mix(e.bg || '#FFFFFF', e.c || '#000000', 0.38) + ' RG ' + (lg.sw * k).toFixed(3) + ' w ' + pathOps(lg.ripple) + ' S Q');
+      } else if (e.t === 'band') {
+        ops.push('q'); brandMarks().band(e.k, e.s, e.x, e.y, e.w, e.h).forEach(function (ly) { ops.push((ly.ink ? '0 0 0' : '1 1 1') + ' rg ' + pathOps(ly.segs) + ' f'); }); ops.push('Q');
       } else if (e.t === 'poly') {
         ops.push(e.pts.map(function (p, i) { return P(p[0]) + ' ' + Y(p[1]).toFixed(2) + (i ? ' l' : ' m'); }).join(' ') + ' h f');
       } else if (e.t === 'circle') {
@@ -497,12 +719,7 @@
       objs.push('<< /Length ' + cmap.length + ' >>\nstream\n' + cmap + '\nendstream');
       fontRefs.push('/' + FONT_TAG[fk] + ' ' + n + ' 0 R');
     });
-    var xRefs = Object.keys(marksUsed).map(function (m) { // BRAND-6: one /ImageMask per mark used
-      var MK = brandMarks()[m], bits = b64ToLatin1(MK.bits);
-      objs.push('<< /Type /XObject /Subtype /Image /Width ' + MK.w + ' /Height ' + MK.h + ' /ImageMask true /BitsPerComponent 1 /Decode [1 0] /Length ' + bits.length + ' >>\nstream\n' + bits + '\nendstream');
-      return '/' + marksUsed[m] + ' ' + objs.length + ' 0 R';
-    });
-    objs[2] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + Wp + ' ' + Hp + '] /Resources << /Font << ' + fontRefs.join(' ') + ' >>' + (xRefs.length ? ' /XObject << ' + xRefs.join(' ') + ' >>' : '') + ' >> /Contents 4 0 R >>';
+    objs[2] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + Wp + ' ' + Hp + '] /Resources << /Font << ' + fontRefs.join(' ') + ' >> >> /Contents 4 0 R >>';
     var s = '%PDF-1.4\n', offs = [];
     objs.forEach(function (o, i) { offs.push(s.length); s += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
     var xref = s.length;
@@ -522,7 +739,7 @@
   function html(t) {
     var parts = ['<div class="ra-label" style="position:relative;box-sizing:border-box;width:' + t.w + 'mm;height:' + t.h + 'mm;background:#fff;color:#000;font-family:Manrope,system-ui,sans-serif;overflow:hidden;page-break-after:always">'];
     withReprint(t).forEach(function (e) {
-      if (e.t === 'text') parts.push('<div style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;font-size:' + r2(e.h * TEXT_EM) + 'mm;line-height:1;white-space:nowrap;font-weight:' + (e.b ? 700 : 400) + (e.mono || RAC_CODE_RE.test(e.s) ? ';font-family:\'JetBrains Mono\',ui-monospace,monospace' : '') + '">' + esc(e.s) + '</div>');
+      if (e.t === 'text') parts.push('<div style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;font-size:' + r2(e.h * TEXT_EM) + 'mm;line-height:1;white-space:nowrap;font-weight:' + (e.b ? 700 : 400) + (e.c ? ';color:' + e.c : '') + (e.a === 'r' ? ';text-align:right' : '') + (e.mono || RAC_CODE_RE.test(e.s) ? ';font-family:\'JetBrains Mono\',ui-monospace,monospace' : '') + '">' + esc(e.s) + '</div>');
       else if (e.t === 'code128') {
         var cb = code128Bars(e.d), rects = cb.bars.map(function (b) { return '<rect x="' + b[0] + '" y="0" width="' + b[1] + '" height="10"/>'; }).join('');
         parts.push('<svg style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;height:' + e.h + 'mm" viewBox="0 0 ' + cb.modules + ' 10" preserveAspectRatio="none" shape-rendering="crispEdges" data-code128="' + esc(e.d) + '" aria-label="Code 128 ' + esc(e.d) + '">' + rects + '</svg>');
@@ -530,7 +747,10 @@
         var M = qrMatrix(e.d), cells = [];
         M.forEach(function (row, r) { row.forEach(function (dk, cI) { if (dk) cells.push('<rect x="' + cI + '" y="' + r + '" width="1" height="1"/>'); }); });
         parts.push('<svg style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;height:' + e.h + 'mm" viewBox="0 0 ' + M.length + ' ' + M.length + '" shape-rendering="crispEdges" data-qr="' + esc(e.d) + '" aria-label="QR ' + esc(e.d) + '">' + cells.join('') + '</svg>');
-      } else if (e.t === 'line') parts.push('<div style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;height:' + e.h + 'mm;background:#000"></div>');
+      } else if (e.t === 'line') parts.push('<div style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;height:' + e.h + 'mm;background:' + (e.c || '#000') + '"></div>');
+      else if (e.t === 'logo') parts.push(brandMarks().logoHtml(e.w, { colour: e.c, variant: e.v, style: 'position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm' }));
+      else if (e.t === 'band') parts.push('<svg data-status="' + esc(e.s) + '" role="img" aria-label="' + esc(e.s) + '" viewBox="0 0 ' + e.w + ' ' + e.h + '" style="position:absolute;left:' + e.x + 'mm;top:' + e.y + 'mm;width:' + e.w + 'mm;height:' + e.h + 'mm">' +
+        brandMarks().band(e.k, e.s, 0, 0, e.w, e.h).map(function (ly) { return '<path d="' + brandMarks().dOf(ly.segs) + '" fill="' + (ly.ink ? '#000' : '#fff') + '"/>'; }).join('') + '</svg>');
     });
     parts.push('</div>');
     return parts.join('');
@@ -564,6 +784,12 @@
     return { code128: true, widthMm: r2(pick.w), html: '<span class="ra-codes" style="display:inline-flex;align-items:center;background:#fff;color:#000">' + bar + qr + '</span>' };
   }
 
+  /** REBRAND-2: the logo for a browser label that lays itself out, solid black, never under the readable width. */
+  function brandHtml(wMm, style) {
+    var B = brandOrNull();
+    return B ? B.logoHtml(Math.max(wMm || 0, B.LOGO_MIN_W), { style: style }) : '<b class="raw-logo" style="font-size:2mm;' + (style || '') + '">Research-led Aroma Works</b>';
+  }
+
   /** template -> { language, encoding: 'utf8' | 'base64', body } */
   function render(t, language, opts) {
     var o = opts || {};
@@ -577,5 +803,5 @@
     return { language: language, encoding: 'utf8', body: html(t) };
   }
 
-  return { TEXT_EM: TEXT_EM, SIZES: SIZES, LANGUAGES: LANGUAGES, CODE128: CODE128, code128Values: code128Values, code128Bars: code128Bars, qrMatrix: qrMatrix, codesHtml: codesHtml, build: build, render: render, loadPdfFont: loadPdfFont, loadBrandMarks: loadBrandMarks };
+  return { TEXT_EM: TEXT_EM, SIZES: SIZES, LANGUAGES: LANGUAGES, CODE128: CODE128, code128Values: code128Values, code128Bars: code128Bars, qrMatrix: qrMatrix, codesHtml: codesHtml, brandHtml: brandHtml, build: build, render: render, loadPdfFont: loadPdfFont, loadBrandMarks: loadBrandMarks };
 });
