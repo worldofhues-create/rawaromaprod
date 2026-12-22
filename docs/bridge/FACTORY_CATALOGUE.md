@@ -45,7 +45,7 @@ Factory setup → "Set up factory catalogue", and by a background sync every 10 
 {
   "tenantId": "uuid",          // ALEMBIC tenant; RawProd refuses 403 unless it equals ALEMBIC_ASSERTION_TENANT_ID
   "subject":  "uuid|null",     // ALEMBIC staff_user.id who pressed the button (audit only, never authority)
-  "op":       "upsert",        // or "status" (items: [])
+  "op":       "upsert",        // or "status", "links", "held" (items: [])
   "items": [ {                 // 1..200 per call
     "alembic_sku_id": "uuid",                   // the key: RawProd upserts on it
     "sku_code": "ALTHAIR",                      // == factory SKU code == product_code == material_code (≤ 50 chars)
@@ -82,6 +82,21 @@ Response (inside RawProd's `{data}` envelope):
 ```
 
 `op: "status"` answers `{ "ok": true, "status": <the checklist counts below> }`.
+
+`op: "links"` with `"codes": ["ALTHAIR", …]` (1 to 200 factory SKU codes, 50 characters each) answers one
+row per code asked, words from a fixed list and nothing else (never a recipe's name or code, a material or
+a percentage):
+
+```jsonc
+{ "ok": true, "links": [ { "sku_code": "ALTHAIR",
+    "held": true,              // the product and its SKU exist and are in use
+    "recipe": "approved",      // none | linked | approved | null (the Vault did not answer or could not tell);
+                               // an approved recipe with an ingredient no longer in use is "linked"
+    "packing": "listed",       // none | listed (every pack has its list)
+    "quality": "approved" } ] } // none | drafted | approved
+```
+
+`op: "held"` answers `{ "ok": true, "held_codes": ["ALTHAIR", …] }`: the bulk SKU codes in use, not pack SKUs.
 
 Errors: 401 `unauthenticated` (bad/missing signature, stale, replayed, connector off), 400
 `bad_request` + `problems`, 403 `wrong_tenant`.

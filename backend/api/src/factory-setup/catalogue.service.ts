@@ -12,6 +12,8 @@
  *                nothing else; a product or material that already exists under the same code (made
  *                by hand before the bridge) is LINKED, not duplicated and not rewritten.
  *   op 'status'  the setup counts ALEMBIC's Admin summary card shows.
+ *   op 'links'   per code asked, how far that product has come here (product-links.service.ts).
+ *   op 'held'    the codes of the products the factory holds in use.
  *
  * The material and alias are written with the same outbox events MaterialService records
  * (`masterdata.material.created`, `masterdata.alias.created`), so every consumer — the Vault's
@@ -28,6 +30,7 @@ import { BRIDGE_DB, type BridgeDb } from '../bridge/bridge.tokens.js';
 import { verifySignedBridgeRequest } from '../bridge/signed-request.js';
 import { PickLightService } from '../shelf/pick-light.service.js';
 import { floorCodeFor, itemProblems, massPacks, packSkuCode, requestProblems, type CatalogueItem, type CatalogueRequest } from './catalogue.contract.js';
+import { ProductLinksService, type ProductLinkAnswer } from './product-links.service.js';
 import { SetupStatusService } from './setup-status.service.js';
 
 export interface ItemResult {
@@ -42,7 +45,7 @@ export interface ItemResult {
 }
 
 export type CatalogueCallResult =
-  | { status: 200; body: { ok: true; results?: ItemResult[]; status?: unknown } }
+  | { status: 200; body: { ok: true; results?: ItemResult[]; status?: unknown; links?: ProductLinkAnswer[]; held_codes?: string[] } }
   | { status: 400 | 401 | 403; body: { ok: false; reason: string; problems?: string[] } };
 
 const SYSTEM_ACTOR = 'alembic-catalogue-sync';
@@ -55,6 +58,7 @@ export class FactoryCatalogueService {
     @Inject(ConfigService) private readonly config: Pick<ConfigService, 'get'>,
     private readonly lights: PickLightService,
     private readonly status: SetupStatusService,
+    private readonly links: ProductLinksService,
   ) {}
 
   async handle(rawBody: string, signature: string | null, timestamp: string | null, nonce: string | null): Promise<CatalogueCallResult> {
@@ -73,6 +77,8 @@ export class FactoryCatalogueService {
       return { status: 403, body: { ok: false, reason: 'wrong_tenant' } };
     }
     if (req.op === 'status') return { status: 200, body: { ok: true, status: await this.status.counts() } };
+    if (req.op === 'held') return { status: 200, body: { ok: true, held_codes: await this.links.heldCodes() } };
+    if (req.op === 'links') return { status: 200, body: { ok: true, links: await this.links.links(req.codes ?? []) } };
 
     const actor = await this.actorFor(req.subject ?? null);
     const results: ItemResult[] = [];

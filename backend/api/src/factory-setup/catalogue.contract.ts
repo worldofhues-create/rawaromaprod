@@ -9,8 +9,9 @@
  *   { tenantId: <ALEMBIC tenant uuid — must equal this box's ALEMBIC_ASSERTION_TENANT_ID>,
  *     subject:  <ALEMBIC staff uuid | null — who pressed the button; matched to a RawProd user
  *                through user_master.alembic_subject for the audit row only, never authority>,
- *     op:       'upsert' | 'status',
- *     items:    CatalogueItem[]  (upsert: 1..200; status: []) }
+ *     op:       'upsert' | 'status' | 'links' | 'held',
+ *     items:    CatalogueItem[]  (upsert: 1..200; the others: []),
+ *     codes:    string[]         (links only: 1..200 factory SKU codes) }
  *
  * One CatalogueItem per ALEMBIC SKU — see docs/bridge/FACTORY_CATALOGUE.md for every field. The
  * factory SKU code IS the ALEMBIC SKU code: requirements name it (`mapped_sku`) and
@@ -62,17 +63,23 @@ export interface CatalogueItem {
   on_hand_kg: number;
 }
 
+export const OPS = ['upsert', 'status', 'links', 'held'] as const;
+
 export interface CatalogueRequest {
   tenantId: string;
   subject: string | null;
-  op: 'upsert' | 'status';
+  op: (typeof OPS)[number];
   items: CatalogueItem[];
+  /** op 'links' only: the factory SKU codes asked about. */
+  codes?: string[];
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A code the factory can hold (varchar 50) and print on a label. */
 const CODE = /^[\x21-\x7e]+(?: [\x21-\x7e]+)*$/;
 export const MAX_ITEMS = 200;
+/** Codes in one 'links' question (RAW OS asks in batches of this size). */
+export const MAX_CODES = 200;
 
 const str = (v: unknown, max: number): v is string => typeof v === 'string' && v.trim() !== '' && v.length <= max;
 const optStr = (v: unknown, max: number): boolean => v === null || v === undefined || (typeof v === 'string' && v.length <= max);
@@ -143,8 +150,10 @@ export function requestProblems(raw: unknown): string[] {
   const out: string[] = [];
   if (typeof r.tenantId !== 'string' || !UUID.test(r.tenantId)) out.push('tenantId');
   if (!(r.subject === null || r.subject === undefined || (typeof r.subject === 'string' && UUID.test(r.subject)))) out.push('subject');
-  if (r.op !== 'upsert' && r.op !== 'status') out.push('op');
-  if (!Array.isArray(r.items) || r.items.length > MAX_ITEMS || (r.op === 'upsert' && r.items.length === 0)) out.push('items');
+  if (!(OPS as readonly unknown[]).includes(r.op)) out.push('op');
+  if (!Array.isArray(r.items) || r.items.length > MAX_ITEMS || (r.op === 'upsert' && r.items.length === 0)
+    || ((r.op === 'links' || r.op === 'held') && r.items.length > 0)) out.push('items');
+  if (r.op === 'links' && !(Array.isArray(r.codes) && r.codes.length >= 1 && r.codes.length <= MAX_CODES && r.codes.every((c) => str(c, 50)))) out.push('codes');
   return out;
 }
 

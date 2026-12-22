@@ -10,11 +10,12 @@ import { FactorySetupController } from './factory-setup.controller.js';
 import { FactoryCatalogueService } from './catalogue.service.js';
 import { FactorySetupService } from './setup.service.js';
 import { SetupStatusService } from './setup-status.service.js';
+import { ProductLinksService } from './product-links.service.js';
 import { AlembicDraftsClient } from './alembic-drafts.client.js';
 
 @Module({
   imports: [ShelfModule],
   controllers: [FactorySetupController],
-  providers: [FactoryCatalogueService, FactorySetupService, SetupStatusService, AlembicDraftsClient],
+  providers: [FactoryCatalogueService, ProductLinksService, FactorySetupService, SetupStatusService, AlembicDraftsClient],
 })
 export class FactorySetupModule {}

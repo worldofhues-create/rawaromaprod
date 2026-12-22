@@ -29,6 +29,7 @@ import { sealSecret } from '../bridge/secret-box.js';
 import { signBody } from '../bridge/signing.js';
 import { shelfDb } from '../shelf/shelf.tokens.js';
 import { PickLightService } from '../shelf/pick-light.service.js';
+import { ProductLinksService } from '../factory-setup/product-links.service.js';
 import { FactoryCatalogueService, type ItemResult } from '../factory-setup/catalogue.service.js';
 import { SetupStatusService } from '../factory-setup/setup-status.service.js';
 import type { CatalogueItem } from '../factory-setup/catalogue.contract.js';
@@ -88,7 +89,7 @@ before(async () => {
   lights = new PickLightService(shelfDb(sql));
   status = new SetupStatusService(sql, vault as never);
   const config = { get: (k: string) => (k === 'ALEMBIC_ASSERTION_TENANT_ID' ? TENANT : undefined) } as never;
-  catalogue = new FactoryCatalogueService(sql, bridgeDb(), config, lights, status);
+  catalogue = new FactoryCatalogueService(sql, bridgeDb(), config, lights, status, new ProductLinksService(sql));
   const db = drizzle(sql);
   svc = new FormulaSetupService(db as never, principals as never, vault as never, new CatalogueProductKindSource(db as never));
 });

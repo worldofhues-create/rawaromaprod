@@ -28,6 +28,7 @@ import { shelfDb } from '../shelf/shelf.tokens.js';
 import { ShelfLayoutService } from '../shelf/shelf-layout.service.js';
 import { PickLightService } from '../shelf/pick-light.service.js';
 import { FactoryCatalogueService, type ItemResult } from '../factory-setup/catalogue.service.js';
+import { ProductLinksService } from '../factory-setup/product-links.service.js';
 import { SetupStatusService } from '../factory-setup/setup-status.service.js';
 import { FactorySetupService } from '../factory-setup/setup.service.js';
 import { AlembicDraftsClient } from '../factory-setup/alembic-drafts.client.js';
@@ -77,7 +78,7 @@ before(async () => {
   coa = new CoaService(productionDb());
   status = new SetupStatusService(sql);
   const config = { get: (k: string) => (k === 'ALEMBIC_ASSERTION_TENANT_ID' ? TENANT : undefined) } as never;
-  catalogue = new FactoryCatalogueService(sql, bridgeDb(), config, lights, status);
+  catalogue = new FactoryCatalogueService(sql, bridgeDb(), config, lights, status, new ProductLinksService(sql));
   setup = new FactorySetupService(sql, coa, layout, new AlembicDraftsClient(bridgeDb(), config, fakeFetch));
 });
 
