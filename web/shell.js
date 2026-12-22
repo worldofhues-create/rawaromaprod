@@ -1769,27 +1769,20 @@
     }
     function open(extra) {
       var w = window.open('', '_blank', 'width=820,height=920'); if (!w) { toast('Allow pop-ups to print.', 'bad'); return; }
-      var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + docTitle + '</title><style>' +
-        'body{font-family:Manrope, system-ui, sans-serif;color:#141413;padding:40px;max-width:720px;margin:auto}' +
-        'h1{font-size:14px;letter-spacing:.16em;color:#141413;margin:0;font-weight:600}h2{font-size:20px;margin:4px 0}.sub{color:#66665E;font-size:12px}' +
-        'hr{border:none;border-top:2px solid #E6E6E3;margin:14px 0}table{width:100%;border-collapse:collapse;margin-top:8px}' +
-        'td{padding:7px 10px;border-bottom:1px solid #E6E6E3;font-size:13px}.k{color:#66665E;width:42%;font-weight:600}.v{font-weight:700}' +
-        '.sec{margin-top:20px;font-size:11px;letter-spacing:.1em;color:#66665E;font-weight:800}' +
-        '.sign{margin-top:56px;display:flex;justify-content:space-between}.sign div{border-top:1px solid #D6D6D2;padding-top:6px;font-size:12px;color:#66665E;width:210px;text-align:center}' +
-        '@media print{.noprint{display:none}}</style></head><body>' +
-        '<h1>Research-led Aroma Works</h1><hr>' +
-        '<h2>' + docTitle + '</h2><div class="sub">Generated ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + '</div>' +
+      // REBRAND-2: the house document, from the one brand source (web/brand-marks.js).
+      // The number top right is the record's own; a record with none prints none.
+      var B = window.RaBrandMarks, number = ['poNumber', 'grnNumber', 'soNumber', 'batchNumber'].map(function (k) { return row[k]; }).filter(Boolean)[0];
+      var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/ui-contract/fonts/type.css"><title>' + docTitle + '</title><style>' + B.docCss() + '</style></head><body>' +
+        B.docHead({ title: docTitle, number: number, sub: 'Generated ' + new Date().toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }) +
         '<table>' + rowsHtml(row) + '</table>' + (extra || '') +
-        '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div>' +
-        '<div class="noprint" style="margin-top:30px;text-align:center"><button onclick="window.print()" style="padding:10px 26px;background:#E9F260;color:#141413;border:none;border-radius:10px;font-weight:600;cursor:pointer;font-size:14px">Print</button></div>' +
-        '</body></html>';
+        '<div class="sign"><div>Prepared by</div><div>Authorised signatory</div></div>' + B.docFoot() + B.printButton() + '</body></html>';
       w.document.write(html); w.document.close();
     }
     // CoA: enrich with the inspection's test-result rows.
     if (endpoint === '/v1/qc-inspections') {
       // Every page: the newest 100 of the whole table dropped an older lot's readings. A failed read
       // prints a warning, never a certificate that looks complete without its results.
-      var noResults = '<div class="sec">TEST RESULTS</div><p style="color:#9A3A2A;font-weight:700">Test results could not be loaded. Do not issue this certificate; print it again.</p>';
+      var noResults = '<div class="sec">TEST RESULTS</div><p style="font-weight:700">Test results could not be loaded. Do not issue this certificate; print it again.</p>';
       fkRows('/v1/qc-result-details').then(function (fr) {
         if (fr.error) { open(noResults); return; }
         var mine = fr.rows.filter(function (x) { return x.qcInspectionId === row.qcInspectionId; });

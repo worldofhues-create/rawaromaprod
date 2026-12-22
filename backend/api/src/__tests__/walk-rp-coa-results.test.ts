@@ -18,12 +18,13 @@ const js = readFileSync(join(root, 'web/shell.js'), 'utf8');
 const fkS = js.indexOf('  async function fkRows('), fkE = js.indexOf('\n  }\n', fkS) + 4;
 const s = js.indexOf('  function printDoc('), e = js.indexOf('\n  }\n', s) + 4;
 
+const brand: { RaBrandMarks?: unknown } = {}; vm.runInNewContext(readFileSync(join(root, 'web/brand-marks.js'), 'utf8'), brand); // REBRAND-2: the page's header and footer
 function print(pages: Array<{ status: number; json?: unknown } | Error>) {
   let i = 0, written = '';
   const w = { document: { write: (h: string) => { written += h; }, close() {} } };
   const ctx: Record<string, unknown> = {
     tunnel: async () => { const p = pages[Math.min(i++, pages.length - 1)]!; if (p instanceof Error) throw p; return p; },
-    window: { open: () => w }, toast() {}, PRINTABLE: {}, HIDE: {}, sensitive: () => false, isUuid: () => false, isStamp: () => false,
+    window: { open: () => w, RaBrandMarks: brand.RaBrandMarks }, toast() {}, PRINTABLE: {}, HIDE: {}, sensitive: () => false, isUuid: () => false, isStamp: () => false,
     fmtStamp: (_k: string, v: unknown) => v, label: (k: string) => k, escHtml: (x: string) => String(x),
   };
   vm.createContext(ctx);

@@ -15,15 +15,16 @@ const read = (p: string) => readFileSync(join(ROOT, p), 'utf8');
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const ctx: any = {};
 vm.createContext(ctx);
+vm.runInContext(read('web/brand-marks.js'), ctx); // REBRAND-2: the header, footer and company details
 vm.runInContext(read('web/doc-format.js'), ctx);
 const F = ctx.RaDocFormat;
 const NOF = 'Not on file';
 const row = (documentType: string, extra = {}) => ({ title: 'Aventus', documentType, entityType: 'vendor', version: 1, issueDate: '2026-10-30', expiryDate: '2026-11-30', status: 'ACTIVE', ...extra });
 
-test('both IFRA types print as a statement of conformity, never as certified', () => {
+test('both IFRA types print as a conformity declaration, never as certified', () => {
   for (const t of ['IFRA Certificate', 'IFRA Conformity Certificate']) {
     const h = F.render(row(t), null);
-    assert.match(h, /IFRA Statement of Conformity/);
+    assert.match(h, /<h1>IFRA conformity declaration<\/h1>/);
     assert.doesNotMatch(h, /certifi/i, t);
   }
 });

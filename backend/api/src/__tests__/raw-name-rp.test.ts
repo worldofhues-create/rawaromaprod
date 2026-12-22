@@ -37,7 +37,7 @@ test('RAW-NAME: the top bars, sign-in cards and welcome name Research-led Aroma 
   assert.match(plat, /'RawProd', h\('i', \{\}, \['·'\]\), 'Research-led Aroma Works'/);
   for (const s of [shell, plat, vault]) assert.match(s, /RAW OS sign-in/);
   assert.match(read('web/rac-preload.js'), /'Research-led Aroma Works'/);
-  assert.match(read('web/doc-format.js'), /name: 'Research-led Aroma Works'/);
+  assert.match(read('web/brand-marks.js'), /name: 'Research-led Aroma Works'/); // REBRAND-2: doc-format.js reads it from the one brand source
 });
 
 const BACKEND = ['backend/backend-kernel/src/decorators/no-relay.decorator.ts', 'backend/api/src/notify/email-notifier.service.ts',
@@ -94,7 +94,7 @@ test('RAW-NAME bridge crossing: the pack wrap takes a RAW code (was refused) and
   assert.ok(!codes(FULL).includes('code'), 'a RAW product code is a house code');
   const m = SF.compose(FULL).model;
   assert.equal(m.codeHead, 'RAW 27');
-  assert.equal(SF.smallContent(SF.compose(FULL), { mode: 'production' }).brand, 'RAW', 'a new small pack label is RAW');
+  assert.equal(SF.smallContent(SF.compose(FULL), { mode: 'production' }).brand, 'RESEARCH-LED AROMA WORKS', 'the house brand, which prints as the RAW logo (REBRAND-2)');
   assert.ok(!codes({ ...FULL, productCode: 'RAC 27 / 1150', variantCode: 'RAC 27 / 1150 / 1K / ALIKE' }).includes('code'));
   assert.equal(SF.compose({ ...FULL, productCode: 'RAC 27 / 1150', variantCode: 'RAC 27 / 1150 / 1K / ALIKE' }).model.codeHead, 'RAC 27');
   /* RP-J (RAW-NAME): RawProd still holds RAC product codes, and after RAW OS migration 2080 it is sent the RAW
