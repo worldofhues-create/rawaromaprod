@@ -579,3 +579,32 @@ export function parseBatchRestStarted(raw: unknown): { ok: true; record: BatchRe
   return { ok: true, record: { batchNo: batchNo!, oilBatchRef: oilBatchRef!, startedAt: r.started_at as string, requiredDays: r.required_days as number,
     ruleDays: r.rule_days as number, ruleVersion: r.rule_version as number, releaseDueAt: r.release_due_at as string } };
 }
+
+/* ── FOUR-STATIONS: the four stations before Compound ───────────────────────────────────────
+ *
+ * The buyer's order page draws ten stations and the first four read "No record for this station" on
+ * every order: the factory recorded them and never said so. `production.station.reached` says that
+ * Receive, Test, Pick or Verify was done for the batch made for one production request, and when.
+ * The payload is those two fields; any other key is refused, so a lot, a material, a supplier, a
+ * quantity or a person can never arrive with it (D-1). The order it is about is the envelope's
+ * correlation id, as on `batch.rest.started`. */
+
+export const STATION_REACHED = "production.station.reached" as const;
+export const EARLY_STATIONS = ["receive", "test", "pick", "verify"] as const;
+export type EarlyStation = (typeof EARLY_STATIONS)[number];
+
+export interface StationReached {
+  readonly station: EarlyStation;
+  readonly at: string;
+}
+
+/** Structural validation of a `production.station.reached` payload. Unknown keys are refused. */
+export function parseStationReached(raw: unknown): { ok: true; record: StationReached } | { ok: false; problems: string[] } {
+  const r = (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  const problems: string[] = [];
+  for (const k of Object.keys(r)) if (k !== "station" && k !== "at") problems.push(`unexpected field ${k}`);
+  if (!(EARLY_STATIONS as readonly unknown[]).includes(r.station)) problems.push(`station must be one of ${EARLY_STATIONS.join(", ")}`);
+  if (!ISO_INSTANT(r.at)) problems.push("at must be a timestamp");
+  if (problems.length) return { ok: false, problems };
+  return { ok: true, record: { station: r.station as EarlyStation, at: r.at as string } };
+}

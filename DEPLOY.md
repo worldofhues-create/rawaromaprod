@@ -13,7 +13,8 @@ static-file serving nginx would otherwise need — start from `infra/aws/DEPLOY_
 
 `RAWPROD_BRIDGE_SEND` (api and worker environment; default unset = off) turns on bridge types RAC OS has built
 but may not have deployed: `ProductionRequirementBlocked`, `ProductionRequirementUnblocked`, `ProductionEtaChanged`,
-`procurement.debit_note.raised`, `procurement.vendor_credit.qc_rejected`. Value `all`, or a comma list of those
+`procurement.debit_note.raised`, `procurement.vendor_credit.qc_rejected`, `production.station.reached` (FOUR-STATIONS:
+needs the RAW OS release with migration 2300; stations done while it was off are sent on the first minute after). Value `all`, or a comma list of those
 names. Set it only once the RAC OS release that accepts them (alembic lane/p1-f) is live in production, then
 restart both services. Details and payloads: `docs/bridge/EVENT_CONTRACT.md` (BR-3, BR-4, BR-5 section).
 

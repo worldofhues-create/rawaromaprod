@@ -76,6 +76,9 @@ const ALEMBIC_INBOUND_EVENT_TYPES = [
   // queues them only when RAWPROD_BRIDGE_SEND turns them on (backend-kernel events/bridge-gate.ts).
   'ProductionRequirementBlocked', 'ProductionRequirementUnblocked', 'ProductionEtaChanged',
   'procurement.debit_note.raised', 'procurement.vendor_credit.qc_rejected',
+  // FOUR-STATIONS: alembic lane/four-stations packages/domain/src/bridge/envelope.ts INBOUND_EVENT_TYPES (migration 2300).
+  // NOT DEPLOYED on RAC OS yet: gated with the five above.
+  'production.station.reached',
 ];
 const ALEMBIC_RAWPROD_FACT_KINDS = [
   'production_requirement_status', 'material_availability', 'po_status', 'grn_status', 'qc_status', 'fg_atp', 'dispatch_status',

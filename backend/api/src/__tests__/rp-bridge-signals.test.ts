@@ -59,9 +59,9 @@ after(async () => { delete process.env[BRIDGE_SEND_ENV]; await closeTestClient()
 
 /* ── the gate ─────────────────────────────────────────────────────────────────────────────────────── */
 
-test('gate: the five types are off with no setting, on by name or by "all"; a type RAC OS already accepts is never gated', () => {
+test('gate: the six types are off with no setting, on by name or by "all"; a type RAC OS already accepts is never gated', () => {
   assert.deepEqual([...BRIDGE_TYPES_AWAITING_RAC_OS].sort(), ['ProductionEtaChanged', 'ProductionRequirementBlocked', 'ProductionRequirementUnblocked',
-    'procurement.debit_note.raised', 'procurement.vendor_credit.qc_rejected']);
+    'procurement.debit_note.raised', 'procurement.vendor_credit.qc_rejected', 'production.station.reached' /* FOUR-STATIONS */]);
   for (const t of BRIDGE_TYPES_AWAITING_RAC_OS) {
     assert.equal(bridgeSendOn(t, {}), false);
     assert.equal(bridgeSendOn(t, { [BRIDGE_SEND_ENV]: 'all' }), true);

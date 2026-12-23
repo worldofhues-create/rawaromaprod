@@ -143,6 +143,9 @@ export const OUTBOUND_TO_ALEMBIC = [
   'ProductionEtaChanged',
   'procurement.debit_note.raised',
   'procurement.vendor_credit.qc_rejected',
+  // FOUR-STATIONS: Receive, Test, Pick or Verify was done for the batch made for a requirement: the station and
+  // its time only (aggregate `production_station`). backend-kernel events/station-facts.ts. GATED as the five above.
+  'production.station.reached',
 ] as const;
 export type OutboundToAlembic = (typeof OUTBOUND_TO_ALEMBIC)[number];
 

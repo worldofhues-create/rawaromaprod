@@ -25,6 +25,7 @@ export const BRIDGE_TYPES_AWAITING_RAC_OS: readonly string[] = [
   'ProductionEtaChanged',
   'procurement.debit_note.raised',
   'procurement.vendor_credit.qc_rejected',
+  'production.station.reached', // FOUR-STATIONS: RAC OS lane/four-stations (migration 2300)
 ];
 
 /** Whether a bridge event of `type` may be queued now. */

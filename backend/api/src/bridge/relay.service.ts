@@ -187,7 +187,9 @@ export class BridgeRelayService implements OnModuleDestroy {
           : ev.type === bridgeContracts.PRODUCT_MATERIAL_CHANGED ? bridgeContracts.MATERIAL_CHANGE_AGGREGATE_TYPE
           // PROM-6: the rules state is about the factory's rules; a rest begun is about one maceration run.
           : ev.type === bridgeContracts.FACTORY_RULES_STATE ? bridgeContracts.FACTORY_RULES_AGGREGATE_TYPE
-          : ev.type === bridgeContracts.BATCH_REST_STARTED ? bridgeContracts.BATCH_REST_AGGREGATE_TYPE : undefined);
+          : ev.type === bridgeContracts.BATCH_REST_STARTED ? bridgeContracts.BATCH_REST_AGGREGATE_TYPE
+          // FOUR-STATIONS: one early station of one requirement's batch, its own aggregate.
+          : ev.type === bridgeContracts.STATION_REACHED ? bridgeContracts.STATION_AGGREGATE_TYPE : undefined);
       const aggregateType = complianceType ?? (ev.type.startsWith('SalesOrder') ? 'sales_order'
         // ALEMBIC Books phase 2: payables facts name their own aggregate.
         : ev.type.startsWith('procurement.po.') ? 'purchase_order'

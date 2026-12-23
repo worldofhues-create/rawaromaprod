@@ -89,6 +89,7 @@ export {
   REQUIREMENT_BLOCKED, REQUIREMENT_UNBLOCKED, REQUIREMENT_ETA_CHANGED, REQUIREMENT_SIGNAL_TYPES, FACTORY_BLOCK_CODES,
   markRequirementBlocked, emitRequirementUnblocked, noteRequirementEta, dayDiff, type FactoryBlockCode, type EtaBasis,
 } from './requirement-signals.js';
+export { emitStationFacts } from './station-facts.js'; // FOUR-STATIONS
 // PROM-3 / PROM-6: one batch's process record, as ALEMBIC is told it.
 export { qcPromiseBlockOf, restRecordOf, fgPromiseBlockOf } from './lot-promise.js';
 export {

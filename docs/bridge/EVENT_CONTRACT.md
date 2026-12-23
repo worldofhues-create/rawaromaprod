@@ -190,7 +190,9 @@ outside the list below; `_`-prefixed transport keys are stripped by the relay.
 | `procurement.vendor_credit.qc_rejected` | `purchase_order` (the ROOT po id) | `{ grn_id, grn_line_id, po_id, vendor, material_code, rejected_qty, uom, inspection_ref (the QC inspection id), rejected_at }`; no amount | incoming QC fails a lot received on a GRN line of a PO (`IncomingQcOutcomeService`); the DRAFT vendor credit note stays a draft |
 | `staff.attendance.changed` (inbound) | `staff_access` (the RAC OS staff id) | `{ staff_id (the assertion sub), date (YYYY-MM-DD), status ∈ present, absent, leave, checked_out, at }` | recorded in `bridge.staff_attendance`; the latest `at` for a person and a day wins. `suggestMixer` skips, and `mixerAvailable` refuses, a mixer whose latest mark TODAY (India) is not `present`; no mark is not absence. Each open batch held by such a mixer raises one `mixer_away` floor alert (production, compounding) on arrival and from the worker's minute sweep. Nothing is reassigned automatically |
 
-**Switched off until RAC OS production accepts them.** The five outbound types are listed in
+| `production.station.reached` (FOUR-STATIONS, 2026-12-23) | `production_station` (an id derived from the requirement and the station), version 1; the envelope's `correlation_id` is the requirement's journey | `{ station ∈ receive, test, pick, verify, at }`; any other key is refused on both sides | the worker's minute sweep (`api/src/produce/station-fact-sweep.service.ts`) finds the time on file, once per requirement and station. `pick`, `verify`: the floor job's own. `receive`, `test`: the latest goods receipt and the latest QC release among the raw lots the batch used, only when every lot has one (backend-kernel `events/station-facts.ts`). Read from the records, so what happened while the type was off IS sent once it is on |
+
+**Switched off until RAC OS production accepts them.** The six outbound types are listed in
 `BRIDGE_TYPES_AWAITING_RAC_OS` (backend-kernel `events/bridge-gate.ts`) and are not even queued unless the
 emitting process (api and worker) has
 
@@ -201,7 +203,7 @@ The gate is at emit time on purpose: a queued type RAC OS does not know parks th
 of the same aggregate behind it (the relay sends an aggregate in order), so one early `ProductionRequirementBlocked`
 would stall that requirement's `ProductionScheduled`. Turn a type on only after the RAC OS release that accepts it
 is live; the release after that removes it from the list (then always on) and the variable can go. Events that
-happen while a type is off are not sent later. `staff.attendance.changed` needs no switch here: accepting it
+happen while a type is off are not sent later (`production.station.reached` excepted, above). `staff.attendance.changed` needs no switch here: accepting it
 changes nothing until RAC OS sends it (RAC OS: `ALEMBIC_BRIDGE_SEND_ATTENDANCE=1`, or its own release that takes
 the type off `OUTBOUND_AWAITING_RAWPROD`).
 

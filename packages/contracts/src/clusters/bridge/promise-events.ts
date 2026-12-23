@@ -395,3 +395,31 @@ export function checkFgPromiseBlockWire(p: FgPromiseBlockWire, qcBatchNo?: strin
   for (const k of Object.keys(p)) if (!["oil_batch_no", "rest", "qc", "continuity_key", "formula_version_ref"].includes(k)) out.push(`unexpected:promise.${k}`);
   return out;
 }
+
+/* ── FOUR-STATIONS: the four stations before Compound, as a customer may be told them ───────────────
+ *
+ * `production.station.reached`  one early station of the batch made for one ALEMBIC requirement was done.
+ *                               The payload is the station and its time, and nothing else: no batch, lot,
+ *                               material, supplier, quantity or person can ride along, because the check
+ *                               refuses any other key. Which order it is about is the ENVELOPE's
+ *                               correlation_id (the requirement's journey), as on batch.rest.started.
+ *                               Aggregate `production_station`. */
+
+export const STATION_REACHED = "production.station.reached" as const;
+export const STATION_AGGREGATE_TYPE = "production_station" as const;
+export const EARLY_STATIONS = ["receive", "test", "pick", "verify"] as const;
+export type EarlyStation = (typeof EARLY_STATIONS)[number];
+
+export interface StationReachedWire {
+  readonly station: EarlyStation;
+  readonly at: string;
+}
+
+/** ALEMBIC's `parseStationReached` rules ([] = accepted). Exactly the two fields above. */
+export function checkStationReachedWire(p: StationReachedWire): string[] {
+  const out: string[] = [];
+  if (!(EARLY_STATIONS as readonly string[]).includes(p.station)) out.push("station");
+  if (!isIsoInstant(p.at)) out.push("at");
+  for (const k of Object.keys(p)) if (k !== "station" && k !== "at") out.push(`unexpected:${k}`);
+  return out;
+}
