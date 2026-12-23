@@ -71,8 +71,8 @@ for (const f of ['qrcode.js', 'label-pdf-font.js', 'brand-marks.js', 'pack-art.j
 const SF = sb.ShellFluke as any; const RC = sb.RacCode as any;
 
 test('RAW-NAME bridge crossing: a NEW RAW code and an ISSUED RAC code both read on the floor', () => {
-  assert.equal(RC.line('RAW 27 / 1150', 'RAW 27 / 1150 / 1K / ALIKE'), 'RAW 27 / 1150 · 1K · ALIKE 95%');
-  assert.equal(RC.line('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE'), 'RAC 27 / 1150 · 1K · ALIKE 95%', 'issued codes unchanged');
+  assert.equal(RC.line('RAW 27 / 1150', 'RAW 27 / 1150 / 1K / ALIKE'), 'RAW 27 / 1150 · 1K · ALIKE 90%');
+  assert.equal(RC.line('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE'), 'RAC 27 / 1150 · 1K · ALIKE 90%', 'issued codes unchanged');
   assert.equal(RC.version('RAW 27 / 1150 / ALIKE', 3), 'RAW 27 / 1150 / ALIKE / F3');
   assert.equal(RC.spec('RAW 27 / 1150', 2), 'RAW 27 / 1150 · spec v2');
   assert.equal(RC.parse('RAW 27 / 1150 / 1K / ALIKE').product, 'RAW 27 / 1150');

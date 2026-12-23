@@ -6,7 +6,7 @@
  *   line two   Reference fragrance: Creed Aventus         digital surfaces only, approved + cleared
  *   compare    If you know Creed Aventus, the familiar elements here are pineapple and smoke.
  *   footnote   Research-led Aroma Works is not affiliated with or endorsed by <house>; ...
- *   line three Amber · Spicy · RAW 27 / 1156 · ALIKE 95%    accords (at most 3) · code · grade
+ *   line three Amber · Spicy · RAW 27 / 1156 · ALIKE 90%    accords (at most 3) · code · grade
  *
  * Every surface -- storefront, consoles, invoices, the digital copy of a label,
  * messages -- takes its product name from `displayName`. A surface that builds

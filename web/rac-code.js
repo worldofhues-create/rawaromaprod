@@ -5,7 +5,7 @@
  * same codes and asserts they agree, so a floor screen cannot read a code the
  * label or the server search reads differently.
  *
- *   RacCode.line('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE')  -> 'RAC 27 / 1150 · 1K · ALIKE 95%'
+ *   RacCode.line('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE')  -> 'RAC 27 / 1150 · 1K · ALIKE 90%'
  *   RacCode.version('RAC 27 / 1150 / ALIKE', 3)                  -> 'RAC 27 / 1150 / ALIKE / F3'
  *
  * A code that is not a RAC code (DEMO-MAT-0001, an old SKU) is returned as it
@@ -16,7 +16,7 @@
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.RacCode = api;
 })(typeof self !== 'undefined' ? self : this, function () {
-  var PCT = { RESEMBLE: 90, ALIKE: 95, CLOSE: 99, MATERIAL: null };
+  var PCT = { RESEMBLE: 70, ALIKE: 90, CLOSE: 99, MATERIAL: null };
   /* RAW-NAME (owner, 20 Dec 2026): RAW OS issues every NEW code as RAW; a code already issued stays RAC and
      keeps resolving. Both prefixes are house codes, and a code keeps the prefix it was issued with. */
   var PRODUCT = /^(RA[CW]) (\d{2}) \/ (\d{4})$/;

@@ -46,8 +46,8 @@ test('reference fragrance / INSPIRED BY never prints, even when handed over (OQ-
   assert.match('INSPIRED BY Creed Aventus', /Creed|inspired/i);
 });
 
-test('grade: only RESEMBLE 90 / ALIKE 95 / CLOSE 99, printed with no percent sign, and it agrees with rac-code.js', () => {
-  assert.match(printed(facts(), 'production'), /\bALIKE 95\b/);
+test('grade: only RESEMBLE 70 / ALIKE 90 / CLOSE 99, printed with no percent sign, and it agrees with rac-code.js', () => {
+  assert.match(printed(facts(), 'production'), /\bALIKE 90\b/);
   assert.doesNotMatch(printed(facts(), 'production'), /%/);
   for (const g of ['RESEMBLE', 'ALIKE', 'CLOSE']) {
     const t = printed(facts({ variantCode: 'RAC 27 / 1150 / 1K / ' + g }), 'production');
@@ -150,7 +150,7 @@ test('print plates: the spec\'s inks and no others; Burnt Honey is the grade num
   const inks = new Set(t.elements.map((e: { c?: string }) => e.c).filter((c: string) => c && c !== SF.INK.paper));
   for (const c of inks) assert.ok([...SF.PRINT_INKS].includes(c), String(c));
   assert.equal([...SF.PRINT_INKS].join(), '#0E1420,#C9CCD1,#A6692B,#ED1C24,#000000');
-  assert.equal(t.elements.filter((e: { c?: string }) => e.c === SF.INK.honey).map((e: { s?: string }) => e.s).join(), '95');
+  assert.equal(t.elements.filter((e: { c?: string }) => e.c === SF.INK.honey).map((e: { s?: string }) => e.s).join(), '90');
   assert.ok(t.elements.filter((e: { c?: string }) => e.c === SF.INK.red).every((e: { ghs?: string }) => e.ghs));
   const preview = SF.template(SF.compose(facts()), { mode: 'production' }), has = (x: any, l: string) => x.elements.some((e: { layer?: string }) => e.layer === l); // eslint-disable-line @typescript-eslint/no-explicit-any
   assert.ok(has(preview, 'stock') && has(preview, 'ripple') && !has(t, 'stock') && !has(t, 'ripple'), 'the stock and the light ripple are off the plates');

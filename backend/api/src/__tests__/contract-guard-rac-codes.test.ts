@@ -25,12 +25,12 @@ import {
 
 const ROOT = new URL('../../../../', import.meta.url);
 const PINNED: Record<string, string> = {
-  'code.ts': '7d8ea3f16551f54178ab6b13416a7a664096d2e5c7f88d9ff632518472237bf2',
+  'code.ts': '5068f5d1e0576f6884a1972c978cb425362770352e6bfb2b14c92baef33f2361',
   'index.ts': '2541e63208f6e98ba178ea225322f61608c5c393d38f011129a6ed33abd4cf9b',
-  'line.ts': 'b985a602a016985f912723c2d7f446458ec7c870974c1632e3c737efa050effd',
-  'name.ts': '2cf2668293bf4f860a09af4421eea9588dd6756d164a3772cc7c7bf90e98338c',
-  'search.ts': '4ae780939086113d1c77259107413ac3734d547acf0c5b1752d024c757c36b5d',
-  'search-words.ts': '9b7f8c12148c533180df9a94042cb40b493646c1f8bff039dc1c8593b57f901c',
+  'line.ts': '659470cfa37dbba1714cda95352824e7e23f9fb291583cf590a871ad3b7bdce0',
+  'name.ts': '70498523639a1462881364a971866463da2e1bd2e1c9359b1a5a1e966ee020c5',
+  'search.ts': '61e4caa4501a8bffac81140de5407ad1e58c05dd33bb8505cff0460fffd14752',
+  'search-words.ts': '5f8d9f8269529cba75074532d5451dc59bf68bb29cf94e612d657b605a5882a7',
   'search-foreign.ts': '38b8084a882f356ad49a920b80d85c898901add897aeb7969e0d97087dd50290',
   'search-suggest.ts': '95591a3f4b20f4efcfc427e644cddd76d270b06cb87cf4694c47da1fa9c46c1a',
 };
@@ -82,7 +82,7 @@ test('RAC: a label carries code + grade, never the reference fragrance, never a 
   const line = racProductLine(SAMPLE[0]!, { surface: 'label', referenceCleared: true, variant: 'RAC 15 / 1007 / 1K / ALIKE' });
   assert.equal(line.reference, null);
   assert.equal(line.variantCode, 'RAC 15 / 1007 / 1K / ALIKE');
-  assert.equal(line.grade, 'ALIKE 95%');
+  assert.equal(line.grade, 'ALIKE 90%');
   assert.equal((line as { legacy?: unknown }).legacy, undefined);
   /* The label convention (OQ-RAC-12): the PRODUCT code on its own line and pack + grade on the
      next. A full variant code is ~30 characters and the renderer truncates a line at the
@@ -121,7 +121,7 @@ test('RAC: floor/QC display helper agrees with the pinned module', () => {
   for (const a of SPELL) for (const b of SPELL) assert.equal(RC.same!(a, b), sameCode(a, b), `same(${a}, ${b})`);
   assert.equal(RC.same!('RAW 27 / 1150', 'RAC 27 / 1150'), true);
   assert.equal(RC.same!('RAW 27 / 1151', 'RAC 27 / 1150'), false);
-  assert.equal(RC.line!('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE'), 'RAC 27 / 1150 · 1K · ALIKE 95%');
+  assert.equal(RC.line!('RAC 27 / 1150', 'RAC 27 / 1150 / 1K / ALIKE'), 'RAC 27 / 1150 · 1K · ALIKE 90%');
   assert.equal(RC.line!('DEMO-PRD-1', 'DEMO-SKU-1'), 'DEMO-PRD-1 · DEMO-SKU-1', 'a non-RAC code passes through untouched');
   assert.equal(RC.version!('RAC 27 / 1150 / ALIKE', 3), formulaId('RAC 27 / 1150', 'ALIKE', 3));
   assert.equal(RC.version!('DEMO-FRM-001', 3), 'v3');

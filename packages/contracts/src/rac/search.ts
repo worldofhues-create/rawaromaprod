@@ -165,6 +165,8 @@ for (const g of RAC_GRADES) {
   GRADE_ALIAS.set(String(g.pct), g.grade);
   for (const o of g.old) GRADE_ALIAS.set(o.toLowerCase(), g.grade);
 }
+/* The numbers were 99, 95 and 90 until 23 Dec 2026 (owner: 99, 90, 70). A label already printed says 95, and that was Alike. */
+GRADE_ALIAS.set("95", "ALIKE");
 const GRADE_LETTER = new Map(RAC_GRADES.map((g) => [g.letter.toLowerCase(), g.grade] as const));
 
 /* Weights. Codes outrank any text; within text, the name outranks the

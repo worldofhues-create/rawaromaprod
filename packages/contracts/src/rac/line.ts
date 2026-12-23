@@ -4,7 +4,7 @@
  *   Reference fragrance: Maison X Noir Epices           (approved and cleared only)
  *   Amber                                               (accords, up to 3)
  *   RAW 27 / 1150
- *   ALIKE 95%
+ *   ALIKE 90%
  *
  * NAMING-1 (LD-103): the name and the reference line both come from
  * `displayName` in name.ts and nowhere else. Line two needs the owner's

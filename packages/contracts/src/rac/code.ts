@@ -32,15 +32,15 @@ export interface RacGradeInfo {
 }
 
 export const RAC_GRADES: readonly RacGradeInfo[] = [
-  { grade: "RESEMBLE", pct: 90, old: ["INSPIRED", "INTERPRETATION", "INT"], letter: "R" },
-  { grade: "ALIKE", pct: 95, old: ["IDENTICAL", "REFERENCE", "REF"], letter: "A" },
+  { grade: "RESEMBLE", pct: 70, old: ["INSPIRED", "INTERPRETATION", "INT"], letter: "R" },
+  { grade: "ALIKE", pct: 90, old: ["IDENTICAL", "REFERENCE", "REF"], letter: "A" },
   { grade: "CLOSE", pct: 99, old: ["KLONE", "CLONE", "FIDELITY", "FID"], letter: "C" },
   { grade: "MATERIAL", pct: null, old: [], letter: "M" },
 ];
 
 export const gradeInfo = (g: string): RacGradeInfo | undefined => RAC_GRADES.find((x) => x.grade === g);
 
-/* "ALIKE 95%". MATERIAL is ungraded, so it prints the word alone. */
+/* "ALIKE 90%". MATERIAL is ungraded, so it prints the word alone. */
 export function gradeLabel(g: string): string {
   const i = gradeInfo(g);
   if (!i) return "";

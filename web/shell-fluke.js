@@ -24,7 +24,7 @@
  *   batch    lot, manufacture and use-by dates from the real batch; never a sample value
  *   MRP      from the server quote, in rupees, inclusive of all taxes; this file does no arithmetic on it
  *   seller   manufacturer name, address and PIN, consumer-care phone AND email, from the seller profile
- *   grade    RESEMBLE 90 / ALIKE 95 / CLOSE 99 only (rac-code.js), printed with no percent sign; none on a material; the old intent words are refused
+ *   grade    RESEMBLE 70 / ALIKE 90 / CLOSE 99 only (rac-code.js), printed with no percent sign; none on a material; the old intent words are refused
  * NOT DRAWN, on purpose:
  *   - the reference / "INSPIRED BY <house>" row: the benchmark is digital only and is never printed on
  *     a pack or label (packages/contracts/src/rac/line.ts, surface "label"; rac_reference_clearance has
@@ -57,7 +57,7 @@
      line's descender never strikes the next line's caps. Kept here, and asserted against RaLabel. */
   var TEXT_EM = 1.15, PITCH = 1.25;
   var HAZARD_NOT_ON_FILE = 'Hazard data not on file — see SDS';
-  var GRADES = { RESEMBLE: 90, ALIKE: 95, CLOSE: 99 };
+  var GRADES = { RESEMBLE: 70, ALIKE: 90, CLOSE: 99 };
   var OLD_GRADE_WORDS = /\b(INTERPRETATION|REFERENCE|FIDELITY|INSPIRED|IDENTICAL|KLONE)\b/i;
   var SAMPLE_RE = /\b(sample|placeholder|printed at fill|at fill|to be supplied|tbd|tba|lorem|example|xxxx+|dummy|test lot)\b/i;
   /* RAW-NAME (owner, 20 Dec 2026): a NEW product's code is RAW, an issued one stays RAC; both are house codes. */
@@ -108,8 +108,8 @@
     var mat = f.material && present(f.material.kind) ? { kind: str(f.material.kind).toUpperCase(), use: str(f.material.use) || null } : null;
     if (mat) grade = null; // a solvent, fixative or booster carries the dotted stripe and no number
     if (!grade && !mat) need('grade', present(f.grade) && OLD_GRADE_WORDS.test(f.grade)
-      ? '"' + f.grade + '" is a retired grade word. The grade is RESEMBLE 90%, ALIKE 95% or CLOSE 99%.'
-      : 'No grade on the record (RESEMBLE 90%, ALIKE 95% or CLOSE 99%).');
+      ? '"' + f.grade + '" is a retired grade word. The grade is RESEMBLE 70%, ALIKE 90% or CLOSE 99%.'
+      : 'No grade on the record (RESEMBLE 70%, ALIKE 90% or CLOSE 99%).');
     if (!present(f.productName)) need('name', 'No product name on the record.');
     if (!present(f.genericName)) need('generic', 'No common or generic name (Legal Metrology).');
     var nq = f.netQuantity || {};
@@ -274,7 +274,7 @@
          the gap is the design's and no width estimate can make them collide or drift apart. */
       T(96, 83.5, 6.2, model.codeHead, { c: INK.paper, w: 60, tail: { s: '/ ' + model.codeTail, h: 2.5, mono: true, gap: 2.2 } });
     } else T(96, 85, 2.2, 'Product code not on file', { c: INK.paper, w: 40, b: true });
-    if (model.grade) { // 'ALIKE 95%': the word in white, its number in Burnt Honey
+    if (model.grade) { // 'ALIKE 90%': the word in white, its number in Burnt Honey
       var gr = model.grade.split(' ');
       T(143.5, 72.6, 2.4, gr[0], { mono: true, b: true, ls: 0.1, a: 'r', c: INK.paper, w: 30 });
       T(170, 70.5, 5, gr[1], { mono: true, b: true, a: 'r', c: INK.honey, w: 16 });
