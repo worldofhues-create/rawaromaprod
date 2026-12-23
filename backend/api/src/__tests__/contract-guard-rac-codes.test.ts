@@ -26,10 +26,13 @@ import {
 const ROOT = new URL('../../../../', import.meta.url);
 const PINNED: Record<string, string> = {
   'code.ts': '7d8ea3f16551f54178ab6b13416a7a664096d2e5c7f88d9ff632518472237bf2',
-  'index.ts': '9d695129e8c3913d449fe19dbbef5a219f031048e37f9a9e32309143e2151cbd',
+  'index.ts': '2541e63208f6e98ba178ea225322f61608c5c393d38f011129a6ed33abd4cf9b',
   'line.ts': 'b985a602a016985f912723c2d7f446458ec7c870974c1632e3c737efa050effd',
   'name.ts': '2cf2668293bf4f860a09af4421eea9588dd6756d164a3772cc7c7bf90e98338c',
-  'search.ts': 'e95e203c74a82215fb7ebb0930971a2b9fd06aa8a664c42ee878b3bd8af8e923',
+  'search.ts': '4ae780939086113d1c77259107413ac3734d547acf0c5b1752d024c757c36b5d',
+  'search-words.ts': '9b7f8c12148c533180df9a94042cb40b493646c1f8bff039dc1c8593b57f901c',
+  'search-foreign.ts': '69582709977585f6569b3da4219f533152d29c965c7c21005727509dbe2bd737',
+  'search-suggest.ts': '95591a3f4b20f4efcfc427e644cddd76d270b06cb87cf4694c47da1fa9c46c1a',
 };
 
 test('RAC: the vendored module is byte-identical to RAW OS origin/lane/g-raw 6f1e53411 (RAW-NAME)', () => {

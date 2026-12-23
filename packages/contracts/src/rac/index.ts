@@ -4,3 +4,4 @@ export * from "./code.ts";
 export * from "./search.ts";
 export * from "./line.ts";
 export * from "./name.ts";
+export * from "./search-words.ts"; export * from "./search-suggest.ts"; /* SEARCH-ALL */

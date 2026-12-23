@@ -60,9 +60,15 @@
  * held before a rename, from its history) stay search terms at the register
  * name's weight, so a renamed product is found by what it used to be called.
  *
+ * WHAT A WORD MEANS (SEARCH-ALL, owner, 23 Dec 2026; search-words.ts). Another name for a note ("chandan", "bergamote") is read as the
+ * note, x0.95. A word the register does not hold ("winter", "laundry") is read as the notes people mean by it: x0.45 each, added
+ * up, 14 at most, so an oil with more of them stands higher and a real match on the word itself still wins. And when at least one oil
+ * holds every word of a query of two or more, the oils that hold only some of them are left out.
+ *
  * Pure and deterministic: equal scores break on live-before-draft, then code.
  */
 import { RAC_GRADES, normaliseCode, type RacGrade } from "./code.ts";
+import { meaningOf, readForeign } from "./search-words.ts"; /* SEARCH-ALL */
 import { displayName, nameClashes, productType, type RacNote, type RacReferenceRecord } from "./name.ts";
 
 export interface RacSearchVariant {
@@ -132,11 +138,13 @@ export function normaliseText(s: unknown): string {
     .toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-const tokens = (s: unknown): string[] => normaliseText(s).split(" ").filter(Boolean);
+export const tokens = (s: unknown): string[] => normaliseText(s).split(" ").filter(Boolean);
 
 /* Every name starts "RAW ", so the word carries no information; "rac" is the same word (I3, RAW-NAME). */
 const STOP = new Set(["rac", "raw", "the", "of", "and", "for", "by"]);
 
+/* SEARCH-ALL: words that say "I am looking for", dropped while another word is left ("a perfume like aventus", "olfactory floral"). */
+const FILLER = new Set(["a", "an", "i", "me", "my", "is", "to", "in", "with", "some", "show", "want", "need", "find", "looking", "please", "like", "similar", "type", "dupe", "something", "smell", "smells", "smelling", "scent", "scents", "scented", "perfume", "perfumes", "parfum", "fragrance", "fragrances", "olfactory", "note", "notes", "best", "good", "price", "buy"]);
 /* I3: a query's "RAW" read as "RAC" -- the word alone ("RAW 40/4217", "raw smoke") or glued to the code's digits
    ("RAW40/4217", "raw-40-4217"). Inside another word ("strawberry", "rawhide") it is left alone. */
 export function racQueryAlias(q: string): string {
@@ -293,7 +301,7 @@ export function editDistance(a: string, b: string, max: number): number {
 }
 
 /* How far a query word may be from an indexed word and still count as a typo. */
-const allowedEdits = (len: number): number => (len < 4 ? 0 : len <= 7 ? 1 : 2);
+export const allowedEdits = (len: number): number => (len < 4 ? 0 : len <= 7 ? 1 : 2);
 
 interface Acc { score: number; tokens: Set<number>; matched: Set<string>; grade?: RacGrade; variant?: string; codeHit: number; gradeWordInText?: boolean }
 
@@ -318,7 +326,8 @@ export function searchRac(index: RacSearchIndex, raw: string, opts: RacSearchOpt
   }
 
   /* 2. Word by word. */
-  const qt = tokens(query).filter((t) => !STOP.has(t));
+  const said = readForeign(normaliseText(query)).split(" ").filter((t) => t && !STOP.has(t)), bare = said.filter((t) => !FILLER.has(t));
+  const qt = bare.length ? bare : said;
   const askedGrade = qt.map((t) => GRADE_ALIAS.get(t)).find(Boolean)
     ?? (qt.length === 1 && GRADE_LETTER.has(qt[0]!) ? GRADE_LETTER.get(qt[0]!) : undefined);
   if (qt.length === 1 && GRADE_LETTER.has(qt[0]!) && !GRADE_ALIAS.has(qt[0]!)) {
@@ -342,7 +351,16 @@ export function searchRac(index: RacSearchIndex, raw: string, opts: RacSearchOpt
     if (t.length >= 3 && !/^\d+$/.test(t)) {
       for (const [v, list] of index.vocab) if (v !== t && v.startsWith(t)) consider(list, 0.75);
     }
-    const k = /^\d+$/.test(t) ? 0 : allowedEdits(t.length);
+    const m = meaningOf(t);
+    if (m.same) consider(index.vocab.get(m.same), 0.95);
+    if (m.means.length) {
+      const sum = new Map<number, number>();
+      for (const w of m.means) { const seen = new Set<number>(); for (const p of index.vocab.get(w) ?? []) if (!seen.has(p.doc) && p.field !== "handle") { seen.add(p.doc); sum.set(p.doc, (sum.get(p.doc) ?? 0) + p.w * 0.45); } }
+      const own = new Set((index.vocab.get(t) ?? []).map((p) => p.doc));
+      for (const [doc, s] of sum) { const b = best.get(doc), v = Math.min(14, s); if (b && own.has(doc)) best.set(doc, { ...b, s: b.s + 14 }); else if (!b || v > b.s) best.set(doc, { doc, w: v, field: "meaning", s: v }); }
+      for (const doc of own) if (!sum.has(doc)) { const b = best.get(doc)!; best.set(doc, { ...b, s: b.s + 14 }); }
+    }
+    const k = /^\d+$/.test(t) || m.same || m.means.length ? 0 : allowedEdits(t.length);
     if (k > 0) {
       for (let len = t.length - k; len <= t.length + k; len++) {
         for (const v of index.vocabByLen.get(len) ?? []) {
@@ -360,6 +378,11 @@ export function searchRac(index: RacSearchIndex, raw: string, opts: RacSearchOpt
       if (GRADE_ALIAS.has(t) && p.field !== "grade" && p.field !== "old_grade") a.gradeWordInText = true;
     }
   });
+
+  if (qt.length > 1) {
+    const whole = [...acc].some(([, a]) => a.tokens.size === qt.length);
+    if (whole) for (const [doc, a] of [...acc]) if (a.tokens.size < qt.length && !a.codeHit) acc.delete(doc);
+  }
 
   /* 3. Phrase: the whole normalised query inside the name or reference. */
   const phrase = qt.join(" ");
@@ -383,11 +406,12 @@ export function searchRac(index: RacSearchIndex, raw: string, opts: RacSearchOpt
       const regT = tokens(p.name).filter((t) => !STOP.has(t));
       const regStr = regT.join(" ");
       const refStr = a.matched.has("reference") ? normaliseText(p.reference_fragrance) : "";
+      const houseOf = normaliseText(p.brand_reference);
       const houseStr = a.matched.has("house") ? normaliseText(p.brand_reference) : "";
       if (phrase.length > 2) {
         /* Exact name or exact reference outranks "contains". */
         if (nameStr === phrase || regStr === phrase) score += 20;
-        else if (refStr === phrase) score += 18;
+        else if (refStr === phrase || (refStr && houseOf && refStr === `${houseOf} ${phrase}`)) score += 18; /* "aventus" is Creed Aventus before it is Aventus Absolu */
         else if (houseStr === phrase) score += 15;
         else if (qt.length > 1 && (nameStr.includes(phrase) || regStr.includes(phrase))) score += 12;
         else if (qt.length > 1 && refStr.includes(phrase)) score += 10;
@@ -396,6 +420,7 @@ export function searchRac(index: RacSearchIndex, raw: string, opts: RacSearchOpt
       }
       /* How much of the NAME the query accounts for: "aventus identical"
          prefers RAC Aventus to RAC Aventus Absolu. */
+      if (refStr) score += 4 * Math.min(1, qt.length / refStr.split(" ").length);
       const basisT = a.matched.has("name") ? nameT : a.matched.has("register_name") ? regT : [];
       if (basisT.length) {
         const hit = basisT.filter((n) => qt.some((q) => n === q || (q.length >= 3 && n.startsWith(q)) || (allowedEdits(q.length) > 0 && editDistance(q, n, allowedEdits(q.length)) <= allowedEdits(q.length)))).length;
