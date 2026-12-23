@@ -95,9 +95,9 @@ test('STK-7: the same batch ordered in kg and in g has the same lines, to the mg
   assert.deepEqual(a.map((l) => l.required_mg), b.map((l) => l.required_mg));
   assert.equal(a.reduce((s, l) => s + Number(l.required_mg), 0), 5_000_000);
   // Stored exactly: in the order's unit where four places hold the line, else in g.
-  const f = (u: string) => ({ kg: 1_000_000, g: 1_000, mg: 1 } as Record<string, number>)[u]!;
+  const f = (u: string) => ({ kg: 1_000_000, g: 1_000, mg: 1 } as Record<string, number>)[u.toLowerCase()]!; // the masters may hold 'G' beside 'g': both are grams, and which sorts first is the database's collation
   assert.ok([...a, ...b].every((l) => Math.round(Number(l.required_qty) * f(l.uom)) === Number(l.required_mg)), 'stored exactly');
-  assert.ok(a.some((l) => l.uom === 'g'), 'a 50 mg-step line of a kg order is kept in g, not rounded to 100 mg');
+  assert.ok(a.some((l) => l.uom.toLowerCase() === 'g'), 'a 50 mg-step line of a kg order is kept in g, not rounded to 100 mg');
 });
 
 /* ── STK-8 ─────────────────────────────────────────────────────────────────────────────────── */
