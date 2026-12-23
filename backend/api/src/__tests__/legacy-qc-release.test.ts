@@ -173,8 +173,16 @@ test('legacy QC release: Group A stays usable on the floor and carries the badge
   assert.equal(blocked[aDisposed.rb], 0);
   assert.equal(blocked[bActive.rb], 500);
 
-  const queue = await new InspectionsService(qualityDb()).listInspections({ limit: 200 } as never);
-  const mine = queue.items.filter((r) => ([aDisposed.rb, bActive.rb] as string[]).includes(String(r.rmBatchId)));
+  /* Every page: the list is by id, these lots' ids are random, and the suite's other files put more than one page of
+     inspections in the same database, so page one held them only by chance. */
+  const all: Array<Record<string, unknown>> = [], list = new InspectionsService(qualityDb());
+  for (let cursor: string | undefined; ;) {
+    const page = await list.listInspections({ limit: 200, cursor } as never);
+    all.push(...page.items);
+    if (!page.nextCursor) break;
+    cursor = page.nextCursor;
+  }
+  const mine = all.filter((r) => ([aDisposed.rb, bActive.rb] as string[]).includes(String(r.rmBatchId)));
   assert.equal(mine.find((r) => r.rmBatchId === aDisposed.rb)!.legacyRelease, 'Released before the sample rule');
   assert.equal(mine.find((r) => r.rmBatchId === bActive.rb)!.legacyRelease, null);
 });
