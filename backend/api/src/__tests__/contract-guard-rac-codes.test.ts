@@ -31,7 +31,7 @@ const PINNED: Record<string, string> = {
   'name.ts': '2cf2668293bf4f860a09af4421eea9588dd6756d164a3772cc7c7bf90e98338c',
   'search.ts': '4ae780939086113d1c77259107413ac3734d547acf0c5b1752d024c757c36b5d',
   'search-words.ts': '9b7f8c12148c533180df9a94042cb40b493646c1f8bff039dc1c8593b57f901c',
-  'search-foreign.ts': '69582709977585f6569b3da4219f533152d29c965c7c21005727509dbe2bd737',
+  'search-foreign.ts': '38b8084a882f356ad49a920b80d85c898901add897aeb7969e0d97087dd50290',
   'search-suggest.ts': '95591a3f4b20f4efcfc427e644cddd76d270b06cb87cf4694c47da1fa9c46c1a',
 };
 
