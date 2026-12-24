@@ -63,7 +63,7 @@ afterAll(closeTestClient);
 
 /** No ingredient line in what the relay would carry: no line material, no share, no sealed payload. */
 function assertNoRecipe(answer: unknown) {
-  const text = JSON.stringify(answer).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})/g, '<time>'); /* a timestamp at hh:mm:12.5xx is not a quantity */
+  const text = JSON.stringify(answer).replace(/\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}(?::\d{2})?)/g, '<time>'); /* a timestamp at hh:mm:12.5xx is not a quantity */
   for (const id of [lineMaterialA, lineMaterialB]) assert.ok(!text.includes(id), 'no material id from inside a recipe');
   for (const k of ['percentage', 'encPayload', 'enc_payload', 'encIv', 'encTag', 'ingredients', 'materialId', '12.5', '87.5']) {
     assert.ok(!text.includes(k), `no "${k}" in a relay-facing Vault read`);
@@ -74,6 +74,11 @@ async function auditRows(action: string) {
   const r = await db.execute(sql`select actor_id::text as actor, entity_id::text as entity from formula.audit_events where action = ${action} and actor_id = ${reader.userId}::uuid`);
   return (Array.isArray(r) ? r : (r as { rows: unknown[] }).rows) as Array<{ actor: string; entity: string | null }>;
 }
+
+test('the guard: a share is caught wherever it stands, and a clock at 12.5 seconds in either of the two ways a time is written is not one', () => {
+  for (const at of ['2026-12-25T02:38:12.512Z', '2026-12-25T02:38:12.5+05:30', '2026-12-25 02:38:12.5123+05:30', '2026-12-25 02:38:12.5+00']) assertNoRecipe({ submittedDt: at });
+  for (const leak of [{ share: 12.5 }, { note: 'use 12.5' }, { at: '2026-12-25 02:38:10+00', share: '12.5000' }, { lines: 'materialId' }]) assert.throws(() => assertNoRecipe(leak), /relay-facing/);
+});
 
 test('overview: tiles, the version waiting and the formula, as metadata; no ingredient line; audited first', async () => {
   const o = await desk.overview(reader);
