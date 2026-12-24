@@ -84,9 +84,9 @@ export async function emitStationFacts(tx: BridgeEmitTx, opts: { requirementId?:
              and (gm.grn_date is null or gm.grn_date = (gm.created_dt at time zone 'Asia/Kolkata')::date)) g on true
         -- The inspection in force when the lot was used, the reading inventory.rm_lot_qc_result makes.
         left join lateral (
-          select i.qc_inspection_id, upper(coalesce(i.overall_result, '')) as result, i.created_dt
-            from quality.qc_inspections i where i.rm_batch_id = ib.rm_batch_id and i.created_dt <= u.used_at
-           order by i.created_dt desc limit 1) i on true
+          select qi.qc_inspection_id, upper(coalesce(qi.overall_result, '')) as result, qi.created_dt
+            from quality.qc_inspections qi where qi.rm_batch_id = ib.rm_batch_id and qi.created_dt <= u.used_at
+           order by qi.created_dt desc limit 1) i on true
         left join lateral (
           select e.released_at, e.at from inventory.lot_qc_event e
            where e.rm_batch_id = ib.rm_batch_id and e.event = 'LEGACY_RELEASE' and e.at <= u.used_at

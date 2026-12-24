@@ -103,7 +103,9 @@ test('the assigned mixer sees the current step\'s name beside its code, one name
   const r = await stations.revealCurrentStep(job.floorJobId, {}, mixerA);
   assert.deepEqual({ seq: r.seq, code: r.code, name: r.name }, { seq: 1, code: mats[0]!.code, name: NAMES[0] });
   assert.deepEqual(Object.keys(r).sort(), ['code', 'jobNo', 'name', 'seq', 'shownUntil']);
-  assert.ok(!/\d+(\.\d+)?\s*%|mg|grams?\b/i.test(JSON.stringify({ ...r, shownUntil: '' })), 'no share, no weight');
+  /* The two identifiers are random letters and digits and can spell 'mg'; each is pinned to its own value instead. */
+  assert.equal(r.jobNo, (await sql()`select job_no from production.floor_job where floor_job_id = ${job.floorJobId}`)[0]!.job_no);
+  assert.ok(!/\d+(\.\d+)?\s*%|mg|grams?\b/i.test(JSON.stringify({ ...r, code: '', jobNo: '', shownUntil: '' })), 'no share, no weight');
 });
 
 test('hostile: another mixer, the verifier, a picker and an unassigned batch are refused', async () => {
