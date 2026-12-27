@@ -751,10 +751,7 @@
     e.preventDefault();
     (t.hasAttribute('data-step-print') ? stepPrint : stepReprint)(o);
   });
-  // The picker, verifier and mixer hold no Print queue rights (an owner decision). Their label prints in the
-  // browser; asking the server first only put a refusal on their screen after every label.
-  window.RA.stepPrint = function (o) { return can('platform:print_job:write') ? stepPrint(o) : Promise.resolve(null); };
-  window.RA.stepReprint = stepReprint; window.RA.stepButtons = stepButtons;
+  window.RA.stepPrint = stepPrint; window.RA.stepReprint = stepReprint; window.RA.stepButtons = stepButtons;
   // C25d: a label the server already queued (READY FOR QC, the QC 1 rack): print it here if no printer took it.
   window.RA.printJobs = handleJobs;
 

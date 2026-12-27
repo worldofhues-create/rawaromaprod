@@ -130,12 +130,14 @@
     // prints it and the Print queue keeps it; with none paired, stepPrint prints it in the browser.
     // A role without platform:print_job:write (picker, verifier, mixer today: an owner RBAC decision)
     // gets null back, and the label still prints in the browser below rather than not at all.
+    // The picker, verifier and mixer hold no Print queue rights (an owner decision): their label prints in the
+    // browser. Asking the server first only put a refusal on their screen after every label.
     if (payload && window.RA && window.RA.stepPrint && !l._browser) {
       var spec = { labelKind: 'floor_' + String(l.kind).toLowerCase(), subjectRef: payload, code: payload, defaultStation: 'Floor',
         title: l.kind + (l.reprint ? ' REPRINT' : ''),
         lines: [['Order', l.orderRef || '—'], ['Job', l.jobNo]].concat(l.tote ? [['Tote', l.tote]] : [], l.batchNo ? [['Batch', l.batchNo]] : [],
           [['Lots', (l.lots || []).join(', ') || '—'], ['By', l.person || ''], ['Time', localTime(l.printedDt)]]) };
-      Promise.resolve(window.RA.stepPrint(spec)).then(function (job) { if (!job) printLabel(Object.assign({}, l, { _browser: true })); },
+      Promise.resolve(can('platform:print_job:write') ? window.RA.stepPrint(spec) : null).then(function (job) { if (!job) printLabel(Object.assign({}, l, { _browser: true })); },
         function () { printLabel(Object.assign({}, l, { _browser: true })); });
       return;
     }
@@ -192,7 +194,7 @@
     var rows = [['Code', p.floorCode + (p.initial ? ' (' + p.initial + ')' : '')], ['Qty', p.qtyText], ['Job', p.jobNo + ' · line ' + p.seq], ['Lot', p.lot || 'Not on file'], ['By', p.person], ['Time', localTime(p.printedDt)]];
     if (window.RA && window.RA.stepPrint && !p._browser) {
       var spec = { labelKind: 'floor_portion', subjectRef: p.portionCode, code: p.portionCode, defaultStation: 'Floor', title: 'PORTION' + (p.reprint ? ' REPRINT' : ''), lines: rows };
-      Promise.resolve(window.RA.stepPrint(spec)).then(function (job) { if (!job) printPortion(Object.assign({}, p, { _browser: true })); },
+      Promise.resolve(can('platform:print_job:write') ? window.RA.stepPrint(spec) : null).then(function (job) { if (!job) printPortion(Object.assign({}, p, { _browser: true })); },
         function () { printPortion(Object.assign({}, p, { _browser: true })); });
       return;
     }

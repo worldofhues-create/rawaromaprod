@@ -25,17 +25,17 @@ alter table platform.device_master add constraint device_master_kind_check
 create unique index if not exists device_master_blending_code_uq on platform.device_master (upper(config->>'code'))
   where kind = 'blending_machine' and status <> 'revoked';
 
-alter table production.floor_blend
-  add column if not exists machine_id           uuid,          -- soft ref -> platform.device_master
-  add column if not exists machine_method       varchar(6),
-  add column if not exists machine_reason       text,
-  add column if not exists rpm                  integer,
-  add column if not exists planned_minutes      integer,
-  add column if not exists planned_rule_version integer,
-  add column if not exists cleaned_after_batch  varchar(80),
-  add column if not exists cleaned_confirmed_by varchar(255),
-  add column if not exists cleaned_confirmed_at timestamptz,
-  add column if not exists early_reason         text;
+-- One statement a column: the schema guard reads them that way.
+alter table production.floor_blend add column if not exists machine_id           uuid;          -- soft ref -> platform.device_master
+alter table production.floor_blend add column if not exists machine_method       varchar(6);
+alter table production.floor_blend add column if not exists machine_reason       text;
+alter table production.floor_blend add column if not exists rpm                  integer;
+alter table production.floor_blend add column if not exists planned_minutes      integer;
+alter table production.floor_blend add column if not exists planned_rule_version integer;
+alter table production.floor_blend add column if not exists cleaned_after_batch  varchar(80);
+alter table production.floor_blend add column if not exists cleaned_confirmed_by varchar(255);
+alter table production.floor_blend add column if not exists cleaned_confirmed_at timestamptz;
+alter table production.floor_blend add column if not exists early_reason         text;
 
 alter table production.floor_blend drop constraint if exists floor_blend_machine_chk;
 alter table production.floor_blend add constraint floor_blend_machine_chk check (

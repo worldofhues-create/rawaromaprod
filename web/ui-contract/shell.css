@@ -208,6 +208,15 @@ tr.row-detail-row:hover{background:transparent}
    had its text on the edge, clipped by the corner, on every floor station. An inline padding still wins. */
 #ra-view .card:not(.empty):not(.notbuilt):not(:has(> .card-hd, > .card-bd, > .card-ft, > table)){padding:16px}
 
+/* FLOOR-WALK: a phone at a station. A long screen title gives way to the buttons beside it (the bell dropped onto
+ * the page's own path), a card's second line wraps instead of being cut, and a long button wraps inside its card. */
+@media (max-width:640px){
+  .bar > #ra-title{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar > #ra-title + span{flex:0 0 0!important}
+  #ra-view .card-hd .n{white-space:normal;overflow-wrap:anywhere;min-width:0}
+  #ra-view .btn{max-width:100%;white-space:normal}
+}
+
 /* ---------------- quick-access dock (web/dock.js) ----------------
  * Owner 2026-09-29: "dock is abnormally huge, it won't be responsive". The dock now carries at most
  * eight primary destinations + "All sections" + Ask Aria. Same block, verbatim, in
@@ -244,12 +253,3 @@ body .content,body .main > .content{padding-bottom:var(--dock-runway) !important
 .ri-pin:focus-visible{outline:2px solid var(--accent-line);outline-offset:1px;opacity:1}
 .ri-reset{margin-top:8px}
 @media (pointer:coarse){ .ri-pin{opacity:1;width:40px;height:40px} .ri-row > .ri{padding-right:48px} }
-
-/* FLOOR-WALK: a phone at a station. A long screen title gives way to the buttons beside it (the bell dropped onto
- * the page's own path), a card's second line wraps instead of being cut, and a long button wraps inside its card. */
-@media (max-width:640px){
-  .bar > #ra-title{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .bar > #ra-title + span{flex:0 0 0!important}
-  #ra-view .card-hd .n{white-space:normal;overflow-wrap:anywhere;min-width:0}
-  #ra-view .btn{max-width:100%;white-space:normal}
-}
