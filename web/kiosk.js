@@ -100,6 +100,178 @@
       choose: 'काम चुनो', hChoose: 'सूची के पहले काम पर शुरू करो दबाओ।', hChooseTote: 'टोट का लेबल स्कैन करो। या सूची में काम दबाओ।'
     }
   };
+  /* Round 2: the kiosk's own menu, Verify's weight in words, QC rack, Packing, Dispatch, the stopped line.
+   * A key that starts with h and a capital is help text (longer); every other one is a step sentence. */
+  var MORE_WORDS = {
+    en: {
+      exit: 'Exit', pickHere: 'I am at the rack', weigh: 'Weigh', blending: 'Blending',
+      menu: 'Menu', signOut: 'Sign out', fullConsole: 'Full console', kioskView: 'Kiosk view', screens: 'Other screens',
+      weighX: 'Weigh {w}', okRange: 'OK from {a} to {b}',
+      cNew: 'New', cDelayed: 'Delayed {n}d', cWaiting: 'Waiting', cHeld: 'Held', cStopped: 'Line stopped', cDone: 'Done', cLater: 'Later', cOpen: 'Open',
+      cFree: 'Free', cOut: 'Out of use', cHolding: 'Holding {x}', tote: 'tote', job: 'Job', line: 'line', takesUpTo: 'takes up to {x}',
+      scannedW: 'Scanned', resume: 'Resume the line', callASup: 'Call a supervisor.', at: 'at',
+      hStopped: 'Nothing on this job moves until a supervisor checks the lot and resumes the line with a reason. Put the scanned lot back where it came from.',
+      rackDone: 'On the rack', rackNone: 'Not on a rack yet', rackNow: 'On rack {x}', hRack: 'Scan the label on the batch. Then scan the label on the rack you put it on.',
+      hRackRole: 'Only quality control puts a batch on the QC rack.',
+      pkStation: 'Packing station', pkChoose: 'Choose the order', pkNone: 'No order is ready to pack', pkUnit: 'Fill one unit and weigh it', pkOpen: 'Open a carton',
+      pkScan: 'Scan the unit into the carton', pkClose: 'Weigh the carton', pkFinish: 'All packed. Finish.', pkShelf: 'Put it on the despatch shelf',
+      pkOnShelf: 'It is on the shelf', pkAnother: 'Fill another unit', pkBeing: 'Being packed', pkSealed: 'Sealed and capped',
+      hPkUnit: 'Fill the unit. Put it on the scale. Tap Read scale. Close and seal it, tick Sealed, then tap the big button. Stick the label on it.',
+      hPkScan: 'Scan the label on each filled unit as you put it in the carton.', hPkClose: 'Put the full carton on the scale. Tap Read scale. Then tap the big button.',
+      hPkFinish: 'Every unit must be in a closed carton. Tap the big button. Stick the labels on the cartons.', hPkShelf: 'Carry the cartons to the despatch shelf. Scan the label on the shelf.',
+      hPkChoose: 'Choose the order. Tick the lots it ships from. Tap Start packing.',
+      lgStation: 'Logistics station', lgChoose: 'Choose a shipment', lgNone: 'Nothing is waiting to ship', lgCartons: 'Scan each carton', lgDocs: 'Print the documents',
+      lgAwb: 'Scan the courier slip', lgHand: 'Who took it?', lgHeld: 'This shipment is held', lgNoShelf: 'Not on the despatch shelf yet', lgShipped: 'Shipped',
+      hLgCartons: 'Scan the label on every carton of this shipment.', hLgDocs: 'Tap the big button. Put the printed papers with the cartons.',
+      hLgAwb: 'Choose the courier. Scan the number on the courier slip. Tap the big button and stick the courier label on.',
+      hLgHand: 'Write the name of the courier person who took the cartons. Then tap Handed over.', hLgChoose: 'Tap Work on it on the first shipment in the list.'
+    },
+    hi: {
+      exit: 'बाहर जाओ', pickHere: 'मैं रैक पर हूँ', weigh: 'तौलो', blending: 'ब्लेंड हो रहा है',
+      menu: 'मेनू', signOut: 'साइन आउट', fullConsole: 'पूरा कंसोल', kioskView: 'कियोस्क', screens: 'दूसरी स्क्रीन',
+      weighX: '{w} तौलो', okRange: '{a} से {b} तक ठीक है',
+      cNew: 'नया', cDelayed: '{n} दिन देर', cWaiting: 'इंतज़ार में', cHeld: 'रोका गया', cStopped: 'लाइन रुकी है', cDone: 'हो गया', cLater: 'बाद में', cOpen: 'बाकी',
+      cFree: 'खाली', cOut: 'बंद है', cHolding: '{x} भरा है', tote: 'टोट', job: 'काम', line: 'सामान', takesUpTo: '{x} तक आता है',
+      scannedW: 'स्कैन किया', resume: 'लाइन फिर चालू करो', callASup: 'सुपरवाइज़र को बुलाओ।', at: 'समय',
+      hStopped: 'जब तक सुपरवाइज़र लॉट जाँचकर कारण के साथ लाइन चालू न करे, इस काम में कुछ नहीं होगा। स्कैन किया हुआ लॉट वापस उसी जगह रखो।',
+      rackDone: 'रैक पर रख दिया', rackNone: 'अभी रैक पर नहीं है', rackNow: 'रैक {x} पर है', hRack: 'बैच का लेबल स्कैन करो। फिर जिस रैक पर रखा है, उसका लेबल स्कैन करो।',
+      hRackRole: 'बैच को क्यूसी रैक पर सिर्फ़ क्वालिटी वाले रखते हैं।',
+      pkStation: 'पैकिंग स्टेशन', pkChoose: 'ऑर्डर चुनो', pkNone: 'पैक करने के लिए कोई ऑर्डर तैयार नहीं', pkUnit: 'एक यूनिट भरो और तौलो', pkOpen: 'कार्टन खोलो',
+      pkScan: 'यूनिट को स्कैन करके कार्टन में रखो', pkClose: 'कार्टन तौलो', pkFinish: 'सब पैक हो गया। पूरा करो।', pkShelf: 'इसे डिस्पैच शेल्फ़ पर रखो',
+      pkOnShelf: 'शेल्फ़ पर रख दिया', pkAnother: 'एक और यूनिट भरो', pkBeing: 'पैक हो रहे हैं', pkSealed: 'सील और ढक्कन लग गया',
+      hPkUnit: 'यूनिट भरो। तराज़ू पर रखो। वज़न पढ़ो दबाओ। बंद करके सील लगाओ, सील पर निशान लगाओ, फिर बड़ा बटन दबाओ। लेबल यूनिट पर चिपकाओ।',
+      hPkScan: 'हर भरी यूनिट को कार्टन में रखते समय उसका लेबल स्कैन करो।', hPkClose: 'भरा कार्टन तराज़ू पर रखो। वज़न पढ़ो दबाओ। फिर बड़ा बटन दबाओ।',
+      hPkFinish: 'हर यूनिट बंद कार्टन में होनी चाहिए। बड़ा बटन दबाओ। लेबल कार्टन पर चिपकाओ।', hPkShelf: 'कार्टन डिस्पैच शेल्फ़ पर ले जाओ। शेल्फ़ का लेबल स्कैन करो।',
+      hPkChoose: 'ऑर्डर चुनो। जिन लॉट से माल जाएगा उन पर निशान लगाओ। पैकिंग शुरू करो दबाओ।',
+      lgStation: 'डिस्पैच स्टेशन', lgChoose: 'शिपमेंट चुनो', lgNone: 'भेजने के लिए कुछ बाकी नहीं', lgCartons: 'हर कार्टन स्कैन करो', lgDocs: 'काग़ज़ छापो',
+      lgAwb: 'कूरियर की पर्ची स्कैन करो', lgHand: 'माल कौन ले गया?', lgHeld: 'यह शिपमेंट रोका गया है', lgNoShelf: 'अभी डिस्पैच शेल्फ़ पर नहीं है', lgShipped: 'भेज दिया',
+      hLgCartons: 'इस शिपमेंट के हर कार्टन का लेबल स्कैन करो।', hLgDocs: 'बड़ा बटन दबाओ। छपे काग़ज़ कार्टन के साथ रखो।',
+      hLgAwb: 'कूरियर चुनो। कूरियर की पर्ची का नंबर स्कैन करो। बड़ा बटन दबाओ और कूरियर का लेबल चिपकाओ।',
+      hLgHand: 'जो कूरियर वाला कार्टन ले गया, उसका नाम लिखो। फिर सौंप दिया दबाओ।', hLgChoose: 'सूची के पहले शिपमेंट पर काम करो दबाओ।'
+    }
+  };
+  Object.keys(MORE_WORDS).forEach(function (l) { Object.keys(MORE_WORDS[l]).forEach(function (k) { WORDS[l][k] = MORE_WORDS[l][k]; }); });
+
+  /* ── what the server and the older screens say, in Hindi ─────────────────────────────────
+   * The server's sentences and rules are not changed. A sentence it sends is turned into Hindi here only
+   * when it is one we KNOW, word for word (PHRASES) or by its fixed shape (PATTERNS, the whole sentence).
+   * Anything else is shown exactly as sent: never guessed, never half turned. English is never touched. */
+  var PHRASES = {
+    'Outside tolerance. Re-weigh, or call a supervisor.': 'वज़न सीमा से बाहर है। फिर से तौलो, या सुपरवाइज़र को बुलाओ।',
+    'A typed weight needs a second person: ask a verifier or supervisor to sign it (Floor devices, Typed weights), then send it with its sign-off.': 'हाथ से लिखे वज़न पर दूसरे आदमी का साइन चाहिए। सुपरवाइज़र से साइन कराओ, फिर भेजो।',
+    'Enter the weight on the scale.': 'तराज़ू का वज़न लिखो।',
+    'Scan or type a tote or job number.': 'टोट या काम का नंबर स्कैन करो या लिखो।',
+    'Scan the lot label.': 'लॉट का लेबल स्कैन करो।',
+    'Scan the tote the materials are in.': 'जिस टोट में सामान है, उसे स्कैन करो।',
+    'That lot is empty. Take the lot the screen names.': 'यह लॉट खाली है। स्क्रीन पर लिखा लॉट लो।',
+    'That scale reading is too old. Put it on the scale again.': 'तराज़ू का यह वज़न पुराना है। सामान फिर से तराज़ू पर रखो।',
+    'That scale reading was not found.': 'तराज़ू का यह वज़न नहीं मिला।',
+    'The weight does not match the scale reading.': 'वज़न तराज़ू के वज़न से नहीं मिलता।',
+    'The weight does not match the signed figure.': 'वज़न साइन किए हुए वज़न से नहीं मिलता।',
+    'This typed weight is not signed yet: a verifier or supervisor signs it first.': 'इस वज़न पर अभी साइन नहीं हुआ। पहले सुपरवाइज़र साइन करेगा।',
+    'That sign-off was already used. Ask for a new one.': 'यह साइन पहले काम आ चुका है। नया साइन माँगो।',
+    'You picked this job, so someone else must verify it.': 'यह काम आपने पिक किया है, इसलिए तौल कोई और करेगा।',
+    'You verified this job, so someone else must mix it.': 'यह काम आपने तौला है, इसलिए मिक्स कोई और करेगा।',
+    'The person who picked or verified this job cannot mix it.': 'जिसने यह काम पिक किया या तौला, वह इसे मिक्स नहीं कर सकता।',
+    'Your scan stopped this line, so someone else must resume it.': 'लाइन आपके स्कैन से रुकी है, इसलिए कोई और इसे चालू करेगा।',
+    'Weigh the batch off the mixer and enter its weight: the batch is booked at what came out, not at what went in.': 'मिक्सर से निकला बैच तौलो और उसका वज़न लिखो।',
+    'No connection to the factory server. Nothing was saved. Stop at the next safe point (Floor handbook: No internet).': 'फ़ैक्टरी सर्वर से कनेक्शन नहीं है। कुछ सेव नहीं हुआ। सुरक्षित जगह पर रुक जाओ।',
+    'A typed code needs a reason.': 'हाथ से लिखे कोड का कारण लिखो।',
+    'A typed code needs a reason (at least 8 characters): why could the label not be scanned?': 'हाथ से लिखे कोड का कारण लिखो (कम से कम 8 अक्षर): लेबल स्कैन क्यों नहीं हुआ?',
+    'A typed machine code needs a reason (at least 8 characters): why could the label not be scanned?': 'हाथ से लिखे मशीन कोड का कारण लिखो (कम से कम 8 अक्षर): लेबल स्कैन क्यों नहीं हुआ?',
+    'A typed rack location needs a reason (at least 8 characters): why could it not be scanned?': 'हाथ से लिखी रैक का कारण लिखो (कम से कम 8 अक्षर): स्कैन क्यों नहीं हुआ?',
+    'A typed location needs a reason.': 'हाथ से लिखी जगह का कारण लिखो।',
+    'Scan the MIXED label on the batch.': 'बैच का MIXED लेबल स्कैन करो।',
+    'Scan the READY FOR QC label on the batch.': 'बैच का READY FOR QC लेबल स्कैन करो।',
+    'Scan the batch label first.': 'पहले बैच का लेबल स्कैन करो।',
+    'Scan the label on the blending machine.': 'ब्लेंडिंग मशीन का लेबल स्कैन करो।',
+    'Now scan the label on the blending machine.': 'अब ब्लेंडिंग मशीन का लेबल स्कैन करो।',
+    'Scan the rack location.': 'रैक का लेबल स्कैन करो।',
+    'The blending time is a whole number of minutes, for example 15.': 'ब्लेंड का समय पूरे मिनट में लिखो, जैसे 15।',
+    'This batch has not finished blending, so it has no READY FOR QC label.': 'इस बैच का ब्लेंड पूरा नहीं हुआ, इसलिए इसका READY FOR QC लेबल नहीं है।',
+    'That label was not accepted.': 'यह लेबल नहीं माना गया।', 'That scan was refused.': 'यह स्कैन नहीं माना गया।', 'That weight was not recorded.': 'यह वज़न दर्ज नहीं हुआ।',
+    'That step was not recorded.': 'यह काम दर्ज नहीं हुआ।', 'The pick was not finished.': 'पिक पूरा नहीं हुआ।', 'Verification was not finished.': 'तौल पूरी नहीं हुई।',
+    'This job cannot be opened.': 'यह काम नहीं खुल सकता।', 'Blending was not started.': 'ब्लेंड शुरू नहीं हुआ।', 'The blend was not ended.': 'ब्लेंड बंद नहीं हुआ।',
+    'That batch cannot go in that machine.': 'यह बैच इस मशीन में नहीं जा सकता।', 'The batch was not put on the rack.': 'बैच रैक पर दर्ज नहीं हुआ।',
+    'Your role does not work this station.': 'यह स्टेशन आपके काम का नहीं है।', 'The floor queue is not available.': 'काम की सूची अभी नहीं खुल रही।',
+    'Nothing answers to that tote.': 'इस टोट का कोई काम नहीं मिला।', 'The line was not resumed.': 'लाइन चालू नहीं हुई।',
+    'Picked. The tote goes to the verifier.': 'पिक हो गया। टोट तौल वाले के पास जाएगा।', 'Verified. The tote goes to the mixer.': 'तौल हो गई। टोट मिक्सर के पास जाएगा।',
+    'Resumed. The reason is on file.': 'लाइन चालू हो गई। कारण दर्ज है।',
+    // the older station screens (Packing, Dispatch): their buttons, labels and what they say back
+    'Sealed / capped / tamper seal': 'सील और ढक्कन लग गया', 'Order without a number': 'बिना नंबर का ऑर्डर',
+    'Start packing': 'पैकिंग शुरू करो', 'Record unit + print label': 'यूनिट दर्ज करो, लेबल छापो', 'Add to carton': 'कार्टन में डालो', 'Weigh + close carton': 'कार्टन तौलो और बंद करो',
+    'Open next carton': 'अगला कार्टन खोलो', 'Finish packing: print carton labels + packing list': 'पैकिंग पूरी करो: कार्टन के लेबल और सूची छापो',
+    'Put on the despatch shelf': 'डिस्पैच शेल्फ़ पर रखो', 'Move on the shelf': 'शेल्फ़ पर जगह बदलो', 'Check carton': 'कार्टन जाँचो', 'Generate + print documents': 'काग़ज़ बनाओ और छापो',
+    'Save AWB + print courier label': 'पर्ची नंबर सेव करो, कूरियर लेबल छापो', 'Handed over': 'सौंप दिया', 'Work on it': 'इस पर काम करो', 'Open': 'खोलो', 'Read scale': 'वज़न पढ़ो',
+    'Courier did not come': 'कूरियर नहीं आया', 'Carton damaged': 'कार्टन टूटा है', 'Address does not match': 'पता नहीं मिलता', 'Release hold': 'रोक हटाओ',
+    'Sales order': 'ऑर्डर', 'Station': 'स्टेशन', 'Lot': 'लॉट', 'Target (g)': 'कितना भरना है (g)', 'Tolerance ± (g)': 'कितना कम या ज़्यादा चलेगा (g)', 'Net weight (g)': 'माल का वज़न (g)',
+    'Carton gross weight (g)': 'कार्टन का पूरा वज़न (g)', 'Scan unit label': 'यूनिट का लेबल स्कैन करो', 'Scan the shelf location label': 'शेल्फ़ का लेबल स्कैन करो',
+    'Moved it? Scan the new shelf location': 'जगह बदली? नई शेल्फ़ का लेबल स्कैन करो', 'The label could not be scanned: why?': 'लेबल स्कैन नहीं हुआ: क्यों?',
+    'Scan carton label': 'कार्टन का लेबल स्कैन करो', 'Courier': 'कूरियर', 'AWB (scan or type)': 'कूरियर पर्ची का नंबर (स्कैन करो या लिखो)', 'Handed to (courier person)': 'किसे सौंपा (कूरियर वाले का नाम)',
+    'QC-approved lots it ships from': 'क्यूसी से पास लॉट, जिनसे माल जाएगा', 'No lot has passed packaging QC yet.': 'अभी कोई लॉट पैकिंग क्यूसी से पास नहीं हुआ।',
+    'Choose an order…': 'ऑर्डर चुनो…', 'No confirmed orders': 'कोई पक्का ऑर्डर नहीं', 'typed': 'हाथ से लिखा', 'from scale': 'तराज़ू से', 'not in a carton': 'कार्टन में नहीं है',
+    'Packed: put it on the despatch shelf': 'पैक हो गया: डिस्पैच शेल्फ़ पर रखो', 'Not on the shelf': 'शेल्फ़ पर नहीं है',
+    'Packing': 'पैक हो रहा है', 'Packed': 'पैक हो गया', 'Documents ready': 'काग़ज़ तैयार', 'AWB assigned': 'कूरियर पर्ची लग गई', 'Held': 'रोका गया', 'Closed': 'बंद',
+    'Choose the sales order.': 'ऑर्डर चुनो।', 'Tick at least one lot it ships from.': 'कम से कम एक लॉट पर निशान लगाओ।', 'Target and tolerance in grams.': 'कितना भरना है और कितना चलेगा, ग्राम में लिखो।',
+    'Enter the weight in grams (at most 3 decimals).': 'वज़न ग्राम में लिखो।', 'No stable reading from a scale at this station in the last minute.': 'पिछले एक मिनट में तराज़ू से स्थिर वज़न नहीं मिला।',
+    'Ask a verifier or supervisor to sign this typed weight, then press again.': 'सुपरवाइज़र से इस वज़न पर साइन कराओ, फिर दोबारा दबाओ।',
+    'Packed. Put it on the despatch shelf: scan the shelf location.': 'पैक हो गया। डिस्पैच शेल्फ़ पर रखो: शेल्फ़ का लेबल स्कैन करो।',
+    'Handed over. Tracking goes to RAW OS with the AWB.': 'सौंप दिया।', 'The logistics queue is not available.': 'डिस्पैच की सूची अभी नहीं खुल रही।',
+    'Shipment': 'शिपमेंट', 'Order': 'ऑर्डर', 'Started': 'शुरू हुआ', 'Status': 'हाल', 'Shelf': 'शेल्फ़', 'Cartons': 'कार्टन', 'Carton': 'कार्टन', 'Units': 'यूनिट', 'Unit': 'यूनिट', 'Net': 'वज़न', 'Gross': 'पूरा वज़न', 'AWB': 'पर्ची',
+    'Reprint PICKED': 'PICKED फिर से छापो', 'Reprint VERIFIED': 'VERIFIED फिर से छापो', 'Reprint label': 'लेबल फिर से छापो', 'Reprint': 'फिर से छापो',
+    'Leftover back to stock': 'बचा हुआ माल वापस रखो', 'Return and print the lot label': 'वापस रखो और लॉट का लेबल छापो', 'Leftover weight (g)': 'बचे माल का वज़न (g)',
+    'Scan the lot the leftover is in': 'जिस लॉट में बचा माल है, उसे स्कैन करो', 'Scan the bin it goes back to': 'जिस रैक पर वापस जाएगा, उसे स्कैन करो',
+    "What is left in a picked lot goes back as a new lot with its own code and label. It keeps the lot's number, QC release and expiry.": 'पिक किए लॉट में जो बचा है, वह नए कोड और लेबल के साथ वापस जाता है।',
+    'Leftover from a job that has moved on? Scan its lot.': 'पुराने काम का बचा माल है? उसका लॉट स्कैन करो।', 'Return leftover': 'बचा माल वापस रखो',
+    'Reprint a MIXED label: scan it, the tote or the job': 'MIXED लेबल फिर से छापना है: उसे, टोट या काम को स्कैन करो', 'Reprint MIXED': 'MIXED फिर से छापो',
+    'Start picking': 'पिक शुरू करो', 'Verify': 'तौल शुरू करो', 'Mix': 'मिक्स शुरू करो', 'Scan the tote': 'टोट स्कैन करो',
+    'Pick': 'पिक', 'Blend': 'ब्लेंड', 'Floor queue': 'काम की सूची', 'Scan a lot': 'लॉट स्कैन करो', 'Labels owed': 'बाकी लेबल', 'Shift handover': 'शिफ़्ट सौंपना',
+    'Tutorials': 'सीखो', 'Print queue': 'छपाई की सूची', 'Floor board': 'फ़्लोर बोर्ड', 'QC rack': 'क्यूसी रैक', 'Stations': 'स्टेशन', 'Temperatures': 'तापमान'
+  };
+  var PATTERNS = [
+    [/^Add line (\d+): (.+), the verified weight, in this order\.?$/, 'सामान $1 डालो: $2, पूरा तौला हुआ, इसी क्रम में'],
+    [/^Stir (\d+) minutes?\.?$/, '$1 मिनट चलाओ'],
+    [/^Before you start, scan (.+)\.$/, 'शुरू करने से पहले स्कैन करो: $1'],
+    [/^(\S+): the line is stopped \((.+)\)\. A supervisor must resume it, with a reason, before anything on this job moves\.$/, '$1: लाइन रुकी है ($2)। सुपरवाइज़र के चालू करने तक इस काम में कुछ नहीं होगा।'],
+    [/^(\d+) line\(s\) not weighed yet: (.+)$/, '$1 सामान अभी तौलना बाकी है: $2'],
+    [/^(\d+) line\(s\) still open: (.+)$/, '$1 सामान अभी बाकी है: $2'],
+    [/^(\d+) step\(s\) still open: (.+)$/, '$1 काम अभी बाकी है: $2'],
+    [/^Do step (\d+) first: steps run in order\.$/, 'पहले काम $1 करो: काम क्रम से होते हैं।'],
+    [/^Line (\d+) is already picked\.$/, 'सामान $1 पहले ही ले लिया गया है।'],
+    [/^Line (\d+) is already verified\.$/, 'सामान $1 पहले ही तौल लिया गया है।'],
+    [/^Step (\d+) is already done\.$/, 'काम $1 पहले ही हो चुका है।'],
+    [/^Tote (\S+) is already carrying (\S+)\.$/, 'टोट $1 में पहले से $2 है।'],
+    [/^Wrong bin: that lot is in (\S+), you scanned (.+)\.$/, 'गलत रैक: यह लॉट $1 में है, आपने $2 स्कैन किया।'],
+    [/^Nothing on the floor answers to (.+)\.$/, '$1 नाम का कुछ नहीं मिला।'],
+    [/^(\S+) is assigned to another mixer\.$/, '$1 दूसरे मिक्सर को दिया गया है।'],
+    [/^(\S+) is already blended\. It goes to QC 1\.$/, '$1 ब्लेंड हो चुका है। यह क्यूसी 1 में जाएगा।'],
+    [/^(\S+) is already on the blending machine\. End the blend when it is done\.$/, '$1 पहले से ब्लेंडिंग मशीन में है। पूरा होने पर ब्लेंड बंद करो।'],
+    [/^(\d+) of (\d+) minutes are left\. Ending now needs a reason \(at least 8 characters\)\.$/, '$2 में से $1 मिनट बाकी हैं। अभी बंद करना है तो कारण लिखो (कम से कम 8 अक्षर)।'],
+    [/^No batch answers to (.+)\.$/, '$1 नाम का कोई बैच नहीं मिला।'],
+    [/^No mixed batch answers to (.+)\.$/, '$1 नाम का कोई मिक्स बैच नहीं मिला।'],
+    [/^No blending machine answers to (.+)\. Scan the label on the machine\.$/, '$1 नाम की कोई ब्लेंडिंग मशीन नहीं मिली। मशीन का लेबल स्कैन करो।'],
+    [/^No rack or bin (.+) on file\. Scan a rack location label\.$/, 'रैक $1 दर्ज नहीं है। रैक का लेबल स्कैन करो।'],
+    [/^Clean (.+) first, or scan another machine\.$/, 'पहले $1 साफ़ करो, या दूसरी मशीन स्कैन करो।'],
+    [/^(\S+) blended\. READY FOR QC: it goes to QC 1\.$/, '$1 ब्लेंड हो गया। READY FOR QC: यह क्यूसी 1 में जाएगा।'],
+    [/^Blending (\S+)( in (\S+))?\.$/, '$1 ब्लेंड हो रहा है।'],
+    [/^Label (\S+) printed\.$/, 'लेबल $1 छप गया।'],
+    [/^(\S+) on rack (.+)\.$/, '$1 रैक $2 पर है।'],
+    [/^(\d+) of (\d+) cartons(: all here)?\.$/, '$2 में से $1 कार्टन।'],
+    [/^(\d+) of (\d+) cartons scanned$/, '$2 में से $1 कार्टन स्कैन हुए'],
+    [/^on shelf (.+)$/, 'शेल्फ़ $1 पर'],
+    [/^in carton (\d+)$/, 'कार्टन $1 में'],
+    [/^scan units into (.+)$/, 'यूनिट स्कैन करके $1 में रखो'],
+    [/^Delayed (\d+)d$/, '$1 दिन देर']
+  ];
+  /** A known sentence in the kiosk's language; an unknown one exactly as it came. */
+  function tr(msg) {
+    var s = msg == null ? '' : String(msg);
+    if (lang !== 'hi' || !s) return s;
+    if (Object.prototype.hasOwnProperty.call(PHRASES, s)) return PHRASES[s];
+    for (var i = 0; i < PATTERNS.length; i++) { if (PATTERNS[i][0].test(s)) return s.replace(PATTERNS[i][0], PATTERNS[i][1]); }
+    return s;
+  }
+
   /* The colour's name stays as it is printed on the label (English, with its letters): that is what the
    * worker matches by eye. In Hindi the common names are said in Hindi BESIDE it, never instead of it. */
   var COLOUR_HI = { red: 'लाल', blue: 'नीला', green: 'हरा', yellow: 'पीला', orange: 'नारंगी', purple: 'बैंगनी', violet: 'बैंगनी', pink: 'गुलाबी', brown: 'भूरा',
@@ -146,16 +318,16 @@
     o = o || {};
     var c = line && line.colourName ? inkOn(line.colourHex) : null;
     var name = c ? colourWord(line.colourName) : t('noColour');
-    var cls = 'kx-col' + (o.small ? ' sm' : '') + (c ? (c.pale ? ' pale' : c.dark ? ' dark' : '') : ' none');
+    var cls = 'kx-col' + (o.small ? ' sm' : '') + (o.fill ? ' fill' : '') + (o.block ? ' blk' : '') + (o.band ? ' band' : '') + (c ? (c.pale ? ' pale' : c.dark ? ' dark' : '') : ' none');
     var style = c ? ' style="background:' + c.bg + ';color:' + c.ink + '"' : '';
     return '<button type="button" id="' + esc(o.id || 'kx-col') + '" class="' + cls + '"' + style + ' data-colour="' + esc(c ? line.colourName : '') + '" data-ink="' + esc(c ? c.ink : '') + '">' +
       '<span class="kx-cn">' + esc(name) + (c && line.initial ? '<small>' + esc(line.initial) + '</small>' : '') + '</span>' +
       '<span class="kx-cc">' + esc((line && line.floorCode) || '') + '</span>' +
-      (o.rack === false ? '' : rack ? '<span class="kx-cr"><small>' + esc(t('rack')) + '</small><b>' + esc(rack) + '</b></span>' : '<span class="kx-cr norack"><small>' + esc(t('noRack')) + '</small></span>') +
+      (o.rack === false ? '' : rack ? '<span class="kx-cr"><small>' + esc(t('rack')) + '</small><b' + (o.block ? ' data-ks-fit="64"' : '') + '>' + esc(rack) + '</b></span>' : '<span class="kx-cr norack"><small>' + esc(t('noRack')) + '</small></span>') +
       (o.line ? '<span class="kx-cl">' + esc(o.line) + '</span>' : '') + '</button>';
   }
 
-  var api = { WORDS: WORDS, t: t, lang: function () { return lang; }, setLang: setLang, readLang: readLang, inkOn: inkOn, colourBtn: colourBtn, colourWord: colourWord, esc: esc };
+  var api = { WORDS: WORDS, PHRASES: PHRASES, PATTERNS: PATTERNS, tr: tr, t: t, lang: function () { return lang; }, setLang: setLang, readLang: readLang, inkOn: inkOn, colourBtn: colourBtn, colourWord: colourWord, esc: esc };
   if (typeof document === 'undefined') return api;
   readLang();
 
@@ -212,6 +384,9 @@
       return true;
     } catch (e) { return false; }
   }
+  /* Where the scene is drawn now: the room pane of a new step (.ks-clip), else the old strip (.kx-house). */
+  function liveHost() { return document.querySelector('#ra-view .ks-clip') || document.querySelector('.kx-house:not(.ks-room)'); }
+  function roomOf(el) { var r = el && el.closest ? el.closest('[data-room]') : null; return r ? r.getAttribute('data-room') : ''; }
   function loadScript(src) {
     return new Promise(function (ok, no) { var s = document.createElement('script'); s.src = src; s.async = true; s.onload = ok; s.onerror = function () { no(new Error('not loaded')); }; document.head.appendChild(s); });
   }
@@ -231,11 +406,11 @@
         if (typeof root.RAWWorks !== 'function') throw new Error('no scene');
         var tex = {}; TEX_NAMES.forEach(function (n) { tex[n] = '/dollhouse/tx/' + n + '.webp'; }); tex.label_S = tex.label_R;
         sceneHost = document.createElement('div'); sceneHost.className = 'kx-3d'; sceneHost.setAttribute('aria-hidden', 'true');
-        var live = document.querySelector('.kx-house'); if (!live) { sceneState = 'idle'; sceneHost = null; return; }
+        var live = liveHost(); if (!live) { sceneState = 'idle'; sceneHost = null; return; }
         live.appendChild(sceneHost);
         var still = !!(root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches);
-        scene = root.RAWWorks(sceneHost, { tex: tex, names: NAMES, at: (ROOMS[live.getAttribute('data-room')] || { at: 0 }).at, reduced: still, small: root.innerWidth < 860, tall: false,
-          onReady: function () { sceneState = 'ready'; var w = document.querySelector('.kx-house'); if (w) adopt(w, w.getAttribute('data-room')); },
+        scene = root.RAWWorks(sceneHost, { tex: tex, names: NAMES, at: (ROOMS[roomOf(live)] || { at: 0 }).at, reduced: still, small: root.innerWidth < 860, tall: false,
+          onReady: function () { sceneState = 'ready'; var w = liveHost(); if (w) adopt(w, roomOf(w)); },
           onLost: function () { sceneState = 'off'; scene = null; if (sceneHost) sceneHost.remove(); sceneHost = null; } });
       }).catch(function () { sceneState = 'off'; });
     };
@@ -272,9 +447,132 @@
   var ICON = {
     back: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>',
     speak: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5h3l4.5-3.6v12.2L7 14.5H4zM15.6 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/></svg>',
+    menu: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M4 6.5h16M4 12h16M4 17.5h16"/></svg>',
+    x: '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>',
+    dots: '<svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/></svg>',
+    help: '<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.3-2.7 4.1M12 17.6h.01"/></svg>',
     tick: '<svg viewBox="0 0 120 120" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 64l26 26 48-56"/></svg>',
     cross: '<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>'
   };
+
+  /* ── kiosk view: the station screen is the whole screen ─────────────────────────────────
+   * The owner: the people at these stations are labourers; their console is a kiosk. So for a floor role
+   * (picker, verifier, mixer, packing, logistics), on ANY device, the page is the station and nothing else:
+   * no side rail, no dock, no top bar, no assistant button, no focus pill. html.ra-kx does that (kiosk.css).
+   * One small Menu button in the kiosk's own top row opens the role's other screens and Sign out.
+   * What a role may open, its permissions and its session are the shell's and the server's: untouched here.
+   * A desk role (supervisor, admin, QC) keeps the full console; "Kiosk view" on a station screen, or in the
+   * menu, switches this browser tab to the kiosk and "Full console" switches back. */
+  var FLOOR_ROLES = { picker: 1, verifier: 1, mixer: 1, packing: 1, logistics: 1 }, VIEW_KEY = 'ra.kiosk.view';
+  function role() { try { return (typeof session !== 'undefined' && session && typeof st !== 'undefined' && st && st.role) || null; } catch (e) { return null; } }
+  function isFloorRole() { var r = role(); return !!(r && FLOOR_ROLES[r]); }
+  function wantsKiosk() { try { return root.sessionStorage.getItem(VIEW_KEY) === 'on'; } catch (e) { return false; } }
+  function kioskOn() { return document.documentElement.classList.contains('ra-kx'); }
+  function setKioskView(on) {
+    try { if (on) root.sessionStorage.setItem(VIEW_KEY, 'on'); else root.sessionStorage.removeItem(VIEW_KEY); } catch (e) { /* storage off: this page only */ }
+    syncView(on); if (typeof loadView === 'function') loadView();
+  }
+  function navItems() { try { var R = ROLES[role()]; return (R && R.nav) || []; } catch (e) { return []; } }
+  function syncView(force) {
+    var r = role(), de = document.documentElement;
+    // a tablet paired as a kiosk is a kiosk for whoever signs in on it
+    var on = !!r && (isFloorRole() || de.classList.contains('ra-kiosk') || (force === undefined ? wantsKiosk() : !!force));
+    if (de.classList.contains('ra-kx') !== on) de.classList.toggle('ra-kx', on);
+    var staged = !!document.querySelector('#ra-view .ks');
+    if (de.classList.contains('kx2') !== staged) de.classList.toggle('kx2', staged);
+    var framed = on && !!document.querySelector('#ra-view .kx');
+    if (de.classList.contains('kx-on') !== framed) de.classList.toggle('kx-on', framed);
+    var top = document.getElementById('kx-top');
+    // A screen that is not a step (Floor queue, Labels owed, Scan a lot) keeps a slim row: its name and Menu.
+    if (on && !framed && !de.classList.contains('ra-kiosk')) {
+      var main = document.querySelector('#app .main') || document.querySelector('.main');
+      if (main) {
+        if (!top) { top = document.createElement('div'); top.id = 'kx-top'; top.innerHTML = '<b id="kx-top-t"></b><button type="button" class="kx-b" id="kx-menu-top">' + ICON.menu + '<span></span></button>'; top.querySelector('button').onclick = openMenu; }
+        if (top.parentNode !== main || main.firstChild !== top) main.insertBefore(top, main.firstChild);
+        var ti = document.getElementById('ra-title'), tt = top.querySelector('#kx-top-t'), want = tr(ti ? ti.textContent : ''), mw = t('menu'), ms = top.querySelector('button span');
+        if (tt.textContent !== want) tt.textContent = want;
+        if (ms.textContent !== mw) { ms.textContent = mw; top.querySelector('button').setAttribute('aria-label', mw); }
+      }
+    } else if (top) top.remove();
+    if (!on) closeMenu();
+  }
+  setInterval(function () { syncView(); }, 400);
+
+  function closeMenu() { var m = document.getElementById('kx-sheet'); if (m) m.remove(); }
+  function openMenu() {
+    closeMenu();
+    var items = navItems(), cur = (typeof st !== 'undefined' && st && st.nav) || null, m = document.createElement('div');
+    m.id = 'kx-sheet'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', t('menu')); m.lang = lang;
+    m.innerHTML = '<div class="kx-sheet-in"><div class="kx-sheet-h"><b>' + esc(t('menu')) + '</b><button type="button" class="kx-b" id="kx-sheet-x">' + esc(t('close')) + '</button></div>' +
+      '<div class="kx-sheet-l">' + items.map(function (n, i) { return '<button type="button" class="kx-tile' + (n[0] === cur ? ' cur' : '') + '" data-kx-nav="' + i + '" data-kx-label="' + esc(n[1]) + '"><span>' + esc(tr(n[1])) + '</span></button>'; }).join('') + '</div>' +
+      '<div class="kx-sheet-f">' + (isFloorRole() ? '' : '<button type="button" class="kx-b wide" id="kx-full">' + esc(t('fullConsole')) + '</button>') +
+      '<button type="button" class="kx-b wide" id="kx-out">' + esc(t('signOut')) + '</button></div></div>';
+    document.body.appendChild(m);
+    m.addEventListener('click', function (e) { if (e.target === m) closeMenu(); });
+    m.querySelector('#kx-sheet-x').onclick = closeMenu;
+    [].forEach.call(m.querySelectorAll('[data-kx-nav]'), function (b) { b.onclick = function () { var n = items[+b.getAttribute('data-kx-nav')]; closeMenu(); if (n && typeof navTo === 'function') (root.navTo || navTo)(n[0]); }; });
+    var f = m.querySelector('#kx-full'); if (f) f.onclick = function () { closeMenu(); setKioskView(false); };
+    // Sign out is the shell's own: its button is in the rail, which the kiosk does not draw.
+    m.querySelector('#kx-out').onclick = function () { closeMenu(); var o = document.getElementById('ra-kiosk-out') || document.getElementById('ra-logout'); if (o) o.click(); };
+    m.querySelector('#kx-sheet-x').focus();
+  }
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+
+  /* ── nothing covered, nothing cut ───────────────────────────────────────────────────────
+   * The step (.kx-fit) is exactly as tall as the screen has left under it, so the title, the picture, the
+   * thing to do and the main button are all on screen with no scroll. When there is not enough room the
+   * PICTURE gives way first (it is the only part that shrinks, and under a thumb's height it goes), never
+   * the button. If a step is still taller than the screen (a wrong scan with its two panels, Help open, a
+   * long list), it is let grow and the page scrolls: nothing is ever clipped. What is rarely needed ("More")
+   * sits under the step, below the fold.
+   * A fixed bar of the full console (its dock) is measured and kept clear of, and in the kiosk a message
+   * that pops up (the shell's toast) is drawn on the picture, where it covers neither a button nor the clock. */
+  function scrollTop0(el) { for (var n = el; n; n = n.parentElement) { if (n.scrollTop) n.scrollTop = 0; } try { root.scrollTo(0, 0); } catch (e) { /* no window scroll */ } }
+  function bottomReserve() {
+    var keep = 10, H = root.innerHeight;
+    ['ra-dock', 'ra-dock-handle', 'fo-net'].forEach(function (id) {
+      var d = document.getElementById(id); if (!d) return;
+      var cs = root.getComputedStyle(d); if (cs.display === 'none' || cs.visibility === 'hidden' || cs.position !== 'fixed') return;
+      var r = d.getBoundingClientRect(); if (r.height < 8 || r.top < H / 2 || r.top >= H) return;
+      keep = Math.max(keep, H - r.top + 8);
+    });
+    return keep;
+  }
+  function fitStep(el) {
+    var fit = el && el.querySelector('.kx-fit'); if (!fit || !document.body.contains(fit)) return;
+    var house = fit.querySelector('.kx-house');
+    fit.classList.remove('tall'); fit.classList.remove('nohouse'); fit.style.height = '';
+    if (!fit.classList.contains('list')) {
+      var h = Math.floor(root.innerHeight - fit.getBoundingClientRect().top - bottomReserve());
+      if (h >= 300) {
+        fit.style.height = h + 'px';
+        if (house && house.clientHeight < 60) fit.classList.add('nohouse');
+        if (fit.scrollHeight > fit.clientHeight + 1) { fit.classList.add('tall'); fit.style.height = ''; }
+      } else fit.classList.add('tall');
+    }
+    toastSpot(fit);
+  }
+  /* Where a message may sit: on the picture when it is drawn, else on the line that says where the worker is. */
+  function toastSpot(fit) {
+    var de = document.documentElement, house = fit.querySelector('.kx-house'), at = fit.querySelector('.kx-at');
+    var box = house && house.clientHeight >= 60 ? house : at; if (!box) return;
+    var r = box.getBoundingClientRect();
+    de.style.setProperty('--kx-toast-top', Math.max(0, Math.round(r.top + 6)) + 'px'); de.style.setProperty('--kx-toast-left', Math.round(r.left + 6) + 'px');
+    de.style.setProperty('--kx-toast-w', Math.max(120, Math.round(r.width - 12)) + 'px'); de.style.setProperty('--kx-toast-h', Math.max(40, Math.round(r.height - 12)) + 'px');
+  }
+  // One message at a time in the kiosk (the newest), and in the kiosk's language when it is one we know.
+  if (root.MutationObserver) new root.MutationObserver(function (ms) {
+    var seen = false;
+    for (var i = 0; i < ms.length && !seen; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeType === 1 && n.classList.contains('toast')) { seen = true; break; } }
+    if (!seen || !kioskOn()) return;
+    var all = document.querySelectorAll('body > .toast');
+    for (var k = 0; k < all.length; k++) {
+      var el = all[k]; el.classList.toggle('kx-old', k < all.length - 1);
+      if (lang === 'hi' && !el.getAttribute('data-kx-tr')) { el.setAttribute('data-kx-tr', '1'); var tn = el.lastChild; if (tn && tn.nodeType === 3) { var w = tr(tn.nodeValue); if (w !== tn.nodeValue) tn.nodeValue = w; } }
+    }
+    var f = document.querySelector('#ra-view .kx-fit'); if (f) toastSpot(f);
+  }).observe(document.body || document.documentElement, { childList: true });
+  root.addEventListener('resize', function () { var el = document.querySelector('#ra-view .kx'); if (el && el.classList.contains('ks')) layStage(el); else if (el) fitStep(el); });
 
   /**
    * Draw one step in V. o:
@@ -283,46 +581,169 @@
    *   count     "Item 2 of 6" (already worded)       dots: { n, at }  small steps inside this item
    *   say       the sentence (already worded)        sub: a second, smaller line (optional)
    *   body      HTML of the one big thing            help: the help words for this step
+   *   more      HTML of what is rarely needed: drawn under the step, below the fold, headed "More"
+   *   list      true for a list of jobs: the step grows with its list and the page scrolls
+   *   alarm     true paints the sentence red (the line is stopped)
    *   back      function, or null for no Back        redraw: function called after the language changes
    * Returns the .kx element. The frame keeps #fl-err out of it: each screen owns its own alert line.
    */
   function frame(V, o) {
     var dots = '';
     if (o.dots && o.dots.n > 1) { for (var i = 0; i < o.dots.n; i++) dots += '<i class="' + (i < o.dots.at ? 'done' : i === o.dots.at ? 'on' : '') + '"></i>'; dots = '<div class="kx-dots" aria-hidden="true">' + dots + '</div>'; }
-    V.innerHTML = '<div class="kx" lang="' + lang + '" data-kx-lang="' + lang + '">' +
+    syncView();
+    var kx = kioskOn(), paired = document.documentElement.classList.contains('ra-kiosk');
+    V.innerHTML = '<div class="kx" lang="' + lang + '" data-kx-lang="' + lang + '"><div class="kx-fit' + (o.list ? ' list' : '') + '">' +
       '<div class="kx-bar">' +
         (o.back ? '<button type="button" class="kx-b" id="kx-back" aria-label="' + esc(t('back')) + '">' + ICON.back + '<span>' + esc(t('back')) + '</span></button>' : '') +
         '<div class="kx-at">' + (o.count ? '<div class="kx-count" id="kx-count">' + esc(o.count) + '</div>' : '') + dots + '</div>' +
         '<button type="button" class="kx-b" id="kx-lang" lang="' + (lang === 'hi' ? 'en' : 'hi') + '">' + esc(t('lang')) + '</button>' +
         (canSpeak() ? '<button type="button" class="kx-b" id="kx-speak" aria-label="' + esc(t('speak')) + '">' + ICON.speak + '</button>' : '') +
         '<button type="button" class="kx-b" id="kx-help" aria-expanded="false">' + esc(t('help')) + '</button>' +
+        (kx ? '<button type="button" class="kx-b" id="kx-menu" aria-label="' + esc(t('menu')) + '" aria-haspopup="dialog">' + ICON.menu + '<span>' + esc(t('menu')) + '</span></button>'
+          : !paired && role() ? '<button type="button" class="kx-b" id="kx-view">' + esc(t('kioskView')) + '</button>' : '') +
       '</div>' +
       (o.picture === false ? '' : houseHtml(o.room, o.rack)) +
-      '<h2 class="kx-say" id="kx-say">' + esc(o.say || '') + '</h2>' +
+      '<h2 class="kx-say' + (o.alarm ? ' alarm' : '') + '" id="kx-say">' + esc(o.say || '') + '</h2>' +
       (o.sub ? '<div class="kx-sub" id="kx-sub">' + esc(o.sub) + '</div>' : '') +
       '<div class="kx-help" id="kx-helptext" hidden>' + esc(o.help || '') + ' ' + esc(t('callSup')) + '</div>' +
-      '<div class="kx-main">' + (o.body || '') + '</div></div>';
+      '<div class="kx-main">' + (o.body || '') + '</div></div>' +
+      (o.more ? '<div class="kx-more" id="kx-more"><div class="kx-more-h">' + esc(t('more')) + '</div>' + o.more + '</div>' : '') + '</div>';
     var el = V.firstChild, house = el.querySelector('.kx-house');
     // The scan fields are made scan fields now, not a moment later: scan-input.js wraps each one (the camera
     // button), and a field moved in the page after it was focused loses the focus the step just gave it.
     if (root.RaScan && root.RaScan.enhanceAll) root.RaScan.enhanceAll(el);
+    // A new step starts at the top, sized to the screen it has; then the picture is laid in what it was given.
+    scrollTop0(V); syncView(); fitStep(el);
     if (house) {
       var lay = function () { placeStill(house, o.room); };
       lay(); house.querySelector('img').addEventListener('load', lay);
       if (root.ResizeObserver) { var ro = new root.ResizeObserver(function () { if (!document.body.contains(house)) { ro.disconnect(); return; } lay(); }); ro.observe(house); }
       want3D(house, o.room);
     }
+    // The step is fitted again when what is in it changes size (an alert line fills, a reason field opens).
+    if (root.ResizeObserver) {
+      var main = el.querySelector('.kx-main'), due = false, ro2 = new root.ResizeObserver(function () {
+        if (!document.body.contains(main)) { ro2.disconnect(); return; }
+        if (due) return; due = true;
+        root.requestAnimationFrame(function () { due = false; if (document.body.contains(main)) fitStep(el); });
+      });
+      [].forEach.call(main.children, function (c) { ro2.observe(c); });
+    }
     var bk = el.querySelector('#kx-back'); if (bk) bk.onclick = function () { o.back(); };
     el.querySelector('#kx-lang').onclick = function () { setLang(lang === 'hi' ? 'en' : 'hi'); if (o.redraw) o.redraw(); };
     var sp = el.querySelector('#kx-speak'); if (sp) sp.onclick = function () { speak((o.say || '') + '. ' + (o.sub || '') + ' ' + (o.spoken || '')); };
     var hp = el.querySelector('#kx-help'), ht = el.querySelector('#kx-helptext');
-    hp.onclick = function () { var open = ht.hidden; ht.hidden = !open; hp.setAttribute('aria-expanded', open ? 'true' : 'false'); hp.setAttribute('aria-pressed', open ? 'true' : 'false'); if (open) speak(ht.textContent); };
+    hp.onclick = function () { var open = ht.hidden; ht.hidden = !open; hp.setAttribute('aria-expanded', open ? 'true' : 'false'); hp.setAttribute('aria-pressed', open ? 'true' : 'false'); fitStep(el); if (open) speak(ht.textContent); };
+    var mn = el.querySelector('#kx-menu'); if (mn) mn.onclick = openMenu;
+    var vw = el.querySelector('#kx-view'); if (vw) vw.onclick = function () { setKioskView(true); };
     return el;
   }
 
+  /* ── the new step (round 3): the kiosk owns the whole screen ─────────────────────────────
+   * The owner looked at the first kiosk and said it was ugly: a thin strip of small dimmed rooms that taught
+   * nothing, five colours competing, cards inside cards, everything centred at one weight, facts printed twice.
+   * So a step is now two panes and nothing else on the screen:
+   *   the ROOM   one room of the doll house, the station the worker is standing at, large and bright. The 3D
+   *              room where the tablet can draw it, else a sharp still of that one room (web/dollhouse/rooms),
+   *              never a crop of the strip. No frame, no ring, no neighbours.
+   *   the PANE   a quiet top line (Back, where they are, language, speaker, More, Help: plain icons, 64 px),
+   *              the instruction, the ONE thing, and ONE main button at the bottom, 96 px, always on screen.
+   * A phone stacks them: the room on top, about a third of the height. No step scrolls.
+   * Colour: white ground, ink #000B1A, silver #C9CCD1. The ingredient's colour is the only strong colour on a
+   * normal screen; green is the "correct" moment, red is wrong and STOP, amber is slowing down. Text sits on
+   * one left edge in two sizes plus the big figure. Each fact is said once.
+   * Leaving is inside Help ("Exit"), with the role's other screens. What is rarely needed opens from More.
+   * o: room, count, progress {a, b}, code (one short code, small), say, sub, body, foot (the main button),
+   *    help, more (html), back, redraw, spoken, tint (hex: the ingredient's colour, carried into the room). */
+  function sheetHtml(id, title, inner) {
+    return '<div class="ks-sheet" id="' + id + '" hidden><div class="ks-sheet-h"><b>' + esc(title) + '</b><button type="button" class="ks-i" data-ks-close aria-label="' + esc(t('close')) + '">' + ICON.x + '</button></div><div class="ks-sheet-b">' + inner + '</div></div>';
+  }
+  function stage(V, o) {
+    var de = document.documentElement; syncView(); de.classList.add('kx2');
+    var kx = kioskOn(), p = o.progress, pct = p && p.b ? Math.round(100 * Math.max(0, Math.min(p.b, p.a - 1)) / p.b) : 0;
+    var c = o.tint ? inkOn(o.tint) : null, items = navItems(), cur = (typeof st !== 'undefined' && st && st.nav) || null;
+    var helpInner = '<p class="ks-help-t">' + esc(o.help || '') + ' ' + esc(t('callSup')) + '</p>' +
+      (items.length > 1 ? '<div class="ks-nav">' + items.map(function (n, i) { return n[0] === cur ? '' : '<button type="button" class="ks-quiet" data-kx-nav="' + i + '" data-kx-label="' + esc(n[1]) + '">' + esc(tr(n[1])) + '</button>'; }).join('') + '</div>' : '') +
+      '<div class="ks-nav">' + (kx && !isFloorRole() && !de.classList.contains('ra-kiosk') ? '<button type="button" class="ks-quiet" id="kx-full">' + esc(t('fullConsole')) + '</button>' : '') +
+      (!kx && role() ? '<button type="button" class="ks-quiet" id="kx-view">' + esc(t('kioskView')) + '</button>' : '') +
+      (role() ? '<button type="button" class="ks-quiet" id="kx-out">' + esc(t('exit')) + '</button>' : '') + '</div>';
+    V.innerHTML = '<div class="kx ks" lang="' + lang + '" data-kx-lang="' + lang + '">' +
+      '<div class="ks-room kx-house" data-room="' + esc(o.room || '') + '" role="img" aria-label="' + esc(o.room ? t('room_' + o.room) : '') + '">' +
+        '<div class="ks-clip"><img class="ks-still" src="/dollhouse/rooms/' + esc(o.room || 'pick') + '.jpg" alt="" decoding="async" draggable="false">' + (c ? '<i class="ks-tint" style="--ks-c:' + c.bg + '"></i>' : '') + '</div>' +
+        '<img class="ks-logo" src="/logo/raw-logo-abyss.svg" alt="">' +
+      '</div>' +
+      '<div class="ks-pane">' +
+        '<div class="ks-top">' +
+          (o.back ? '<button type="button" class="ks-i" id="kx-back" aria-label="' + esc(t('back')) + '">' + ICON.back + '</button>' : '') +
+          '<div class="ks-prog">' + (o.count ? '<span class="kx-count" id="kx-count">' + esc(o.count) + '</span>' : '') + (o.code ? '<span class="ks-code" id="kx-code">' + esc(o.code) + '</span>' : '') +
+            (p ? '<i class="ks-bar" aria-hidden="true"><b style="width:' + pct + '%"></b></i>' : '') + '</div>' +
+          '<button type="button" class="ks-i" id="kx-lang" lang="' + (lang === 'hi' ? 'en' : 'hi') + '">' + esc(t('lang')) + '</button>' +
+          (canSpeak() ? '<button type="button" class="ks-i" id="kx-speak" aria-label="' + esc(t('speak')) + '">' + ICON.speak + '</button>' : '') +
+          (o.more ? '<button type="button" class="ks-i" id="kx-more-b" aria-label="' + esc(t('more')) + '" aria-expanded="false">' + ICON.dots + '</button>' : '') +
+          '<button type="button" class="ks-i" id="kx-help" aria-label="' + esc(t('help')) + '" aria-expanded="false">' + ICON.help + '</button>' +
+        '</div>' +
+        '<h2 class="kx-say" id="kx-say">' + esc(o.say || '') + '</h2>' +
+        (o.sub ? '<div class="kx-sub" id="kx-sub">' + esc(o.sub) + '</div>' : '') +
+        '<div class="kx-main">' + (o.body || '') + '</div>' +
+        '<div class="ks-foot">' + (o.foot || '') + '</div>' +
+        sheetHtml('kx-helptext', t('help'), helpInner) + (o.more ? sheetHtml('kx-more', t('more'), o.more) : '') +
+      '</div></div>';
+    var el = V.firstChild, clip = el.querySelector('.ks-clip'), still = el.querySelector('.ks-still');
+    if (root.RaScan && root.RaScan.enhanceAll) root.RaScan.enhanceAll(el);
+    still.addEventListener('error', function () { still.style.visibility = 'hidden'; });
+    scrollTop0(V); layStage(el);
+    if (o.room) want3D(clip, o.room);
+    var q = function (sel) { return el.querySelector(sel); };
+    var bk = q('#kx-back'); if (bk) bk.onclick = function () { o.back(); };
+    q('#kx-lang').onclick = function () { setLang(lang === 'hi' ? 'en' : 'hi'); if (o.redraw) o.redraw(); };
+    var sp = q('#kx-speak'); if (sp) sp.onclick = function () { speak((o.say || '') + '. ' + (o.sub || '') + ' ' + (o.spoken || '')); };
+    var sheet = function (btn, sh, onOpen) {
+      if (!btn || !sh) return;
+      var set = function (open) { sh.hidden = !open; btn.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open) { var x = sh.querySelector('[data-ks-close]'); if (x) x.focus(); if (onOpen) onOpen(); } else btn.focus(); };
+      btn.onclick = function () { [].forEach.call(el.querySelectorAll('.ks-sheet'), function (o2) { if (o2 !== sh) o2.hidden = true; }); set(sh.hidden); };
+      sh.querySelector('[data-ks-close]').onclick = function () { set(false); };
+    };
+    var ht = q('#kx-helptext');
+    sheet(q('#kx-help'), ht, function () { speak(ht.querySelector('.ks-help-t').textContent); });
+    sheet(q('#kx-more-b'), q('#kx-more'));
+    [].forEach.call(ht.querySelectorAll('[data-kx-nav]'), function (b) { b.onclick = function () { var n = items[+b.getAttribute('data-kx-nav')]; if (n && typeof navTo === 'function') (root.navTo || navTo)(n[0]); }; });
+    var f = q('#kx-full'); if (f) f.onclick = function () { setKioskView(false); };
+    var vw = q('#kx-view'); if (vw) vw.onclick = function () { setKioskView(true); };
+    // Exit is the shell's own sign-out: its button is in the rail, which the kiosk does not draw.
+    var out = q('#kx-out'); if (out) out.onclick = function () { var b = document.getElementById('ra-kiosk-out') || document.getElementById('ra-logout'); if (b) b.click(); };
+    return el;
+  }
+  /* The step is exactly the screen it has; the room is laid in its pane: one room, as large as the pane takes
+   * (it may lose a little of its side walls, never its middle), and the big words are brought down only if
+   * they would not fit on their line. */
+  var ROOM_W = 16, ROOM_H = 12.9, ROOM_TOP = 0.04, ROOM_BOT = 0.9;
+  function layStage(el) {
+    if (!el || !document.body.contains(el)) return;
+    var h = Math.floor(root.innerHeight - el.getBoundingClientRect().top - (kioskOn() ? 0 : bottomReserve()));
+    el.style.height = Math.max(320, h) + 'px';
+    el.classList.toggle('tall', root.innerWidth < 700 || root.innerWidth < root.innerHeight);
+    /* The room FILLS its pane: it is scaled until it covers the pane (as a photograph is with "cover"), centred,
+     * and what does not fit is cut at the pane's edge. So there is never a bar beside it or a band under it. */
+    var pane = el.querySelector('.ks-room'), clip = el.querySelector('.ks-clip'), pw = pane.clientWidth, ph = pane.clientHeight;
+    if (pw && ph) {
+      // ROOM_TOP..ROOM_BOT is the part of the room's box that must be seen: under it is the strip that names the
+      // station (the screen says that already) and over it the ceiling's edge.
+      var k = Math.max(pw / ROOM_W, ph / (ROOM_H * (ROOM_BOT - ROOM_TOP))), cw = Math.ceil(ROOM_W * k), ch = Math.ceil(ROOM_H * k);
+      clip.style.width = cw + 'px'; clip.style.height = ch + 'px'; clip.style.left = Math.round((pw - cw) / 2) + 'px';
+      clip.style.top = Math.round((ph - ch * (ROOM_BOT - ROOM_TOP)) / 2 - ch * ROOM_TOP) + 'px';
+    }
+    [].forEach.call(el.querySelectorAll('[data-ks-fit]'), function (n) {
+      n.style.fontSize = ''; var size = parseFloat(root.getComputedStyle(n).fontSize), min = +n.getAttribute('data-ks-fit') || 48, box = n.parentNode;
+      while (size > min && n.scrollWidth > box.clientWidth + 1) { size = Math.max(min, Math.floor(size * 0.92)); n.style.fontSize = size + 'px'; }
+    });
+  }
+
+  // a turned tablet or a resized window: the step is laid again for the screen it now has
+  root.addEventListener('resize', function () { var el = document.querySelector('#ra-view .ks'); if (el) layStage(el); });
+
   /** A good scan: a big green tick and the success sound, then it moves on by itself. */
   function good(V, then, word) {
-    var el = V.querySelector('.kx');
+    var el = V.querySelector('.ks-pane') || V.querySelector('.kx-fit') || V.querySelector('.kx');
     if (root.RaSound) root.RaSound.play('success');
     if (!el) { then(); return; }
     var f = document.createElement('div');
@@ -334,7 +755,7 @@
 
   /** The same tick, but over a step that is already on screen: it never holds a tap or a key. */
   function flash(V, word) {
-    var el = V.querySelector('.kx');
+    var el = V.querySelector('.ks-pane') || V.querySelector('.kx-fit') || V.querySelector('.kx');
     if (root.RaSound) root.RaSound.play('success');
     if (!el) return;
     var f = document.createElement('div');
@@ -363,7 +784,7 @@
   }
   function badSound() { if (root.RaSound) root.RaSound.play('alert'); }
 
-  api.frame = frame; api.good = good; api.flash = flash; api.badHtml = badHtml; api.badSound = badSound; api.speak = speak; api.houseHtml = houseHtml; api.placeStill = placeStill;
+  api.stage = stage; api.layStage = layStage; api.frame = frame; api.fit = fitStep; api.openMenu = openMenu; api.kioskOn = kioskOn; api.setKioskView = setKioskView; api.isFloorRole = isFloorRole; api.syncView = syncView; api.good = good; api.flash = flash; api.badHtml = badHtml; api.badSound = badSound; api.speak = speak; api.houseHtml = houseHtml; api.placeStill = placeStill;
   api.ROOMS = ROOMS; api.sceneState = function () { return sceneState; };
   return api;
 });

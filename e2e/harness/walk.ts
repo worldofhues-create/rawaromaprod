@@ -101,9 +101,19 @@ export async function expectRefused(page: Page, method: string, path: string, bo
   expect(r.status, `${method} ${path} must be refused`).toBe(403);
 }
 
-/** Open a Factory screen from the rail, as a person does: the rail is folded behind the dock's
- *  All sections button (More, on a phone) at both widths. */
+/** Open a Factory screen as a person does. In the full console that is the rail, folded behind the dock's
+ *  All sections button (More, on a phone) at both widths. A floor role has no rail: its screens are a kiosk,
+ *  and the other screens are in the kiosk's Menu (in Help, on a step of the new look). */
 export async function openNav(page: Page, label: string) {
+  const kiosk = await page.evaluate(() => { const K = (window as unknown as { RaKiosk?: { syncView(): void } }).RaKiosk; if (K) K.syncView(); return document.documentElement.classList.contains('ra-kx'); });
+  if (kiosk) {
+    await expect(page.locator('#ra-dock-toggle'), 'a kiosk has no dock').toBeHidden();
+    const tile = page.locator(`[data-kx-nav][data-kx-label="${label}"]`).first();
+    if (!(await tile.isVisible())) { const menu = page.locator('#kx-menu, #kx-menu-top'); await ((await menu.count()) ? menu.first() : page.locator('#kx-help')).click(); }
+    await tile.click();
+    await expect(page.locator('#ra-title')).toHaveText(label);
+    return;
+  }
   const entry = page.locator('#ra-railnav button.ri').filter({ has: page.getByText(label, { exact: true }) }).first();
   await expect(page.locator('#ra-dock-toggle')).toBeVisible();
   if ((await page.locator('#ra-dock-toggle').getAttribute('aria-pressed')) !== 'true') await page.locator('#ra-dock-toggle').click();

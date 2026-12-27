@@ -137,3 +137,220 @@ html.ra-kiosk .kx .kx-col.dark{border-color:rgba(255,255,255,.7)}
 .kx #fl-bl-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
 .kx #fl-bl-picks > *{min-width:0;padding-left:4px;padding-right:4px}
 @media (max-width:420px){.kx-bar{gap:8px}.kx-bar #kx-back span{display:none}.kx #fl-bl-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* ── Round 2 ─────────────────────────────────────────────────────────────────────────────
+ * KIOSK VIEW (html.ra-kx): for a floor role, on any device, the station is the whole screen. No side rail,
+ * no dock (the phone's bottom bar is the same element), no top bar, no assistant, no focus pill. The kiosk's
+ * own top row carries one Menu button. Roles, permissions and the session are the shell's: only what is
+ * drawn changes here. */
+html.ra-kx .rail,html.ra-kx nav.rail,html.ra-kx #ra-drawer-bg,html.ra-kx .main > .bar,html.ra-kx #ra-dock,html.ra-kx .qdock,html.ra-kx #ra-dock-handle,
+html.ra-kx #ra-dock-toggle,html.ra-kx #ra-intro,html.ra-kx .ra-focus-exit,html.ra-kx .ra-focus-note,html.ra-kx #ra-aria,html.ra-kx #ra-ruh-slot,
+html.ra-kx #ruh-launch,html.ra-kx .ruh-fab{display:none!important}
+html.ra-kx body .app{grid-template-columns:minmax(0,1fr)!important}
+html.ra-kx body .main{margin-left:0!important}
+html.ra-kx .content,html.ra-kx .main > .content{padding:12px 16px 14px!important}
+@media (max-width:520px){html.ra-kx .content,html.ra-kx .main > .content{padding:10px 12px 12px!important}}
+.kx,#kx-top,#kx-sheet{--kx-bg:#fff;--kx-fg:var(--rl-ink,#0B0B0D);--kx-dim:var(--rl-grey,#5F5F67);--kx-line:var(--rl-edge,#E7E7EA);--kx-soft:var(--rl-mist,#F2F2F4);
+  --kx-ok:var(--rl-kit-floor-ok,#30A46C);--kx-no:var(--rl-kit-floor-alarm,#E5484D);--kx-go:var(--rl-blue,#2F5DFF);--kx-font:var(--rl-font-ui,Manrope,system-ui,sans-serif)}
+html.ra-kiosk #kx-top,html.ra-kiosk #kx-sheet{--kx-bg:#16161A;--kx-fg:#fff;--kx-dim:#B9B9C0;--kx-line:rgba(255,255,255,.16);--kx-soft:rgba(255,255,255,.08)}
+#kx-sheet[lang="hi"]{--kx-font:Manrope,"Noto Sans Devanagari","Nirmala UI","Kohinoor Devanagari",system-ui,sans-serif}
+#kx-top{flex:none;display:flex;align-items:center;gap:12px;padding:8px 16px;border-bottom:1px solid var(--kx-line);background:var(--kx-bg);color:var(--kx-fg);font-family:var(--kx-font)}
+#kx-top b{flex:1;min-width:0;font:700 22px/1.2 var(--kx-font);overflow-wrap:anywhere}
+#kx-top .kx-b,#kx-sheet .kx-b{min-height:64px!important;min-width:64px;padding:8px 18px;border-radius:18px;border:2px solid var(--kx-line);background:var(--kx-soft);color:var(--kx-fg);
+  font:600 20px/1.2 var(--kx-font)!important;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+#kx-sheet{position:fixed;inset:0;z-index:9500;background:rgba(11,11,13,.5);display:flex;justify-content:flex-end;font-family:var(--kx-font)}
+.kx-sheet-in{width:min(440px,100%);height:100%;box-sizing:border-box;background:var(--kx-bg);color:var(--kx-fg);display:flex;flex-direction:column;gap:14px;padding:16px;overflow:auto}
+.kx-sheet-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.kx-sheet-h b{font:700 28px/1.1 var(--kx-font)}
+.kx-sheet-l{display:flex;flex-direction:column;gap:10px;flex:1}
+.kx-sheet-f{display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid var(--kx-line)}
+#kx-sheet .kx-b.wide{width:100%;min-height:72px!important;font-size:24px!important}
+#kx-sheet .kx-tile{display:flex;align-items:center;text-align:left;min-height:72px!important;border-radius:20px;border:3px solid var(--kx-line);background:var(--kx-soft);color:var(--kx-fg);
+  padding:10px 18px;cursor:pointer;font-family:inherit!important;width:100%;white-space:normal}
+#kx-sheet .kx-tile span{font:700 24px/1.2 var(--kx-font)}
+#kx-sheet .kx-tile.cur{border-color:var(--kx-go)}
+#kx-sheet button:focus-visible,#kx-top button:focus-visible{outline:4px solid var(--kx-go);outline-offset:2px}
+.kx-bar #kx-menu{border-color:var(--kx-fg)}
+@media (max-width:700px){.kx-bar #kx-menu span,#kx-top .kx-b span{display:none}.kx-bar #kx-view{display:none}}
+@media (max-width:420px){.kx .kx-bar .kx-b{min-width:56px;padding:6px 10px}.kx-bar{gap:6px}}
+
+/* NOTHING COVERED, NOTHING CUT. The step is as tall as the screen has left (kiosk.js fitStep sets its height):
+ * the bar, the picture, the sentence, the thing to do and the main button. Only the PICTURE shrinks, and it
+ * goes when it would be under a thumb high; the button never shrinks. "More" is under the step. */
+.kx{display:block}
+.kx-fit{position:relative;display:flex;flex-direction:column;gap:12px;min-height:0}
+.kx-fit > *{flex:none}
+.kx-fit > .kx-house{flex:0 1 clamp(96px,24vh,230px);height:auto;min-height:0}
+.kx-fit.nohouse > .kx-house,.kx-fit.tall > .kx-house{display:none}
+.kx-fit.list > .kx-house{flex:none;height:clamp(84px,16vh,150px)}
+.kx-fit > .kx-main{flex:1 0 auto;gap:12px}
+.kx-fit.tall > .kx-main,.kx-fit.list > .kx-main{flex:none}
+.kx-main form{gap:12px}
+.kx-say.alarm{color:var(--kx-no)}
+.kx-range{text-align:center;font:700 clamp(22px,3.6vw,30px)/1.25 var(--kx-font);color:var(--kx-fg)}
+.kx > .kx-more{margin-top:28px}
+/* A message that pops up is drawn on the picture (or, with no picture, on the line that says where the
+ * worker is): never on a button, never on the clock. One at a time, the newest. It takes no tap. */
+html.kx-on body > .toast{position:fixed!important;top:var(--kx-toast-top,10px)!important;left:var(--kx-toast-left,10px)!important;right:auto!important;bottom:auto!important;
+  width:var(--kx-toast-w,auto)!important;max-width:var(--kx-toast-w,92vw)!important;max-height:var(--kx-toast-h,64px)!important;margin:0!important;transform:none!important;animation:none!important;
+  box-sizing:border-box;overflow:hidden;pointer-events:none;z-index:8000;font-size:20px;line-height:1.3}
+html.kx-on body > .toast.kx-old{display:none!important}
+
+/* THE PICK BUTTON fills what the screen has left, and its words grow with it: the colour's name, the code
+ * and the rack are sized from the button itself (container units), to be read from two metres on a tablet. */
+.kx .kx-col.fill{container-type:size;flex:1 1 auto;min-height:132px!important;align-content:center;grid-template-columns:minmax(0,1fr) auto}
+.kx-col.fill .kx-cn{font-size:clamp(26px,min(17cqh,6.4cqw),92px)}
+.kx-col.fill .kx-cc{font-size:clamp(40px,min(30cqh,11cqw),168px)}
+.kx-col.fill .kx-cr small{font-size:clamp(16px,min(7cqh,2.6cqw),34px)}
+.kx-col.fill .kx-cr b{font-size:clamp(40px,min(34cqh,13cqw),190px)}
+.kx-col.fill .kx-cl{font-size:clamp(18px,min(6cqh,2.4cqw),28px)}
+@media (max-width:520px){
+  .kx .kx-col.fill{grid-template-columns:minmax(0,1fr)}
+  .kx-col.fill .kx-cn{font-size:clamp(26px,min(11cqh,9cqw),56px)}
+  .kx-col.fill .kx-cc{font-size:clamp(40px,min(22cqh,17cqw),96px)}
+  .kx-col.fill .kx-cr b{font-size:clamp(40px,min(24cqh,20cqw),110px)}
+}
+
+/* Packing and Dispatch: their forms inside the step, at kiosk size. */
+.kx-form,.kx-form form{display:flex;flex-direction:column;gap:12px;margin:0}
+.kx-form .kx-cells{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end}
+.kx-form .t-cap{font:600 18px/1.25 var(--kx-font)!important;color:var(--kx-dim)!important;text-transform:none!important;letter-spacing:0!important}
+.kx-form .fld:not([type=checkbox]):not([type=radio]){min-height:72px!important;font-size:26px!important;border-radius:16px}
+.kx-form .btn.p{min-height:84px!important;height:auto!important;width:100%!important;max-width:none!important;box-sizing:border-box;justify-content:center;border-radius:22px;
+  font:700 clamp(24px,4vw,32px)/1.15 var(--kx-font)!important;white-space:normal!important;padding:12px 20px!important}
+.kx-form .btn.sm{min-height:64px!important;font-size:20px!important;white-space:normal!important;height:auto!important}
+.kx-form input[type=checkbox]{width:34px;height:34px;flex:none}
+.kx-form .kx-check{display:flex;gap:14px;align-items:center;min-height:64px;font:600 24px/1.2 var(--kx-font)}
+.kx-fact{text-align:center;font:800 clamp(34px,6vw,54px)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);overflow-wrap:anywhere}
+.kx-more .tbl-wrap,.kx-more table{max-width:100%}
+
+/* ── Round 3: the new step (kiosk.js stage) ─────────────────────────────────────────────────
+ * Two panes. Left, one room of the works, the one the worker stands in, filling its pane. Right, a quiet top
+ * line, the instruction, the one thing, and one main button at the bottom. White ground, ink, silver; the
+ * ingredient's own colour is the only strong colour. Green is only the "correct" moment, red only wrong and
+ * stop, amber only slowing down. Two text sizes (--ks-l, --ks-m) and the big figure. Nothing is boxed,
+ * outlined or shadowed, and the step never scrolls: kiosk.js gives it exactly the screen it has. */
+.kx.ks{--ks-ink:#000B1A;--ks-silver:#C9CCD1;--ks-mist:#EEF0F2;--ks-grey:#4A5361;--ks-red:#C8102E;--ks-amber:#9A5B00;--ks-pad:40px;
+  --ks-l:clamp(28px,3.1vw,42px);--ks-m:clamp(18px,1.65vw,22px);
+  --kx-bg:#fff;--kx-fg:var(--ks-ink);--kx-dim:var(--ks-grey);--kx-line:var(--ks-silver);--kx-soft:var(--ks-mist);--kx-go:var(--ks-ink);--kx-no:var(--ks-red);
+  display:grid;grid-template-columns:45% 55%;grid-template-rows:minmax(0,1fr);gap:0;width:100%;max-width:none;margin:0;padding:0;overflow:hidden;
+  background:#fff;color:var(--ks-ink);font:500 var(--ks-m)/1.35 var(--kx-font);text-align:left;border-radius:0}
+.kx.ks *{box-shadow:none;text-shadow:none}
+.kx.ks .ks-room{position:relative;overflow:hidden;background:var(--ks-mist);display:flex;align-items:center;justify-content:center;align-self:stretch;justify-self:stretch;width:auto;height:auto;min-width:0;min-height:0;max-height:none;aspect-ratio:auto;flex:none;margin:0;padding:0;border:0;border-radius:0}
+.ks-clip{position:absolute;overflow:hidden}
+.kx.ks .ks-still{position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;object-fit:cover}
+/* The 3D scene frames 1.6 rooms wide and 1.16 high around the room it is on (works.js go(i,true)); the host is
+ * that much larger than the clip, so the clip shows exactly the one room and none of its neighbours. */
+.ks-clip > .kx-3d{left:-30%;top:-8%;right:auto;bottom:auto;width:160%;height:116%;background:var(--ks-mist)}
+.kx.ks .ks-logo{position:absolute;z-index:3;left:24px;top:24px;width:76px;height:auto;max-width:none;pointer-events:none}
+/* Pick: the bottle being picked, and the place it left on the shelf, carry the ingredient's colour. The colour is
+ * multiplied onto the picture, so the bottle keeps its shape and shine. The places are fractions of the room's box:
+ * the Pick room does not move (works.js, "3 pick": the bottle on the bench, the gap on the middle shelf). */
+.ks-tint{position:absolute;z-index:2;left:62%;top:41.6%;width:5.1%;height:18.3%;mix-blend-mode:multiply;pointer-events:none}
+.ks-tint::before{content:"";position:absolute;inset:0;background:var(--ks-c);clip-path:polygon(34% 0,66% 0,66% 12%,84% 17%,100% 27%,100% 100%,0 100%,0 27%,16% 17%,34% 12%)}
+.ks-tint::after{content:"";position:absolute;left:-304%;top:62.5%;width:167%;height:10.5%;background:var(--ks-c)}
+.ks-pane{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px var(--ks-pad) 0;gap:0;background:#fff}
+.ks-top{display:flex;align-items:center;gap:4px;min-height:64px;margin:0 -18px 12px;flex:none}
+.kx.ks .ks-i{flex:none;width:64px;height:64px;min-height:64px!important;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ks-ink);display:inline-flex;align-items:center;justify-content:center;
+  font:700 var(--ks-m)/1 var(--kx-font);cursor:pointer}
+.kx.ks .ks-i svg{width:30px;height:30px}
+.kx.ks .ks-i:focus-visible,.kx.ks .ks-go:focus-visible,.kx.ks .ks-quiet:focus-visible{outline:3px solid var(--ks-ink);outline-offset:3px}
+.kx.ks .ks-go:focus-visible{outline-color:var(--ks-silver);outline-offset:-7px}
+.ks-prog{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0 10px;color:var(--ks-grey)}
+.kx.ks .kx-count,.kx.ks .ks-code{font:500 var(--ks-m)/1.2 var(--kx-font);color:var(--ks-grey);letter-spacing:0;text-transform:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx.ks .ks-code{font-family:var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
+.ks-bar{display:block;height:4px;background:var(--ks-mist);max-width:260px}
+.ks-bar b{display:block;height:100%;background:var(--ks-ink)}
+.kx.ks .kx-say{flex:none;margin:0;padding:0;font:800 var(--ks-l)/1.12 var(--kx-font);letter-spacing:-.01em;text-align:left;color:var(--ks-ink);background:none;border:0}
+.kx.ks .kx-sub{flex:none;margin:6px 0 0;padding:0;font:500 var(--ks-m)/1.35 var(--kx-font);text-align:left;color:var(--ks-grey)}
+.kx.ks .kx-sub:empty{display:none}
+.kx.ks .kx-main{flex:1 1 0;min-height:0;display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:14px;margin:16px calc(-1 * var(--ks-pad)) 0;padding:0 var(--ks-pad);overflow:hidden}
+.kx.ks .kx-main form{display:flex;flex-direction:column;gap:8px;margin:0}
+.kx.ks .kx-err{text-align:left;font:600 var(--ks-m)/1.3 var(--kx-font);color:var(--ks-red)}
+.ks-foot{flex:none;display:flex;align-items:stretch;gap:8px;padding:16px 0 max(24px,env(safe-area-inset-bottom))}
+.kx.ks .ks-go{flex:1 1 auto;width:100%;height:96px;min-height:96px!important;padding:0 24px;border:0;border-radius:18px;background:var(--ks-ink);color:#fff;font:700 clamp(24px,2.4vw,30px)/1.1 var(--kx-font);text-align:center;cursor:pointer}
+.kx.ks .ks-quiet{flex:0 0 auto;white-space:nowrap;min-height:64px!important;padding:0 18px;border:0;border-radius:18px;background:transparent;color:var(--ks-ink);font:700 var(--ks-m)/1.2 var(--kx-font);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--ks-silver);text-underline-offset:6px;text-decoration-thickness:2px}
+.ks-foot > .ks-quiet:only-child{flex:1 1 auto;height:96px;text-align:center;background:var(--ks-mist);text-decoration:none}
+.ks-vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Pick: a block of the ingredient's colour from edge to edge of the pane; the rack is the largest thing. */
+.kx.ks .kx-col.blk{flex:1 1 0;min-height:0!important;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:6px;width:auto;margin:0 calc(-1 * var(--ks-pad));padding:12px var(--ks-pad);
+  border:0;border-radius:0;text-align:left;overflow:hidden;cursor:pointer}
+.kx.ks .kx-col.blk.none{background:var(--ks-mist);color:var(--ks-ink);border:0}
+.kx-col.blk .kx-cr{order:-1;display:block;width:100%;border:0;padding:0;text-align:left;min-width:0}
+.kx-col.blk .kx-cr small{display:block;font:600 var(--ks-m)/1.2 var(--kx-font);text-transform:none;letter-spacing:0}
+.kx-col.blk .kx-cr b{display:block;font:800 clamp(120px,15.5vw,210px)/.95 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em;white-space:nowrap;overflow-wrap:normal}
+.kx-col.blk .kx-cc{order:0;font:700 var(--ks-l)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);margin-top:8px}
+.kx-col.blk .kx-cn{order:1;font:700 var(--ks-l)/1.1 var(--kx-font);text-transform:none;letter-spacing:0}
+.kx-col.blk .kx-cn small,.kx-col.band .kx-cn small{display:none}
+
+/* Verify: the ingredient's band, the weight to reach, a level that fills towards it. */
+.kx.ks .kx-col.band{flex:none;min-height:64px!important;display:flex;flex-direction:row;align-items:center;gap:18px;width:auto;margin:0 calc(-1 * var(--ks-pad));padding:8px var(--ks-pad);border:0;border-radius:0;text-align:left;cursor:default}
+.kx.ks .kx-col.band.none{background:var(--ks-mist);color:var(--ks-ink)}
+.kx-col.band .kx-cc{order:-1;font:700 var(--ks-l)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
+.kx-col.band .kx-cn{font:700 var(--ks-m)/1.2 var(--kx-font);text-transform:none;letter-spacing:0}
+.ks-fig{font:800 clamp(72px,9.4vw,136px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em;white-space:nowrap;color:var(--ks-ink)}
+.ks-fig small{font:700 .42em/1 var(--kx-font);letter-spacing:0;margin-left:.12em}
+.kx.ks .kx-main:has(.band){justify-content:flex-start}
+.ks-level{position:relative;height:16px;background:var(--ks-mist);overflow:hidden;flex:none}
+.ks-level i{position:absolute;top:0;bottom:0;background:var(--ks-silver)}
+.ks-level b{position:absolute;left:0;top:0;bottom:0;background:var(--ks-ink);transition:width .3s ease}
+.ks-level[data-in="over"] b{background:var(--ks-red)}
+.kx.ks .kx-in{width:100%;min-height:64px!important;padding:4px 0;border:0;border-bottom:3px solid var(--ks-ink);border-radius:0;background:transparent;color:var(--ks-ink);text-align:left;
+  font:700 var(--ks-l)/1.2 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)!important}
+.kx.ks .kx-in:focus{border-color:var(--ks-ink);outline:none;box-shadow:none}
+.kx.ks .kx-in::placeholder{color:var(--ks-silver)}
+
+/* Blend: a ring that empties as the time passes, the time inside it, the speed as one word under it. */
+.ks-ring{position:relative;flex:1 1 0;min-height:120px;container-type:size;color:var(--ks-ink)}
+.ks-ring svg,.ks-ring .kx-clock{position:absolute;left:0;top:0;height:100%;width:auto;aspect-ratio:1;max-width:100%}
+.ks-ring svg{display:block;overflow:visible}
+.ks-ring circle{fill:none;stroke-width:9}
+.ks-ring circle.t{stroke:var(--ks-mist)}
+.ks-ring circle.f{stroke:currentColor;stroke-linecap:butt;transition:stroke-dashoffset 1s linear}
+.ks-ring rect{fill:currentColor}
+.ks-ring.slow{color:var(--ks-amber)}
+.ks-ring.stop{color:var(--ks-red)}
+.kx.ks .ks-ring .kx-clock{display:flex;align-items:center;justify-content:center;margin:0;color:var(--ks-ink);font:800 clamp(40px,min(25cqh,25cqw),132px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em}
+.ks-speed{flex:none}
+.ks-speed b{font:800 var(--ks-l)/1.1 var(--kx-font);color:var(--ks-ink)}
+.ks-speed.slow b{color:var(--ks-amber)}
+.kx.ks:has(.ks-ring.stop) .kx-say{color:var(--ks-red)}
+
+/* Help and More open over the pane; nothing is added under the step, so nothing scrolls. */
+.ks-sheet{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:#fff;padding:20px var(--ks-pad) 24px;overflow:auto}
+.ks-sheet[hidden]{display:none}
+.ks-sheet-h{display:flex;align-items:center;justify-content:space-between;min-height:64px;margin:0 -18px 12px 0}
+.ks-sheet-h b{font:800 var(--ks-l)/1.1 var(--kx-font)}
+.ks-sheet-b{display:flex;flex-direction:column;gap:16px;font:500 var(--ks-m)/1.45 var(--kx-font)}
+.ks-help-t{margin:0;font:500 var(--ks-l)/1.3 var(--kx-font)}
+.ks-nav{display:flex;flex-wrap:wrap;gap:4px 8px;margin:0 -18px}
+.kx.ks .ks-pane > .kx-flash{border-radius:0;z-index:7}
+
+/* Phone and portrait: the room on top, edge to edge, about a third of the height; the rest below. */
+.kx.ks.tall{--ks-pad:20px;--ks-l:clamp(24px,6.6vw,30px);--ks-m:clamp(16px,4.4vw,18px);grid-template-columns:minmax(0,1fr);grid-template-rows:34% minmax(0,1fr)}
+.kx.ks.tall .ks-pane{padding-top:4px}
+.kx.ks.tall .ks-top{min-height:64px;margin-bottom:6px;gap:0;flex-wrap:wrap;justify-content:space-between}
+/* a phone has no room for the progress beside five buttons: it takes a line of its own, so it is never cut */
+.kx.ks.tall .ks-prog{order:9;flex:1 0 100%;padding:0 18px;flex-direction:row;align-items:center;gap:12px}
+.kx.ks.tall .ks-prog .ks-bar{flex:1 1 auto}
+.kx.ks.tall .ks-top > .ks-i:first-child{margin-right:auto}
+.kx.ks.tall .ks-logo{left:16px;top:14px;width:56px}
+.kx.ks.tall .kx-main{margin-top:10px;gap:8px}
+.kx.ks.tall .ks-foot{padding-top:10px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
+.kx.ks.tall .kx-col.blk .kx-cr b{font-size:clamp(96px,30vw,150px)}
+.kx.ks.tall .ks-fig{font-size:clamp(56px,17vw,96px)}
+.kx.ks.tall .ks-go{font-size:22px}
+.kx.ks.tall .ks-bar{max-width:none}
+
+/* The step owns the whole screen: no head, no slim bar, no toast over it, no padding round it. */
+html.kx2 #kx-top,html.ra-kx.kx2 #ra-kiosk-head,html.ra-kx.kx2 body > .toast{display:none!important}
+html.ra-kx.kx2 .content,html.ra-kx.kx2 #ra-view{padding:0!important;margin:0!important;max-width:none!important}
+html.ra-kx.kx2 #app,html.ra-kx.kx2 .main,html.ra-kx.kx2 .content,html.ra-kx.kx2 #ra-view{border-radius:0!important;box-shadow:none!important}
+
+/* Short, calm movement: the room arrives and the one thing slides in. None with reduced motion. */
+@keyframes ks-room-in{from{transform:translateX(3%);opacity:.4}to{transform:none;opacity:1}}
+@keyframes ks-slide-in{from{transform:translateY(18px);opacity:0}to{transform:none;opacity:1}}
+.ks-clip{animation:ks-room-in .34s ease-out both}
+.kx.ks .kx-col.blk,.ks-fig,.ks-ring{animation:ks-slide-in .32s ease-out both}
+@media (prefers-reduced-motion:reduce){.ks-clip,.kx.ks .kx-col.blk,.ks-fig,.ks-ring{animation:none}.ks-level b,.ks-ring circle.f{transition:none}}

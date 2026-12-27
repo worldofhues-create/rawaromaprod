@@ -408,12 +408,12 @@
 
   /* ── weight entry: from the station's scale, or typed ──────────────────────────────────── */
   function weightField(prefix, label) {
-    return '<label style="display:flex;flex-direction:column;gap:5px"><span class="t-cap">' + escHtml(label) + ' (g)</span><div style="display:flex;gap:6px"><input id="' + prefix + '" class="fld" inputmode="decimal" style="flex:1;min-width:0" placeholder="0.00">' +
-      btn(prefix + '-sc', 'Read scale', 'sm') + (kiosk() ? btn(prefix + '-cn', 'Connect scale', 'sm') : '') + '</div><span id="' + prefix + '-src" class="t-cap">typed</span></label>';
+    return '<label style="display:flex;flex-direction:column;gap:5px"><span class="t-cap">' + escHtml(T(label + ' (g)')) + '</span><div style="display:flex;gap:6px"><input id="' + prefix + '" class="fld" inputmode="decimal" style="flex:1;min-width:0" placeholder="0.00">' +
+      btn(prefix + '-sc', escHtml(T('Read scale')), 'sm') + (kiosk() ? btn(prefix + '-cn', 'Connect scale', 'sm') : '') + '</div><span id="' + prefix + '-src" class="t-cap" role="status"></span></label>';
   }
   function bindWeight(prefix, stn) {
     var st = { reading: null };
-    on(prefix, 'input', function () { st.reading = null; st.check = null; var s = document.getElementById(prefix + '-src'); if (s) s.textContent = 'typed'; });
+    on(prefix, 'input', function () { st.reading = null; st.check = null; var s = document.getElementById(prefix + '-src'); if (s) s.textContent = ''; });
     on(prefix + '-cn', 'click', function () { connectScale(function (txt) { var s = document.getElementById(prefix + '-src'); if (s) s.textContent = txt; }); });
     on(prefix + '-sc', 'click', async function () {
       var r = await call('/v1/scales/latest?station=' + encodeURIComponent(stn())); if (!r) return;
@@ -478,24 +478,38 @@
   var SHIPW = { PACKING: 'Packing', PACKED: 'Packed', DOCS_READY: 'Documents ready', AWB_ASSIGNED: 'AWB assigned', HOLD: 'Held', HANDED_OVER: 'Handed over', OPEN: 'Open', CLOSED: 'Closed', EWAY_BILL: 'E-way bill', DG_DECLARATION: 'Dangerous goods declaration', COMPLIANCE_DOCUMENTS: 'Compliance documents (RAW OS)' };
   function shipWord(v) { v = String(v || ''); return SHIPW[v] || (v.charAt(0) + v.slice(1).toLowerCase()).replace(/_/g, ' '); }
   function fieldWords(k) { if (/^(gstin|hsn|awb)$/i.test(k)) return String(k).toUpperCase(); return String(k || '').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase(); }
-  /* ── Packing station ─────────────────────────────────────────────────────────────────────── */
+  /* ── Packing station (FLOOR-KIOSK) ───────────────────────────────────────────────────────
+   * The same kiosk step as Pick, Verify, Mix and Blend (web/kiosk.js): the picture with the packing room lit,
+   * one sentence, ONE thing to do, and the next thing chosen by the screen from what the shipment holds:
+   *   fill a unit and weigh it -> open a carton -> scan the unit into it -> weigh the carton -> finish ->
+   *   put it on the despatch shelf.
+   * Nothing about the work or its rules changed: the same calls, the same fields (each with the id it had),
+   * the same typed-weight sign-off, the same labels. What is not the step in hand (another unit, the tables
+   * of units and cartons, the station's name) is under "More", so every control the old screen had is still
+   * on the page exactly once. Words go through RaKiosk.tr: Hindi where the sentence is one we know. */
+  function KX() { return window.RaKiosk; }
+  function T(v) { return KX().tr(v); }
+  function stationRow(id, kind, dflt) { return '<div class="card kx-form"><div class="kx-cells">' + fld(id, T('Station'), 'value="' + escHtml(station(kind, dflt)) + '"' + (kiosk() ? ' disabled' : '')) + '</div></div>'; }
   async function viewPacking(item, V) {
+    var K = KX();
     var stn = function () { return val('fo-pk-st') || station('packing', 'Packing 1'); };
     if (FV.shipmentId) return viewShipment(item, V, stn);
     var q = await call('/v1/packing/queue');
     // WALK2-RP-9: the order and its lots were typed as uuids. Chosen by order number and batch number.
     var cand = can('packaging:packing_station:write') ? await call('/v1/packing/candidates') : null;
-    var orders = (cand && cand.orders) || [], lots = (cand && cand.lots) || [];
-    var startForm = !cand ? '' : '<form id="fo-pk-new" style="margin-top:10px">' + grid([
-      sel('fo-pk-so', 'Sales order', [['', orders.length ? 'Choose an order…' : 'No confirmed orders']].concat(orders.map(function (o) { return [o.salesOrderId, (o.soNumber || 'Order without a number') + (o.customerName ? ' · ' + o.customerName : '')]; })), ''),
-      '<fieldset style="border:0;padding:0;margin:0;min-width:0;grid-column:1/-1"><legend class="t-cap">QC-approved lots it ships from</legend>' + (lots.length ? '<div style="display:flex;flex-direction:column;gap:4px;max-height:240px;overflow:auto">' + lots.map(function (l, i) {
-        return '<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" name="fo-pk-lot" value="' + escHtml(l.finishedGoodBatchId) + '" id="fo-pk-lot-' + i + '"><span class="mono" style="white-space:nowrap">' + escHtml(l.batchNumber || 'No batch number') + '</span><span class="t-cap">' + escHtml([l.productName, l.packSize].filter(Boolean).join(' · ')) + '</span></label>';
-      }).join('') + '</div>' : '<div class="t-cap">No lot has passed packaging QC yet.</div>') + '</fieldset>',
-      btn('', 'Start packing', 'p', ' type="submit" data-net')]) + '</form>';
-    V.innerHTML = card('Packing station', 'QC-approved lots only', grid([fld('fo-pk-st', 'Station', 'value="' + escHtml(station('packing', 'Packing 1')) + '"' + (kiosk() ? ' disabled' : ''))]) + startForm) +
-      card('Being packed', ((q && q.items) || []).length + '', table(['Shipment', 'Order', 'Started', ''], ((q && q.items) || []).map(function (s) {
-        return '<tr><td class="mono">' + escHtml(s.shipmentNo) + (s.awaitingShelf ? ' ' + chip('warn', 'Packed: put it on the despatch shelf') : '') + '</td><td>' + escHtml(s.soNumber || 'Order without a number') + '</td><td>' + escHtml(when(s.createdAt)) + '</td><td>' + btn('', 'Open', 'sm', ' data-open="' + s.shipmentId + '"') + '</td></tr>';
-      })));
+    var orders = (cand && cand.orders) || [], lots = (cand && cand.lots) || [], being = (q && q.items) || [];
+    var startForm = !cand ? '' : '<form id="fo-pk-new">' +
+      sel('fo-pk-so', T('Sales order'), [['', T(orders.length ? 'Choose an order…' : 'No confirmed orders')]].concat(orders.map(function (o) { return [o.salesOrderId, (o.soNumber || 'Order without a number') + (o.customerName ? ' · ' + o.customerName : '')]; })), '') +
+      '<fieldset style="border:0;padding:0;margin:0;min-width:0"><legend class="t-cap">' + escHtml(T('QC-approved lots it ships from')) + '</legend>' + (lots.length ? '<div style="display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto">' + lots.map(function (l, i) {
+        return '<label class="kx-check"><input type="checkbox" name="fo-pk-lot" value="' + escHtml(l.finishedGoodBatchId) + '" id="fo-pk-lot-' + i + '"><span class="mono" style="white-space:nowrap">' + escHtml(l.batchNumber || 'No batch number') + '</span><span class="t-cap">' + escHtml([l.productName, l.packSize].filter(Boolean).join(' · ')) + '</span></label>';
+      }).join('') + '</div>' : '<div class="t-cap">' + escHtml(T('No lot has passed packaging QC yet.')) + '</div>') + '</fieldset>' +
+      btn('', escHtml(T('Start packing')), 'p', ' type="submit" data-net') + '</form>';
+    var draw = function () { viewPacking(item, V); };
+    K.frame(V, { room: 'pack', list: true, count: K.t('pkStation') + ' · ' + station('packing', 'Packing 1'), say: being.length ? K.t('pkBeing') : orders.length ? K.t('pkChoose') : K.t('pkNone'), help: K.t('hPkChoose'), redraw: draw,
+      body: '<div class="kx-list kx-form">' + (being.length ? '<div class="card" id="fo-pk-being">' + table([T('Shipment'), T('Order'), T('Started'), ''], being.map(function (s) {
+        return '<tr><td class="mono">' + escHtml(s.shipmentNo) + (s.awaitingShelf ? ' ' + chip('warn', T('Packed: put it on the despatch shelf')) : '') + '</td><td>' + escHtml(s.soNumber || 'Order without a number') + '</td><td>' + escHtml(when(s.createdAt)) + '</td><td>' + btn('', escHtml(T('Open')), 'p', ' data-open="' + s.shipmentId + '" style="width:auto!important"') + '</td></tr>';
+      })) + '</div>' : '') + startForm + '</div>',
+      more: stationRow('fo-pk-st', 'packing', 'Packing 1') });
     on('fo-pk-st', 'change', function () { setStation('packing', val('fo-pk-st')); });
     on('fo-pk-new', 'submit', async function (e) {
       e.preventDefault();
@@ -503,29 +517,50 @@
       if (!val('fo-pk-so')) { toast('Choose the sales order.', 'bad'); return; }
       if (!picked.length) { toast('Tick at least one lot it ships from.', 'bad'); return; }
       var r = await call('/v1/packing/shipments', 'POST', { salesOrderId: val('fo-pk-so'), finishedGoodBatchIds: picked });
-      if (r) { FV.shipmentId = r.shipmentId; viewPacking(item, V); }
+      if (r) { FV.shipmentId = r.shipmentId; FV.pkStep = null; viewPacking(item, V); }
     });
-    V.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { FV.shipmentId = b.getAttribute('data-open'); viewPacking(item, V); }); });
+    V.querySelectorAll('[data-open]').forEach(function (b) { b.addEventListener('click', function () { FV.shipmentId = b.getAttribute('data-open'); FV.pkStep = null; viewPacking(item, V); }); });
   }
-  async function viewShipment(item, V, stn) {
+  async function viewShipment(item, V, stn0) {
+    var K = KX();
     var s = await call('/v1/shipments/' + FV.shipmentId); if (!s) { FV.shipmentId = null; return viewPacking(item, V); }
+    var stn = function () { return val('fo-pk-st') || station('packing', 'Packing 1'); };
     var open = (s.cartons || []).filter(function (c) { return c.status === 'OPEN'; })[0];
     var units = s.units || [];
-    var unitRows = units.map(function (u) { return '<tr><td class="mono">' + escHtml(u.unitCode) + '</td><td>' + escHtml(u.batchNumber || '') + '</td><td>' + escHtml(W.formatWeight(u.netMg, 'g')) + ' <span class="t-cap">' + escHtml(u.weightSource === 'scale' ? 'from scale' : 'typed') + '</span></td><td>' + (u.cartonId ? chip('ok', 'in carton ' + ((s.cartons || []).filter(function (c) { return c.cartonId === u.cartonId; })[0] || {}).seq) : chip('warn', 'not in a carton')) + '</td></tr>'; });
-    var cartonRows = (s.cartons || []).map(function (c) { return '<tr><td class="mono">' + escHtml(c.cartonCode) + '</td><td>' + chip(c.status === 'OPEN' ? 'warn' : 'ok', shipWord(c.status)) + '</td><td>' + (c.grossMg ? escHtml(W.formatWeight(c.grossMg, 'g')) : '') + '</td></tr>'; });
-    var packing = s.status === 'PACKING';
-    V.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">' + btn('fo-back', '← Shipments', 'sm') + '<b class="mono">' + escHtml(s.shipmentNo) + '</b> ' + chip(packing ? 'warn' : 'ok', shipWord(s.status)) + ' <span class="t-cap">order ' + escHtml(s.soNumber || 'Order without a number') + ' · station ' + escHtml(stn()) + '</span></div>' +
-      (packing ? card('Fill a unit', 'weigh, seal, label', '<form id="fo-u">' + grid([sel('fo-u-lot', 'Lot', (s.lotNames || s.lots.map(function (l) { return { finishedGoodBatchId: l }; })).map(function (l) { return [l.finishedGoodBatchId, l.batchNumber || 'No batch number']; }), s.lots[0]),
-        fld('fo-u-t', 'Target (g)', 'inputmode="decimal" required value="' + escHtml(FV.target || '') + '"'), fld('fo-u-tol', 'Tolerance ± (g)', 'inputmode="decimal" required value="' + escHtml(FV.tol || '') + '"'), weightField('fo-u-w', 'Net weight'),
-        '<label style="display:flex;gap:6px;align-items:center"><input id="fo-u-seal" type="checkbox"> Sealed / capped / tamper seal</label>', btn('', 'Record unit + print label', 'p', ' type="submit" data-net style="height:auto;min-height:44px;white-space:normal;max-width:100%"')]) + '</form>') +
-        card('Carton', open ? 'scan units into ' + open.cartonCode : 'open the next carton', open ? '<form id="fo-scan">' + grid([fld('fo-scan-u', 'Scan unit label', 'data-scan autofocus autocomplete="off"'), btn('', 'Add to carton', 'p', ' type="submit" data-net')]) + '</form><form id="fo-close" style="margin-top:10px">' + grid([weightField('fo-c-w', 'Carton gross weight'), btn('', 'Weigh + close carton', 'sm', ' type="submit" data-net')]) + '</form>' : btn('fo-open', 'Open next carton', 'p', ' data-net')) +
-        card('Finish', 'every unit in a closed carton, labels printed', btn('fo-finish', 'Finish packing: print carton labels + packing list', 'p', ' data-net')) : '') +
-      // C28: packed -> the ready-for-despatch shelf. Logistics picks it up from there and checks no carton until it is.
-      (!packing && ['PACKED', 'DOCS_READY', 'AWB_ASSIGNED', 'HOLD'].indexOf(s.status) >= 0 ? card('Despatch shelf', s.shelf ? 'on shelf ' + s.shelf.location : 'not on the shelf yet: Logistics cannot take it',
-        '<form id="fo-shelf">' + grid([fld('fo-shelf-loc', s.shelf ? 'Moved it? Scan the new shelf location' : 'Scan the shelf location label', 'data-scan autocomplete="off"' + (s.shelf ? '' : ' autofocus')),
-          '<label id="fo-shelf-why-l" hidden>The label could not be scanned: why?<input id="fo-shelf-why" class="fld"></label>', btn('', s.shelf ? 'Move on the shelf' : 'Put on the despatch shelf', 'p', ' type="submit" data-net')]) + '</form>') : '') +
-      card('Units', units.length + '', table(['Unit', 'Lot', 'Net', 'Carton'], unitRows)) + card('Cartons', (s.cartons || []).length + '', table(['Carton', 'Status', 'Gross'], cartonRows));
-    on('fo-back', 'click', function () { FV.shipmentId = null; viewPacking(item, V); });
+    var unitRows = units.map(function (u) { return '<tr><td class="mono">' + escHtml(u.unitCode) + '</td><td>' + escHtml(u.batchNumber || '') + '</td><td>' + escHtml(W.formatWeight(u.netMg, 'g')) + ' <span class="t-cap">' + escHtml(T(u.weightSource === 'scale' ? 'from scale' : 'typed')) + '</span></td><td>' + (u.cartonId ? chip('ok', T('in carton ' + ((s.cartons || []).filter(function (c) { return c.cartonId === u.cartonId; })[0] || {}).seq)) : chip('warn', T('not in a carton'))) + '</td></tr>'; });
+    var cartonRows = (s.cartons || []).map(function (c) { return '<tr><td class="mono">' + escHtml(c.cartonCode) + '</td><td>' + chip(c.status === 'OPEN' ? 'warn' : 'ok', T(shipWord(c.status))) + '</td><td>' + (c.grossMg ? escHtml(W.formatWeight(c.grossMg, 'g')) : '') + '</td></tr>'; });
+    var packing = s.status === 'PACKING', shelfable = !packing && ['PACKED', 'DOCS_READY', 'AWB_ASSIGNED', 'HOLD'].indexOf(s.status) >= 0;
+    var loose = units.filter(function (u) { return !u.cartonId; }).length, openHas = !!open && units.some(function (u) { return u.cartonId === open.cartonId; });
+    // The next thing to do, from what the shipment holds. "Fill another unit" (FV.pkStep) is the worker's own choice.
+    var step = !packing ? (shelfable ? 'shelf' : 'done') : FV.pkStep === 'unit' || !units.length ? 'unit' : loose ? (open ? 'scan' : 'open') : open ? (openHas ? 'close' : 'unit') : 'finish';
+    var main = function (k) { return step === k ? 'p' : 'sm'; };
+    var unitForm = !packing ? '' : '<form id="fo-u"><div class="kx-cells">' + sel('fo-u-lot', T('Lot'), (s.lotNames || s.lots.map(function (l) { return { finishedGoodBatchId: l }; })).map(function (l) { return [l.finishedGoodBatchId, l.batchNumber || 'No batch number']; }), s.lots[0]) +
+      fld('fo-u-t', T('Target (g)'), 'inputmode="decimal" required value="' + escHtml(FV.target || '') + '"') + fld('fo-u-tol', T('Tolerance ± (g)'), 'inputmode="decimal" required value="' + escHtml(FV.tol || '') + '"') + '</div>' + weightField('fo-u-w', 'Net weight') +
+      '<label class="kx-check"><input id="fo-u-seal" type="checkbox"> ' + escHtml(T('Sealed / capped / tamper seal')) + '</label>' + btn('', escHtml(T('Record unit + print label')), main('unit'), ' type="submit" data-net') + '</form>';
+    var scanForm = !(packing && open) ? '' : '<form id="fo-scan">' + fld('fo-scan-u', T('Scan unit label') + ' · ' + open.cartonCode, 'data-scan autocomplete="off"') + btn('', escHtml(T('Add to carton')), main('scan'), ' type="submit" data-net') + '</form>';
+    var closeForm = !(packing && open) ? '' : '<form id="fo-close">' + weightField('fo-c-w', 'Carton gross weight') + btn('', escHtml(T('Weigh + close carton')), main('close'), ' type="submit" data-net') + '</form>';
+    var openBtn = !(packing && !open) ? '' : btn('fo-open', escHtml(T('Open next carton')), main('open'), ' data-net');
+    var finishBtn = !packing ? '' : btn('fo-finish', escHtml(T('Finish packing: print carton labels + packing list')), main('finish'), ' data-net');
+    // C28: packed -> the ready-for-despatch shelf. Logistics picks it up from there and checks no carton until it is.
+    var shelfForm = !shelfable ? '' : '<form id="fo-shelf">' + fld('fo-shelf-loc', T(s.shelf ? 'Moved it? Scan the new shelf location' : 'Scan the shelf location label'), 'data-scan autocomplete="off"') +
+      '<label id="fo-shelf-why-l" hidden><span class="t-cap">' + escHtml(T('The label could not be scanned: why?')) + '</span><input id="fo-shelf-why" class="fld"></label>' + btn('', escHtml(T(s.shelf ? 'Move on the shelf' : 'Put on the despatch shelf')), 'p', ' type="submit" data-net') + '</form>';
+    var another = packing && step !== 'unit' ? '<button type="button" id="fo-more-unit" class="kx-b wide">' + escHtml(K.t('pkAnother')) + '</button>' : '';
+    var parts = { unit: unitForm, scan: scanForm, close: closeForm, open: openBtn, finish: finishBtn, shelf: shelfForm, done: '' };
+    var SAY = { unit: 'pkUnit', open: 'pkOpen', scan: 'pkScan', close: 'pkClose', finish: 'pkFinish', shelf: s.shelf ? 'pkOnShelf' : 'pkShelf', done: 'pkOnShelf' };
+    var HELP = { unit: 'hPkUnit', open: 'hPkScan', scan: 'hPkScan', close: 'hPkClose', finish: 'hPkFinish', shelf: 'hPkShelf', done: 'hPkShelf' };
+    var ORDER = ['unit', 'open', 'scan', 'close', 'finish', 'shelf'];
+    var rest = ['unit', 'open', 'scan', 'close', 'finish'].filter(function (k) { return k !== step && parts[k]; }).map(function (k) { return '<div class="card kx-form">' + parts[k] + '</div>'; }).join('');
+    var draw = function () { viewShipment(item, V); };
+    K.frame(V, { room: 'pack', count: s.shipmentNo + ' · ' + (s.soNumber || 'Order without a number'), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(step === 'done' ? 'shelf' : step)) },
+      say: step === 'done' ? T(shipWord(s.status)) : K.t(SAY[step]), sub: step === 'shelf' || step === 'done' ? (s.shelf ? T('on shelf ' + s.shelf.location) : '') : step === 'scan' ? T('scan units into ' + open.cartonCode) : '',
+      help: K.t(HELP[step]), back: function () { FV.shipmentId = null; FV.pkStep = null; viewPacking(item, V); }, redraw: draw,
+      body: '<div class="kx-form" id="fo-step" data-step="' + step + '">' + parts[step] + (step === 'unit' ? '' : another) + '</div>',
+      more: '<div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b class="mono">' + escHtml(s.shipmentNo) + '</b> ' + chip(packing ? 'warn' : 'ok', T(shipWord(s.status))) + ' <span class="t-cap">' + escHtml(T('Order')) + ' ' + escHtml(s.soNumber || 'Order without a number') + '</span></div>' +
+        rest + '<div class="card">' + table([T('Unit'), T('Lot'), T('Net'), T('Carton')], unitRows) + '</div><div class="card">' + table([T('Carton'), T('Status'), T('Gross')], cartonRows) + '</div>' + stationRow('fo-pk-st', 'packing', 'Packing 1') });
+    on('fo-pk-st', 'change', function () { setStation('packing', val('fo-pk-st')); });
+    on('fo-more-unit', 'click', function () { FV.pkStep = 'unit'; viewShipment(item, V); });
+    var first = step === 'scan' ? 'fo-scan-u' : step === 'shelf' ? 'fo-shelf-loc' : step === 'unit' ? (FV.target ? 'fo-u-w' : 'fo-u-t') : step === 'close' ? 'fo-c-w' : null;
+    var fe = first && document.getElementById(first); if (fe) fe.focus();
     var unitW = packing ? bindWeight('fo-u-w', stn) : null;
     var cartonW = open ? bindWeight('fo-c-w', stn) : null;
     on('fo-u', 'submit', async function (e) {
@@ -535,63 +570,89 @@
       FV.target = val('fo-u-t'); FV.tol = val('fo-u-tol');
       var w = unitW(); if (!w) return;
       var r = await call('/v1/packing/shipments/' + s.shipmentId + '/units', 'POST', Object.assign({ station: stn(), finishedGoodBatchId: val('fo-u-lot'), targetMg: t, toleranceMg: tol, sealed: document.getElementById('fo-u-seal').checked }, w));
-      if (r) { await handleJobs([r.label]); viewShipment(item, V, stn); }
+      if (r) { FV.pkStep = null; await handleJobs([r.label]); viewShipment(item, V); }
     });
-    on('fo-open', 'click', async function () { if (await call('/v1/packing/shipments/' + s.shipmentId + '/cartons', 'POST')) viewShipment(item, V, stn); });
+    on('fo-open', 'click', async function () { if (await call('/v1/packing/shipments/' + s.shipmentId + '/cartons', 'POST')) viewShipment(item, V); });
     on('fo-scan', 'submit', async function (e) {
       e.preventDefault();
       var r = await call('/v1/packing/cartons/' + open.cartonId + '/scan', 'POST', { unitCode: val('fo-scan-u') });
-      if (r) { if (window.RaSound) RaSound.play('notify'); viewShipment(item, V, stn); } else if (window.RaSound) RaSound.play('error');
+      if (r) { if (window.RaSound) RaSound.play('notify'); viewShipment(item, V); } else if (window.RaSound) RaSound.play('error');
     });
     on('fo-close', 'submit', async function (e) {
       e.preventDefault(); var w = cartonW(); if (!w) return;
-      if (await call('/v1/packing/cartons/' + open.cartonId + '/close', 'POST', Object.assign({ station: stn() }, w))) viewShipment(item, V, stn);
+      if (await call('/v1/packing/cartons/' + open.cartonId + '/close', 'POST', Object.assign({ station: stn() }, w))) viewShipment(item, V);
     });
     on('fo-finish', 'click', async function () {
       var r = await call('/v1/packing/shipments/' + s.shipmentId + '/finish', 'POST', { station: stn() });
-      if (r) { await handleJobs(r.cartonLabels.concat([r.packingList])); toast('Packed. Put it on the despatch shelf: scan the shelf location.', 'good'); viewShipment(item, V, stn); }
+      if (r) { await handleJobs(r.cartonLabels.concat([r.packingList])); toast('Packed. Put it on the despatch shelf: scan the shelf location.', 'good'); viewShipment(item, V); }
     });
     on('fo-shelf', 'submit', async function (e) {
       e.preventDefault();
       var inp = document.getElementById('fo-shelf-loc'), source = inp.getAttribute('data-scan-source') || 'typed', whyL = document.getElementById('fo-shelf-why-l');
       if (source === 'typed' && whyL.hidden) { whyL.hidden = false; document.getElementById('fo-shelf-why').focus(); toast('A typed location needs a reason.', 'bad'); return; }
       var r = await call('/v1/packing/shipments/' + s.shipmentId + '/shelf', 'POST', { location: inp.value.trim(), source: source, reason: val('fo-shelf-why') });
-      if (r) { toast(r.shipmentNo + ' is on shelf ' + r.location + (r.movedFrom ? ' (moved from ' + r.movedFrom + ')' : '') + '. It is on the logistics queue.', 'good'); viewShipment(item, V, stn); }
+      if (r) { toast(r.shipmentNo + ' is on shelf ' + r.location + (r.movedFrom ? ' (moved from ' + r.movedFrom + ')' : '') + '. It is on the logistics queue.', 'good'); viewShipment(item, V); }
     });
   }
 
-  /* ── Logistics station ───────────────────────────────────────────────────────────────────── */
+  /* ── Logistics station: Dispatch (FLOOR-KIOSK) ───────────────────────────────────────────
+   * The same kiosk step. With no shipment chosen: the list of what waits to ship. With one chosen, the next
+   * thing from where the shipment stands:
+   *   scan each carton -> print the documents -> scan the courier slip (AWB) -> who took it (hand over).
+   * The same calls and fields as before, each with its id; the server still refuses what is out of order and
+   * its words are shown. The other actions, the documents on file, the exceptions and the list are under "More". */
   async function viewLogistics(item, V) {
+    var K = KX();
     var stn = function () { return val('fo-lg-st') || station('logistics', 'Logistics 1'); };
-    var q = await call('/v1/logistics/queue'); if (!q) { V.innerHTML = errBox('The logistics queue is not available.'); return; }
+    var q = await call('/v1/logistics/queue'); if (!q) { V.innerHTML = errBox(T('The logistics queue is not available.')); return; }
     var couriers = (await call('/v1/couriers')) || { items: [] };
     var list = q.items || [];
     var cur = list.filter(function (s) { return s.shipmentId === FV.lgId; })[0];
     var TONE = { PACKED: 'warn', DOCS_READY: 'warn', AWB_ASSIGNED: 'ok', HOLD: 'bad' };
-    var rows = list.map(function (s) { return '<tr' + (cur && cur.shipmentId === s.shipmentId ? ' style="background:var(--panel-2)"' : '') + '><td class="mono">' + escHtml(s.shipmentNo) + '</td><td>' + escHtml(s.soNumber || '') + '</td><td>' + chip(TONE[s.status] || 'neutral', shipWord(s.status)) + (s.holdReason ? '<div class="t-cap">' + escHtml(s.holdReason) + '</div>' : '') + '</td><td class="mono">' + (s.shelf ? escHtml(s.shelf) : chip('bad', 'Not on the shelf')) + '</td><td>' + s.cartonsChecked + ' / ' + (s.cartonCount || 0) + '</td><td>' + escHtml(s.awb || '') + '</td><td>' + btn('', 'Work on it', 'sm', ' data-lg="' + s.shipmentId + '"') + '</td></tr>'; });
-    var work = '';
-    // COMPLIANCE-DOCS-IN: the documents RAC OS issued for this shipment's lots, products and order. Facts only:
+    var rows = list.map(function (s) { return '<tr' + (cur && cur.shipmentId === s.shipmentId ? ' style="background:var(--panel-2)"' : '') + '><td class="mono">' + escHtml(s.shipmentNo) + '</td><td>' + escHtml(s.soNumber || '') + '</td><td>' + chip(TONE[s.status] || 'neutral', T(shipWord(s.status))) + (s.holdReason ? '<div class="t-cap">' + escHtml(s.holdReason) + '</div>' : '') + '</td><td class="mono">' + (s.shelf ? escHtml(s.shelf) : chip('bad', T('Not on the shelf'))) + '</td><td>' + s.cartonsChecked + ' / ' + (s.cartonCount || 0) + '</td><td>' + escHtml(s.awb || '') + '</td><td>' + btn('', escHtml(T('Work on it')), cur ? 'sm' : 'p', ' data-lg="' + s.shipmentId + '" style="width:auto!important"') + '</td></tr>'; });
+    var waiting = '<div class="card" id="fo-lg-wait">' + table([T('Shipment'), T('Order'), T('Status'), T('Shelf'), T('Cartons'), T('AWB'), ''], rows) + '</div>';
+    var shipped = FV.shipped ? '<div class="card" id="fo-lg-shipped"><div class="card-hd"><h2>' + escHtml(K.t('lgShipped')) + '</h2><span class="n mono">' + escHtml(FV.shipped.code) + '</span></div>' + stepButtons('fo-lg-shp', FV.shipped) + '</div>' : '';
+    var draw = function () { viewLogistics(item, V); };
+    var wire = function () {
+      on('fo-lg-st', 'change', function () { setStation('logistics', val('fo-lg-st')); });
+      V.querySelectorAll('[data-lg]').forEach(function (b) { b.addEventListener('click', function () { FV.lgId = b.getAttribute('data-lg'); viewLogistics(item, V); }); });
+    };
+    if (!cur) {
+      K.frame(V, { room: 'ship', list: true, count: K.t('lgStation') + ' · ' + station('logistics', 'Logistics 1'), say: list.length ? K.t('lgChoose') : K.t('lgNone'), help: K.t('hLgChoose'), redraw: draw,
+        body: '<div class="kx-list kx-form">' + shipped + (list.length ? waiting : '') + '</div>', more: stationRow('fo-lg-st', 'logistics', 'Logistics 1') });
+      wire(); return;
+    }
+    // COMPLIANCE-DOCS-IN: the documents RAW OS issued for this shipment's lots, products and order. Facts only:
     // a lot with no COA on file says so; nothing here says a document is not needed.
-    var comp = cur ? await call('/v1/logistics/shipments/' + cur.shipmentId + '/compliance') : null;
-    var compHtml = !comp ? '' : '<div class="t-cap" id="fo-lg-comp" style="margin-top:8px"><b>Compliance documents from RAW OS</b><br>' +
+    var comp = await call('/v1/logistics/shipments/' + cur.shipmentId + '/compliance');
+    var compHtml = !comp ? '' : '<div class="card t-cap" id="fo-lg-comp"><b>Compliance documents from RAW OS</b><br>' +
       (comp.documents.length ? comp.documents.map(function (d) { return escHtml(d.label) + ': <span class="mono">' + escHtml(d.documentNumber) + '</span> v' + d.version + (d.batchNumber ? ' · lot ' + escHtml(d.batchNumber) : d.sku ? ' · ' + escHtml(d.sku) : '') + (d.url ? ' · <a href="' + escHtml(d.url) + '" target="_blank" rel="noopener noreferrer">open</a>' : ''); }).join('<br>') : 'None on file for this shipment.') +
       comp.lotsWithoutCoa.map(function (l) { return '<br>' + chip('warn', 'No COA on file for lot ' + l); }).join('') +
       comp.withdrawn.map(function (n) { return '<br>' + chip('bad', n + ' was withdrawn: do not pack it'); }).join('') + '</div>';
-    if (cur) {
-      var cOpts = couriers.items.map(function (c) { return [c.provider, c.displayName]; });
-      work = card('Shipment ' + cur.shipmentNo, (cur.shelf ? 'on shelf ' + cur.shelf : 'not on the despatch shelf yet: packing puts it there first') + ' · order ' + (cur.soNumber || '') + ' · ' + cur.cartonsChecked + ' of ' + (cur.cartonCount || 0) + ' cartons scanned',
-        '<form id="fo-lg-c">' + grid([fld('fo-lg-cc', 'Scan carton label', 'data-scan autocomplete="off" autofocus'), btn('', 'Check carton', 'p', ' type="submit" data-net')]) + '</form>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn('fo-lg-docs', 'Generate + print documents', 'sm', ' data-net') + '</div>' +
-        compHtml +
-        (cur.docs ? '<div class="t-cap" style="margin-top:8px">' + cur.docs.map(function (d) { return escHtml(shipWord(d.type)) + (d.blanks && d.blanks.length ? ' (blank: ' + escHtml(d.blanks.map(fieldWords).join(', ')) + ')' : '') + (d.note ? ' — ' + escHtml(d.note) : ''); }).join('<br>') + '</div>' : '') +
-        '<form id="fo-lg-awb" style="margin-top:10px">' + grid([cOpts.length ? sel('fo-lg-cr', 'Courier', cOpts, cur.courierCode || cOpts[0][0]) : fld('fo-lg-cr', 'Courier code', 'placeholder="from the transporter list"'), fld('fo-lg-awbv', 'AWB (scan or type)', 'data-scan autocomplete="off" value="' + escHtml(cur.awb || '') + '"'), btn('', 'Save AWB + print courier label', 'sm', ' type="submit" data-net')]) + '</form>' +
-        '<form id="fo-lg-ho" style="margin-top:10px">' + grid([fld('fo-lg-to', 'Handed to (courier person)', ''), btn('', 'Handed over', 'p', ' type="submit" data-net')]) + '</form>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' + btn('', 'Courier did not come', 'sm', ' data-ex="COURIER_NO_SHOW" data-net') + btn('', 'Carton damaged', 'sm', ' data-ex="CARTON_DAMAGED" data-net') + btn('', 'Address does not match', 'sm', ' data-ex="ADDRESS_MISMATCH" data-net') + (cur.status === 'HOLD' ? btn('', 'Release hold', 'sm', ' data-ex="RELEASE_HOLD" data-net') : '') + '</div>');
-    }
-    V.innerHTML = (FV.shipped ? card('Shipped', FV.shipped.code, stepButtons('fo-lg-shp', FV.shipped)) : '') + card('Logistics station', 'oldest order first', grid([fld('fo-lg-st', 'Station', 'value="' + escHtml(station('logistics', 'Logistics 1')) + '"' + (kiosk() ? ' disabled' : ''))])) + work + card('Waiting to ship', list.length + '', table(['Shipment', 'Order', 'Status', 'Shelf', 'Cartons', 'AWB', ''], rows));
-    on('fo-lg-st', 'change', function () { setStation('logistics', val('fo-lg-st')); });
-    V.querySelectorAll('[data-lg]').forEach(function (b) { b.addEventListener('click', function () { FV.lgId = b.getAttribute('data-lg'); viewLogistics(item, V); }); });
-    if (!cur) return;
+    var total = cur.cartonCount || 0;
+    var step = cur.status === 'HOLD' ? 'held' : cur.cartonsChecked < total ? 'cartons' : cur.status === 'PACKED' ? 'docs' : cur.status === 'DOCS_READY' && !cur.awb ? 'awb' : 'hand';
+    var main = function (k) { return step === k ? 'p' : 'sm'; };
+    var cOpts = couriers.items.map(function (c) { return [c.provider, c.displayName]; });
+    var parts = {
+      cartons: '<form id="fo-lg-c">' + fld('fo-lg-cc', T('Scan carton label'), 'data-scan autocomplete="off"') + btn('', escHtml(T('Check carton')), main('cartons'), ' type="submit" data-net') + '</form>',
+      docs: btn('fo-lg-docs', escHtml(T('Generate + print documents')), main('docs'), ' data-net'),
+      awb: '<form id="fo-lg-awb"><div class="kx-cells">' + (cOpts.length ? sel('fo-lg-cr', T('Courier'), cOpts, cur.courierCode || cOpts[0][0]) : fld('fo-lg-cr', 'Courier code', 'placeholder="from the transporter list"')) + fld('fo-lg-awbv', T('AWB (scan or type)'), 'data-scan autocomplete="off" value="' + escHtml(cur.awb || '') + '"') + '</div>' + btn('', escHtml(T('Save AWB + print courier label')), main('awb'), ' type="submit" data-net') + '</form>',
+      hand: '<form id="fo-lg-ho">' + fld('fo-lg-to', T('Handed to (courier person)'), 'autocomplete="off"') + btn('', escHtml(T('Handed over')), main('hand'), ' type="submit" data-net') + '</form>',
+      held: ''
+    };
+    var exc = '<div class="card kx-form" id="fo-lg-exc"><div style="display:flex;gap:8px;flex-wrap:wrap">' + btn('', escHtml(T('Courier did not come')), 'sm', ' data-ex="COURIER_NO_SHOW" data-net') + btn('', escHtml(T('Carton damaged')), 'sm', ' data-ex="CARTON_DAMAGED" data-net') + btn('', escHtml(T('Address does not match')), 'sm', ' data-ex="ADDRESS_MISMATCH" data-net') + '</div></div>';
+    var release = cur.status === 'HOLD' ? btn('', escHtml(T('Release hold')), 'p', ' data-ex="RELEASE_HOLD" data-net') : '';
+    var docsOn = cur.docs ? '<div class="card t-cap" id="fo-lg-doclist">' + cur.docs.map(function (d) { return escHtml(shipWord(d.type)) + (d.blanks && d.blanks.length ? ' (blank: ' + escHtml(d.blanks.map(fieldWords).join(', ')) + ')' : '') + (d.note ? ': ' + escHtml(d.note) : ''); }).join('<br>') + '</div>' : '';
+    var where = (cur.shelf ? T('on shelf ' + cur.shelf) : K.t('lgNoShelf')) + ' · ' + T(cur.cartonsChecked + ' of ' + total + ' cartons scanned');
+    var SAY = { cartons: 'lgCartons', docs: 'lgDocs', awb: 'lgAwb', hand: 'lgHand', held: 'lgHeld' }, HELP = { cartons: 'hLgCartons', docs: 'hLgDocs', awb: 'hLgAwb', hand: 'hLgHand', held: 'hLgChoose' };
+    var ORDER = ['cartons', 'docs', 'awb', 'hand'];
+    K.frame(V, { room: 'ship', count: cur.shipmentNo + ' · ' + (cur.soNumber || ''), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(step)) }, say: K.t(SAY[step]), sub: step === 'held' ? (cur.holdReason || '') : where, alarm: step === 'held',
+      help: K.t(HELP[step]), back: function () { FV.lgId = null; viewLogistics(item, V); }, redraw: draw,
+      body: '<div class="kx-form" id="fo-step" data-step="' + step + '">' + (step === 'held' ? release : parts[step]) + '</div>',
+      more: ORDER.filter(function (k) { return k !== step; }).map(function (k) { return '<div class="card kx-form">' + parts[k] + '</div>'; }).join('') + docsOn + compHtml + exc + shipped + waiting + stationRow('fo-lg-st', 'logistics', 'Logistics 1') });
+    wire();
+    var first = step === 'cartons' ? 'fo-lg-cc' : step === 'awb' ? 'fo-lg-awbv' : step === 'hand' ? 'fo-lg-to' : null;
+    var fe = first && document.getElementById(first); if (fe) fe.focus();
     var awbTyped = true;
     on('fo-lg-awbv', 'keydown', function (e) { if (e.key && e.key.length === 1 && e.timeStamp - (FV.lastKey || 0) < 30) awbTyped = false; FV.lastKey = e.timeStamp; });
     on('fo-lg-c', 'submit', async function (e) { e.preventDefault(); var r = await call('/v1/logistics/shipments/' + cur.shipmentId + '/cartons/scan', 'POST', { cartonCode: val('fo-lg-cc') }); if (r) { toast(r.checked + ' of ' + r.total + ' cartons' + (r.complete ? ': all here.' : '.'), 'good'); viewLogistics(item, V); } });
@@ -607,12 +668,13 @@
     });
     on('fo-lg-ho', 'submit', async function (e) {
       e.preventDefault();
-      var r = await call('/v1/logistics/shipments/' + cur.shipmentId + '/handover', 'POST', { handedTo: val('fo-lg-to') });
+      var to = val('fo-lg-to');
+      var r = await call('/v1/logistics/shipments/' + cur.shipmentId + '/handover', 'POST', { handedTo: to });
       if (r) {
         toast('Handed over. Tracking goes to RAW OS with the AWB.', 'good');
         // SCAN-11: the SHIPPED label, printed at handover; reprintable from the card that stays on screen.
         FV.shipped = { labelKind: 'shipped', subjectRef: cur.awb || cur.shipmentNo, code: cur.awb || cur.shipmentNo, title: 'SHIPPED', station: stn(),
-          lines: [['Order', cur.soNumber], ['Shipment', cur.shipmentNo], ['AWB', cur.awb], ['Cartons', cur.cartonCount], ['Handed to', val('fo-lg-to')]] };
+          lines: [['Order', cur.soNumber], ['Shipment', cur.shipmentNo], ['AWB', cur.awb], ['Cartons', cur.cartonCount], ['Handed to', to]] };
         await stepPrint(FV.shipped);
         FV.lgId = null; viewLogistics(item, V);
       }

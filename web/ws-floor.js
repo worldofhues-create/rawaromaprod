@@ -80,6 +80,7 @@
     floorverify: ['floorverify', 'Verify', 'scale', '__floorverify__'],
     floormix: ['floormix', 'Mix', 'flask', '__floormix__'],
     floorblend: ['floorblend', 'Blend', 'beaker', '__floorblend__'],
+    floorrack: ['floorrack', 'QC rack', 'shelf', '__floorrack__'],
     floorowed: ['floorowed', 'Labels owed', 'tag', '__floorowed__'],
     floorhandover: ['floorhandover', 'Shift handover', 'clipboard', '__floorhandover__'],
     floorscan: ['floorscan', 'Scan a lot', 'scan', '__floorscan__'],
@@ -103,7 +104,7 @@
   });
   // FLOOR-TEMP-1: Temperatures for the roles that log or own them (the server decides each action).
   // FA-15b: Shift handover for the people who run and work the floor (production:floor_queue:read decides).
-  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorhandover', 'floorblend', 'floorowed', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorhandover', 'floorblend', 'floorowed', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps', 'floorowed'], qc: ['floortemps', 'floorowed'], packaging: ['floorowed'] };
+  var ADD = { superadmin: ['floorqueue', 'floorstations', 'floorhandover', 'floorblend', 'floorrack', 'floorowed', 'rules', 'floorcolours', 'floorscan', 'floortemps'], admin: ['rules', 'floorcolours'], production: ['floorqueue', 'floorstations', 'floorhandover', 'floorblend', 'floorowed', 'floorscan', 'floortemps'], warehouse: ['floorscan', 'floortemps', 'floorowed'], qc: ['floorrack', 'floortemps', 'floorowed'], packaging: ['floorowed'] };
   Object.keys(ADD).forEach(function (role) {
     var R = ROLES[role]; if (!R) return;
     ADD[role].forEach(function (k) { if (!R.nav.some(function (n) { return n[0] === k; })) R.nav.push(NAV[k].slice()); });
@@ -111,7 +112,7 @@
   if (window.RaRoutes) {
     var WS = window.RaRoutes.WORKSPACE, SL = window.RaRoutes.SLUG;
     Object.keys(NEW_ROLES).forEach(function (k) { if (!WS[k]) WS[k] = k; });
-    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend'; SL.__floorowed__ = 'labels-owed'; SL.__floorhandover__ = 'shift-handover';
+    SL.__floorqueue__ = 'floor-queue'; SL.__floorstations__ = 'stations'; SL.__floorpick__ = 'pick'; SL.__floorverify__ = 'verify'; SL.__floormix__ = 'mix'; SL.__floorblend__ = 'blend'; SL.__floorrack__ = 'qc-rack'; SL.__floorowed__ = 'labels-owed'; SL.__floorhandover__ = 'shift-handover';
     SL.__floorscan__ = 'scan-a-lot'; SL.__rules__ = 'rules'; SL.__floorcolours__ = 'floor-colours'; SL.__floortemps__ = 'temperatures';
   }
 
@@ -216,7 +217,7 @@
     var h = d.handoff, K = window.RaKiosk;
     var draw = function () {
       // The sentence under the big one is the server's own ("the PICKED label on tote T-12"): it names the label to read.
-      K.frame(V, { room: path === 'mix' ? 'mix' : 'verify', count: d.jobNo + (d.tote ? ' · ' + d.tote : ''), say: K.t('scanPrev'), sub: 'Before you start, scan ' + h.read + '.',
+      K.frame(V, { room: path === 'mix' ? 'mix' : 'verify', count: d.jobNo + (d.tote ? ' · ' + d.tote : ''), say: K.t('scanPrev'), sub: K.tr('Before you start, scan ' + h.read + '.'),
         help: K.t('hPrev'), back: loadView, redraw: draw,
         body: '<form id="fl-ho"><input id="fl-ho-code" data-scan class="fld kx-in" autocomplete="off" placeholder="' + esc((h.expect || [])[0] || '') + '" aria-label="' + esc(K.t('scanPrev')) + '">' +
           '<label id="fl-ho-why-l" hidden><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-ho-why" class="fld kx-in" style="font-family:inherit!important;font-size:24px!important" autocomplete="off"></label>' +
@@ -225,9 +226,9 @@
       $('fl-ho').onsubmit = async function (e) {
         e.preventDefault();
         var inp = $('fl-ho-code'), source = inp.getAttribute('data-scan-source') || 'typed';
-        if (source === 'typed' && $('fl-ho-why-l').hidden) { $('fl-ho-why-l').hidden = false; $('fl-ho-why').focus(); $('fl-err').textContent = 'A typed code needs a reason.'; return; }
+        if (source === 'typed' && $('fl-ho-why-l').hidden) { $('fl-ho-why-l').hidden = false; $('fl-ho-why').focus(); $('fl-err').textContent = K.tr('A typed code needs a reason.'); return; }
         var r = await call('/v1/floor/jobs/' + id + '/' + path + '/handoff', { method: 'POST', body: { code: inp.value.trim(), source: source, reason: $('fl-ho-why').value.trim() } });
-        if (r.status >= 400) { $('fl-err').textContent = err(r, 'That label was not accepted.'); if (window.RaSound) window.RaSound.play('scan-bad'); return; }
+        if (r.status >= 400) { $('fl-err').textContent = K.tr(err(r, 'That label was not accepted.')); if (window.RaSound) window.RaSound.play('scan-bad'); return; }
         K.good(V, after);
       };
     };
@@ -317,30 +318,30 @@
   async function pickJob(V, stage, title, open) {
     V.innerHTML = '<div class="loading">Loading…</div>';
     var res = await call('/v1/floor/queue?stage=' + stage);
-    if (res.status === 403) { V.innerHTML = errBox('Your role does not work this station.'); return; }
-    if (res.status >= 400) { V.innerHTML = errBox(err(res, 'The floor queue is not available.')); return; }
+    var K = window.RaKiosk;
+    if (res.status === 403) { V.innerHTML = errBox(K.tr('Your role does not work this station.')); return; }
+    if (res.status >= 400) { V.innerHTML = errBox(K.tr(err(res, 'The floor queue is not available.'))); return; }
     var items = (data(res) || {}).items || [];
     var find = stage === 'PICK' ? '' :
-      '<form id="fl-find" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label style="flex:1;min-width:200px">Scan the tote<input id="fl-tote" data-scan class="fld" autocomplete="off" placeholder="T-12" style="min-height:52px;font-size:18px"></label>' + btn('fl-go', 'Open', 'p', big(' type="submit"')) + '</form>';
+      '<form id="fl-find" class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><label style="flex:1;min-width:200px">' + esc(K.tr('Scan the tote')) + '<input id="fl-tote" data-scan class="fld" autocomplete="off" placeholder="T-12" style="min-height:52px;font-size:18px"></label>' + btn('fl-go', esc(K.tr('Open')), 'p', big(' type="submit"')) + '</form>';
     var inner = '<div class="kx-list">' + find +
       (items.length ? items.map(function (j) {
         var tone = j.priority === 'HOLD' ? 'r' : !j.ready ? 'a' : j.lane === 'DELAYED' ? 'r' : 'b';
         return '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
-          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (j.position ? '<b style="font-size:20px">#' + j.position + '</b>' : '') + code(j.jobNo) + chip(tone, j.priority === 'HOLD' ? 'Held' : !j.ready ? 'Waiting' : j.lane === 'DELAYED' ? 'Delayed ' + j.daysLate + 'd' : 'New') + (j.stopped ? chip('r', 'Line stopped') : '') + '</div>' +
-          '<div style="color:var(--ink-3);margin-top:4px">' + esc(j.orderRef || '') + (j.tote ? ' · tote ' + esc(j.tote) : '') + '</div><div style="margin-top:4px">' + esc(String(j.why || '').replace(/^(New|Delayed \d+ days?): /, '')) + '</div></div>' +
-          (j.ready && j.priority !== 'HOLD' ? btn('fl-open-' + j.floorJobId, title, 'p', big(' data-job="' + esc(j.floorJobId) + '"')) : '') + '</div>';
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (j.position ? '<b style="font-size:20px">#' + j.position + '</b>' : '') + code(j.jobNo) + chip(tone, j.priority === 'HOLD' ? K.t('cHeld') : !j.ready ? K.t('cWaiting') : j.lane === 'DELAYED' ? K.t('cDelayed', { n: j.daysLate }) : K.t('cNew')) + (j.stopped ? chip('r', K.t('cStopped')) : '') + '</div>' +
+          '<div style="color:var(--ink-3);margin-top:4px">' + esc(j.orderRef || '') + (j.tote ? ' · ' + esc(K.t('tote')) + ' ' + esc(j.tote) : '') + '</div><div style="margin-top:4px">' + esc(K.tr(String(j.why || '').replace(/^(New|Delayed \d+ days?): /, ''))) + '</div></div>' +
+          (j.ready && j.priority !== 'HOLD' ? btn('fl-open-' + j.floorJobId, esc(K.tr(title)), 'p', big(' data-job="' + esc(j.floorJobId) + '"')) : '') + '</div>';
       }).join('') : '') + '</div>';
     // FLOOR-KIOSK: the same list under the picture of this station and one sentence. loadView draws the whole
     // screen again (the language button), with whatever the station adds under the list.
-    var K = window.RaKiosk;
-    K.frame(V, { room: stage === 'PICK' ? 'pick' : stage === 'VERIFY' ? 'verify' : 'mix', say: items.length ? K.t('choose') : K.t('nothing'),
+    K.frame(V, { room: stage === 'PICK' ? 'pick' : stage === 'VERIFY' ? 'verify' : 'mix', say: items.length ? K.t('choose') : K.t('nothing'), list: true,
       help: stage === 'PICK' ? K.t('hChoose') : K.t('hChooseTote'), redraw: loadView, body: inner });
     V.querySelectorAll('[data-job]').forEach(function (b) { b.onclick = function () { open(b.getAttribute('data-job')); }; });
     var f = $('fl-find');
     if (f) f.onsubmit = async function (e) {
       e.preventDefault();
       var r = await call('/v1/floor/find?ref=' + encodeURIComponent($('fl-tote').value.trim()));
-      if (r.status >= 400) { toast(err(r, 'Nothing answers to that tote.'), 'bad'); return; }
+      if (r.status >= 400) { toast(K.tr(err(r, 'Nothing answers to that tote.')), 'bad'); return; }
       open(data(r).floorJobId);
     };
   }
@@ -350,7 +351,7 @@
    * resumes it. This screen is all the station shows: what was scanned, what the line needed, who scanned
    * it, and for someone holding the supervisor's permission, the resume with a reason. The person who
    * scanned cannot resume it (the server refuses them too). */
-  function lineStopped(V, id, d, after, why) {
+  function lineStopped(V, id, d, after, why, room) {
     var s = d.stop;
     if (!s) {
       // From the Floor queue: the supervisor's resume, straight to the reason.
@@ -364,29 +365,28 @@
       return;
     }
     if (window.RaSound) window.RaSound.play('alarm');
-    var canResume = can('production:floor_job:write');
-    V.innerHTML = '<div role="alert" style="display:flex;flex-direction:column;gap:14px;max-width:880px">' +
-      '<div class="card" style="border:3px solid var(--red);display:flex;flex-direction:column;gap:12px">' +
-      '<div style="font-size:30px;font-weight:700;color:var(--red);letter-spacing:.02em">LINE STOPPED</div>' +
-      '<div style="font-size:18px">' + code(d.jobNo) + (s.lineSeq ? ' · line ' + esc(s.lineSeq) : '') + '</div>' +
-      '<div style="font-size:20px;font-weight:600">' + esc(s.detail) + '</div>' +
-      '<div style="display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;font-size:16px">' +
-        '<span style="color:var(--ink-3)">Scanned</span>' + code(s.scanned) +
-        '<span style="color:var(--ink-3)">The line needs</span><span>' + esc(s.expected || 'Not on file') + '</span>' +
-        '<span style="color:var(--ink-3)">Stopped by</span><span>' + esc(s.stoppedBy) + ' at ' + esc(localTime(s.stoppedDt)) + '</span></div>' +
-      '<div>Nothing on this job moves until a supervisor checks the lot and resumes the line with a reason. Put the scanned lot back where it came from.</div>' +
-      (canResume ? btn('fl-resume', 'Resume the line', 'p', big()) : '<div class="card" style="font-weight:600">Call a supervisor.</div>') +
-      '</div></div>';
-    var b = $('fl-resume');
-    if (b) b.onclick = function () {
+    var canResume = can('production:floor_job:write'), K = window.RaKiosk;
+    var resume = function () {
       askForm({ title: 'Resume ' + d.jobNo, submit: 'Resume the line', intro: s.detail,
         fields: [{ n: 'reason', l: 'What was wrong, and what was done?', req: true }],
         onSubmit: async function (v, fail, close) {
           var r = await call('/v1/floor/jobs/' + id + '/stop/resume', { method: 'POST', body: { reason: v.reason } });
-          if (r.status >= 400) { fail(err(r, 'The line was not resumed.')); return; }
+          if (r.status >= 400) { fail(K.tr(err(r, 'The line was not resumed.'))); return; }
           close(); toast('Resumed. The reason is on file.', 'good'); after();
         } });
     };
+    /* FLOOR-KIOSK: the same step frame as every station, in red. What was scanned beside what the line needs,
+     * who stopped it, and ONE thing to do: put it back and call a supervisor (or, for a supervisor, resume it).
+     * The server's own sentence (s.detail) is shown as sent. */
+    var draw = function () {
+      K.frame(V, { room: room || null, alarm: true, count: d.jobNo + (s.lineSeq ? ' · ' + K.t('line') + ' ' + s.lineSeq : ''), say: K.t('lineStop'), sub: K.tr(s.detail), help: K.t('hStopped'),
+        back: loadView, redraw: draw,
+        body: '<div role="alert" id="fl-stop">' + K.badHtml({ title: K.t('putBack'), got: { code: s.scanned || '' }, need: { code: s.expected || 'Not on file' },
+          buttons: '<div class="kx-sub">' + esc(K.t('stoppedBy')) + ': <b>' + esc(s.stoppedBy) + '</b> · ' + esc(localTime(s.stoppedDt)) + '</div>' +
+            (canResume ? '<button type="button" id="fl-resume" class="kx-go">' + esc(K.t('resume')) + '</button>' : '<div class="kx-do" id="fl-callsup"><span>' + esc(K.t('callASup')) + '</span></div>') }) + '</div>' });
+      var b = $('fl-resume'); if (b) b.onclick = resume;
+    };
+    draw();
   }
 
   /* ── FLOOR-TEMP-1: Temperatures ─────────────────────────────────────────────────────────
@@ -485,7 +485,7 @@
     var res = await call('/v1/floor/jobs/' + id + '/pick');
     if (res.status >= 400) { V.innerHTML = errBox(err(res, 'This job cannot be opened.')); return; }
     var d = data(res), open = d.lines.filter(function (l) { return !l.picked; }), next = open[0];
-    if (d.stop) { lineStopped(V, id, d, function () { pickJobView(V, id); }); return; }
+    if (d.stop) { lineStopped(V, id, d, function () { pickJobView(V, id); }, null, 'pick'); return; }
     var total = d.lines.length, at = total - open.length + 1;
     if (!next) {
       var drawTote = function () {
@@ -496,7 +496,7 @@
         $('fl-done').onsubmit = async function (e) {
           e.preventDefault();
           var r = await call('/v1/floor/jobs/' + id + '/pick/complete', { method: 'POST', body: { tote: $('fl-tote2').value.trim() } });
-          if (r.status >= 400) { $('fl-err').textContent = err(r, 'The pick was not finished.'); K.badSound(); return; }
+          if (r.status >= 400) { $('fl-err').textContent = K.tr(err(r, 'The pick was not finished.')); K.badSound(); return; }
           K.good(V, function () { toast('Picked. The tote goes to the verifier.', 'good'); printLabel(data(r).label); loadView(); }, K.t('picked'));
         };
       };
@@ -509,8 +509,22 @@
     function lotLine() { return t ? K.t('lot') + ' ' + (t.lot || t.barcode) + (t.expiry ? ' · ' + t.expiry : '') : ''; }
     function draw() {
       var s = st.step, body, say, help, sub = '';
-      var colour = s === 'bad' ? '' : K.colourBtn(next, rack, { id: 'fl-pick-go', small: s !== 'go', line: s === 'go' ? (t ? K.t('pickTap') : '') : lotLine() });
-      var errLine = '<div id="fl-err" class="kx-err" role="alert">' + esc(st.msg || '') + '</div>';
+      if (s === 'go') {
+        /* The new step (kiosk.js stage): the pick room with this ingredient's colour in it; the rack number the
+         * largest thing on the screen, on a block of the ingredient's colour, with its code and the colour's
+         * name under it; one main button. Tapping the block does the same as the button: neither replaces a scan. */
+        K.stage(V, { room: 'pick', tint: next.colourName ? next.colourHex : null, count: K.t('item', { a: at, b: total }), progress: { a: at, b: total },
+          say: K.t('pickGo'), sub: t ? '' : K.tr(next.waiting || K.t('pickNoLot')), help: K.t('hPickGo'), redraw: draw, back: loadView,
+          more: t ? '<div id="fl-lotline">' + esc(lotLine()) + '</div>' : '', spoken: (next.colourName ? K.colourWord(next.colourName) + '. ' : '') + (rack ? K.t('rack') + ' ' + rack : ''),
+          body: K.colourBtn(next, rack, { id: 'fl-pick-go', block: true }) + '<div id="fl-err" class="kx-err" role="alert">' + esc(K.tr(st.msg || '')) + '</div>',
+          foot: '<button type="button" id="fl-pick-here" class="ks-go">' + esc(K.t('pickHere')) + '</button>' });
+        var on2 = function () { st.step = 'rack'; st.msg = ''; draw(); };
+        $('fl-pick-go').onclick = on2; $('fl-pick-here').onclick = on2; $('fl-pick-here').focus();
+        return;
+      }
+      // The button carries what the eye matches: colour, code, rack. The lot's own number is under "More".
+      var colour = s === 'bad' ? '' : K.colourBtn(next, rack, { id: 'fl-pick-go', fill: true, line: s === 'go' && t ? K.t('pickTap') : '' });
+      var errLine = '<div id="fl-err" class="kx-err" role="alert">' + esc(K.tr(st.msg || '')) + '</div>';
       if (s === 'bad') {
         say = st.bad.title; help = K.t('hPickRack');
         body = colour + '<form id="fl-pick">' + K.badHtml({ title: st.bad.title, got: st.bad.got, need: st.bad.need,
@@ -533,7 +547,7 @@
           '<button type="submit" id="fl-tick" class="kx-go ok">' + esc(K.t('picked')) + '</button></form>';
       }
       K.frame(V, { room: 'pick', rack: rack, count: K.t('item', { a: at, b: total }), dots: { n: 3, at: Math.max(0, STEPS.indexOf(s === 'why' ? 'bottle' : s === 'bad' ? st.bad.at : s)) },
-        say: say, sub: sub, help: help, redraw: draw, spoken: (next.colourName ? K.colourWord(next.colourName) + '. ' : '') + (rack ? K.t('rack') + ' ' + rack : ''),
+        say: say, sub: sub, help: help, redraw: draw, more: t ? '<div class="card" id="fl-lotline" style="font-size:20px">' + esc(lotLine()) + '</div>' : '', spoken: (next.colourName ? K.colourWord(next.colourName) + '. ' : '') + (rack ? K.t('rack') + ' ' + rack : ''),
         back: function () { if (s === 'go') { loadView(); return; } st.step = s === 'bottle' || s === 'why' ? 'rack' : 'go'; st.msg = ''; draw(); },
         body: body });
       var goBtn = $('fl-pick-go');
@@ -597,42 +611,55 @@
   async function verifyJobView(V, id) {
     var res = await call('/v1/floor/jobs/' + id + '/verify');
     if (res.status >= 400) { V.innerHTML = errBox(err(res, 'This job cannot be opened.')); return; }
-    var d = data(res), open = d.lines.filter(function (l) { return !l.verified; }), next = open[0];
+    var K = window.RaKiosk, d = data(res), open = d.lines.filter(function (l) { return !l.verified; }), next = open[0];
     if (d.handoff && !d.handoff.done) { handoffGate(V, id, d, 'verify', function () { verifyJobView(V, id); }); return; }
     var rows = d.lines.map(function (l) {
       var u = W.lineUnit(l.targetMg, 'g');
       return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><b>' + l.seq + '</b>' + code(l.floorCode) + swatch(l) +
         '<span>' + esc(W.formatTolerance(l.targetMg, l.toleranceMg, u)) + '</span><span style="margin-left:auto">' +
-        (l.verified ? chip('g', W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' typed' : '')) + ' ' + btn('fl-pl-' + l.seq, 'Reprint label', 'sm', ' data-portion="' + esc(l.floorLineId) + '" data-seq="' + l.seq + '"') : l.heldOverMg ? chip('r', W.formatIn(l.heldOverMg, u) + ' held for a supervisor') : chip('n', 'Open')) + '</span></div>';
+        (l.verified ? chip('g', W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' · ' + K.t('srcTyped') : '')) + ' ' + btn('fl-pl-' + l.seq, esc(K.tr('Reprint label')), 'sm', ' data-portion="' + esc(l.floorLineId) + '" data-seq="' + l.seq + '"') : l.heldOverMg ? chip('r', W.formatIn(l.heldOverMg, u) + ' ' + K.t('heldSup')) : chip('n', K.t('cOpen'))) + '</span></div>';
     }).join('');
     /* FLOOR-KIOSK: one item on the screen. Its colour and code (what the worker matches by eye), the weight to
      * reach, the scale. Everything else at this station (the list, reprints, leftover) sits under "More". */
-    var K = window.RaKiosk, total = d.lines.length, doneN = total - open.length, body;
+    var total = d.lines.length, doneN = total - open.length, body, foot = '', level = null;
     if (next) {
-      var u = W.lineUnit(next.targetMg, 'g');
-      body = K.colourBtn(next, null, { id: 'fl-vcol', small: true, rack: false }) +
-        '<div class="kx-target" id="fl-vtarget">' + esc(W.formatTolerance(next.targetMg, next.toleranceMg, u)) + '</div>' +
+      /* The new step: the weight to reach is the largest thing on the screen, with a level that fills towards it
+       * as the scale is read or a figure is typed. The band under the instruction is the ingredient's own colour
+       * with its code and name. The range is the server's own rule, not a new one: it accepts a weight within
+       * toleranceMg of targetMg, both ends included, so the lowest and highest it takes are target - tolerance
+       * and target + tolerance. */
+      var u = W.lineUnit(next.targetMg, 'g'), lo = Math.max(0, next.targetMg - next.toleranceMg), hi = next.targetMg + next.toleranceMg, top = Math.max(hi * 1.12, next.targetMg * 1.25);
+      // The ends are printed to two places of a gram. They are rounded INWARDS (the low end up, the high end down), so
+      // the screen never names as OK a weight the server would refuse.
+      var loP = u === 'g' ? Math.ceil(lo / 10) * 10 : lo, hiP = u === 'g' ? Math.floor(hi / 10) * 10 : hi, fig = W.formatIn(next.targetMg, u), cut = fig.lastIndexOf(' ');
+      body = K.colourBtn(next, null, { id: 'fl-vcol', band: true, rack: false }) +
+        '<div class="ks-fig" id="fl-vfig" data-ks-fit="48">' + (cut > 0 ? esc(fig.slice(0, cut)) + '<small>' + esc(fig.slice(cut)) + '</small>' : esc(fig)) + '</div>' +
+        '<div class="ks-level" id="fl-vlevel" aria-hidden="true"><i style="left:' + (100 * lo / top).toFixed(2) + '%;width:' + (100 * (hi - lo) / top).toFixed(2) + '%"></i><b id="fl-vfill" style="width:0%"></b></div>' +
+        '<div class="kx-sub" id="fl-vtarget">' + esc(K.t('okRange', { a: W.formatIn(loP, u), b: W.formatIn(hiP, u) })) + '</div>' +
         '<form id="fl-w"><input id="fl-wt" class="fld kx-in" inputmode="decimal" autocomplete="off" placeholder="' + u + '" aria-label="' + esc(K.t('weight')) + ' (' + u + ')">' +
-        // JOURNEY-FIX: read the paired scale at this station, as Packing does; typing over it files the weight as typed.
-        '<button type="button" id="fl-wsc" class="kx-b wide">' + esc(K.t('readScale')) + '</button><div id="fl-wsrc" class="kx-sub">' + esc(K.t('srcTyped')) + '</div>' +
-        '<div id="fl-err" class="kx-err" role="alert"></div><button type="submit" id="fl-wtick" class="kx-go ok">' + esc(K.t('saveWeight')) + '</button></form>';
+        '<div id="fl-wsrc" class="kx-sub" role="status"></div><div id="fl-err" class="kx-err" role="alert"></div></form>';
+      // JOURNEY-FIX: read the paired scale at this station, as Packing does; typing over it files the weight as typed.
+      foot = '<button type="button" id="fl-wsc" class="ks-quiet">' + esc(K.t('readScale')) + '</button><button type="submit" form="fl-w" id="fl-wtick" class="ks-go">' + esc(K.t('saveWeight')) + '</button>';
+      level = function (mg) { var f = $('fl-vfill'), lv = $('fl-vlevel'); if (!f) return; var v = mg > 0 ? Math.min(100, 100 * mg / top) : 0; f.style.width = v.toFixed(2) + '%'; lv.setAttribute('data-in', mg >= lo && mg <= hi ? 'yes' : mg > hi ? 'over' : 'no'); };
     } else {
       body = '<div id="fl-err" class="kx-err" role="alert"></div><button type="button" id="fl-vdone" class="kx-go ok">' + esc(K.t('verifyFinish')) + '</button>';
     }
-    var more = '<div class="kx-more"><div class="kx-more-h">' + esc(K.t('more')) + '</div><div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + (d.tote ? '<span>tote ' + esc(d.tote) + '</span>' : '') +
-      btn('fl-rp', 'Reprint PICKED', 'sm') + '</div><div class="card">' + rows + '</div>' +
+    var more = '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + (d.tote ? '<span>' + esc(K.t('tote')) + ' ' + esc(d.tote) + '</span>' : '') +
+      btn('fl-rp', esc(K.tr('Reprint PICKED')), 'sm') + '</div><div class="card">' + rows + '</div>' +
       // FLOOR-1 (R8): plan §6 "Leftover goes back to stock as a partial lot with a new label".
-      '<form id="fl-lo" class="card" style="display:flex;flex-direction:column;gap:10px"><b>Leftover back to stock</b>' +
-      '<div style="color:var(--ink-3)">What is left in a picked lot goes back as a new lot with its own code and label. It keeps the lot\'s number, QC release and expiry.</div>' +
+      '<form id="fl-lo" class="card" style="display:flex;flex-direction:column;gap:10px"><b>' + esc(K.tr('Leftover back to stock')) + '</b>' +
+      '<div style="color:var(--ink-3)">' + esc(K.tr('What is left in a picked lot goes back as a new lot with its own code and label. It keeps the lot\'s number, QC release and expiry.')) + '</div>' +
       // Weight first: a scan's suffix moves on to the next empty scan field and the last one submits
       // (scan-input.js), so weigh, then scan the lot, then scan the bin, and the bin's scan returns it.
-      '<label>Leftover weight (g)<input id="fl-lo-wt" class="fld" inputmode="decimal" autocomplete="off" style="min-height:52px;font-size:18px"></label>' +
-      '<label>Scan the lot the leftover is in<input id="fl-lo-lot" data-scan class="fld" autocomplete="off" placeholder="L-…" style="min-height:52px;font-size:18px"></label>' +
-      '<label>Scan the bin it goes back to<input id="fl-lo-bin" data-scan class="fld" autocomplete="off" style="min-height:52px;font-size:18px"></label>' +
-      '<div id="fl-lo-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-lo-go', 'Return and print the lot label', '', big(' type="submit"')) +
-      '<div id="fl-lo-list"></div></form>' + '</div>';
-    K.frame(V, { room: 'verify', count: K.t('item', { a: Math.min(doneN + 1, total), b: total }), say: next ? K.t('verifyWeigh') : K.t('verifyDone'), help: K.t('hVerify'),
-      back: loadView, redraw: function () { verifyJobView(V, id); }, body: body + more });
+      '<label>' + esc(K.tr('Leftover weight (g)')) + '<input id="fl-lo-wt" class="fld" inputmode="decimal" autocomplete="off" style="min-height:52px;font-size:18px"></label>' +
+      '<label>' + esc(K.tr('Scan the lot the leftover is in')) + '<input id="fl-lo-lot" data-scan class="fld" autocomplete="off" placeholder="L-…" style="min-height:52px;font-size:18px"></label>' +
+      '<label>' + esc(K.tr('Scan the bin it goes back to')) + '<input id="fl-lo-bin" data-scan class="fld" autocomplete="off" style="min-height:52px;font-size:18px"></label>' +
+      '<div id="fl-lo-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-lo-go', esc(K.tr('Return and print the lot label')), '', big(' type="submit"')) +
+      '<div id="fl-lo-list"></div></form>';
+    if (next) K.stage(V, { room: 'verify', count: K.t('item', { a: doneN + 1, b: total }), progress: { a: doneN + 1, b: total }, say: K.t('weigh'), help: K.t('hVerify'),
+      back: loadView, redraw: function () { verifyJobView(V, id); }, body: body, foot: foot, more: more, spoken: W.formatIn(next.targetMg, W.lineUnit(next.targetMg, 'g')) });
+    else K.frame(V, { room: 'verify', count: K.t('item', { a: total, b: total }), say: K.t('verifyDone'), help: K.t('hVerify'),
+      back: loadView, redraw: function () { verifyJobView(V, id); }, body: body, more: more });
     if (next) { var vc = $('fl-vcol'); if (vc) vc.onclick = function () { $('fl-wt').focus(); }; }
     $('fl-rp').onclick = function () { reprint(id, 'PICKED'); };
     V.querySelectorAll('[data-portion]').forEach(function (b) { b.onclick = function () { reprintPortion(id, b.getAttribute('data-portion'), b.getAttribute('data-seq')); }; });
@@ -662,7 +689,7 @@
     };
     var f = $('fl-w'), reading = null, verifyTyped = null; // STK-27: the typed weight's sign-off, once asked
     if (f) {
-      $('fl-wt').oninput = function () { reading = null; verifyTyped = null; $('fl-wsrc').textContent = K.t('srcTyped'); };
+      $('fl-wt').oninput = function () { reading = null; verifyTyped = null; $('fl-wsrc').textContent = ''; level(W.parseToMg($('fl-wt').value, W.lineUnit(next.targetMg, 'g')) || 0); };
       $('fl-wsc').onclick = async function () {
         // The kiosk's station when this tablet is paired as one, else the floor's own station name.
         var k = null; try { k = JSON.parse(localStorage.getItem('ra.kiosk') || 'null'); } catch (x) { /* private mode */ }
@@ -671,7 +698,7 @@
         if (!rd) { $('fl-err').textContent = K.t('noScale'); return; }
         reading = rd; $('fl-err').textContent = '';
         $('fl-wt').value = W.formatIn(rd.mg, W.lineUnit(next.targetMg, 'g')).replace(/\s*(k?g|mg)$/, '');
-        $('fl-wsrc').textContent = K.t('srcScale');
+        $('fl-wsrc').textContent = K.t('srcScale'); level(rd.mg);
       };
     }
     if (f) { $('fl-wt').focus(); f.onsubmit = async function (e) {
@@ -685,7 +712,7 @@
         if (!(verifyTyped && verifyTyped.mg === mg)) {
           var kq = null; try { kq = JSON.parse(localStorage.getItem('ra.kiosk') || 'null'); } catch (x) { /* private mode */ }
           var c = await call('/v1/scales/typed-checks', { method: 'POST', body: { station: (kq && kq.station) || 'Floor', mg: mg, reason: 'Typed at the verify station: no stable scale reading' } });
-          if (c.status >= 400) { $('fl-err').textContent = err(c, 'The sign-off was not asked for.'); return; }
+          if (c.status >= 400) { $('fl-err').textContent = K.tr(err(c, 'The sign-off was not asked for.')); return; }
           verifyTyped = { mg: mg, checkId: (data(c) || {}).checkId };
           $('fl-wsrc').textContent = K.t('srcWait');
           $('fl-err').textContent = K.t('askSign');
@@ -696,10 +723,10 @@
       var r = await call('/v1/floor/jobs/' + id + '/verify/lines/' + next.floorLineId, { method: 'POST',
         body: reading ? { actualMg: mg, source: 'scale', scaleRef: reading.scaleReadingId } : typedBody });
       if (!reading && r.status < 400) verifyTyped = null;
-      if (r.status >= 400) { $('fl-err').textContent = err(r, 'That weight was not recorded.'); return; }
+      if (r.status >= 400) { $('fl-err').textContent = K.tr(err(r, 'That weight was not recorded.')); return; }
       var x = data(r);
       if (x.overPick) { verifyJobView(V, id); return; } // STOCK2-1: the row and the alert carry it from here
-      if (!x.verified) { $('fl-err').textContent = x.withinTolerance ? x.message : W.formatIn(x.actualMg, u2) + ' is outside ' + W.formatTolerance(x.targetMg, x.toleranceMg, u2) + '. ' + x.message; K.badSound(); $('fl-wt').select(); return; }
+      if (!x.verified) { $('fl-err').textContent = x.withinTolerance ? K.tr(x.message) : W.formatIn(x.actualMg, u2) + ': ' + K.t('okRange', { a: W.formatIn(Math.max(0, x.targetMg - x.toleranceMg), u2), b: W.formatIn(x.targetMg + x.toleranceMg, u2) }) + '. ' + K.tr(x.message); K.badSound(); $('fl-wt').select(); return; }
       printPortion(x.portionLabel); // C25d (c): label this portion now
       // the next item is drawn first, then the tick shows over it: a fast worker is never held by the tick
       await verifyJobView(V, id); K.flash(V, K.t('weighed'));
@@ -707,7 +734,7 @@
     var dn = $('fl-vdone');
     if (dn) dn.onclick = async function () {
       var r = await call('/v1/floor/jobs/' + id + '/verify/complete', { method: 'POST' });
-      if (r.status >= 400) { $('fl-err').textContent = err(r, 'Verification was not finished.'); return; }
+      if (r.status >= 400) { $('fl-err').textContent = K.tr(err(r, 'Verification was not finished.')); return; }
       K.good(V, function () { toast('Verified. The tote goes to the mixer.', 'good'); printLabel(data(r).label); loadView(); });
     };
     stockAlerts(V);
@@ -747,18 +774,18 @@
      * a quiet list under "More". The words of a step are the server's own. */
     var K = window.RaKiosk, total = d.steps.length, doneN = d.steps.filter(function (x) { return x.done; }).length;
     var body = (next
-      ? '<div class="kx-do" id="fl-step"><b>' + next.seq + '</b><span>' + esc(next.instruction) + '</span></div>' +
+      ? '<div class="kx-do" id="fl-step"><b>' + next.seq + '</b><span>' + esc(K.tr(next.instruction)) + '</span></div>' +
         (showName && /^Add line \d+:/.test(next.instruction) ? '<button type="button" id="fl-rv" class="kx-b wide" data-reveal="' + next.seq + '">' + esc(K.t('showName')) + '</button>' : '') +
         // The name lands here, under the step it belongs to, and nowhere else.
         '<div id="fl-reveal" role="status" aria-live="polite" style="display:none;padding:10px 0;font-size:22px"></div>' +
         '<div id="fl-err" class="kx-err" role="alert"></div><button type="button" id="fl-st-' + next.seq + '" data-step="' + next.seq + '" class="kx-go ok">' + esc(K.t('done')) + '</button>'
-      : '<div id="fl-err" class="kx-err" role="alert"></div><button type="button" id="fl-mdone" class="kx-go ok">' + esc(K.t('mixFinish')) + '</button>') +
-      '<div class="kx-more"><div class="kx-more-h">' + esc(K.t('more')) + '</div><div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + (d.tote ? '<span>tote ' + esc(d.tote) + '</span>' : '') + btn('fl-rpv', 'Reprint VERIFIED', 'sm') + '</div>' +
+      : '<div id="fl-err" class="kx-err" role="alert"></div><button type="button" id="fl-mdone" class="kx-go ok">' + esc(K.t('mixFinish')) + '</button>');
+    var more = '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + (d.tote ? '<span>' + esc(K.t('tote')) + ' ' + esc(d.tote) + '</span>' : '') + btn('fl-rpv', esc(K.tr('Reprint VERIFIED')), 'sm') + '</div>' +
       '<div class="card">' + d.steps.filter(function (x) { return x !== next; }).map(function (x) {
-        return '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><b style="font-size:20px">' + x.seq + '</b><span style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere;font-size:18px">' + esc(x.instruction) + '</span>' + (x.done ? chip('g', 'Done') : chip('n', 'Later')) + '</div>';
-      }).join('') + '</div></div>';
+        return '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><b style="font-size:20px">' + x.seq + '</b><span style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere;font-size:18px">' + esc(K.tr(x.instruction)) + '</span>' + (x.done ? chip('g', K.t('cDone')) : chip('n', K.t('cLater'))) + '</div>';
+      }).join('') + '</div>';
     K.frame(V, { room: 'mix', count: K.t('step', { a: Math.min(doneN + 1, total), b: total }), say: next ? K.t('mixDo') : K.t('mixDone'), help: K.t('hMix'),
-      back: loadView, redraw: function () { mixJobView(V, id); }, body: body });
+      back: loadView, redraw: function () { mixJobView(V, id); }, body: body, more: more });
     $('fl-rpv').onclick = function () { reprint(id, 'VERIFIED'); };
     var rv = $('fl-rv');
     if (rv) {
@@ -769,7 +796,7 @@
         $('fl-err').textContent = '';
         var r = await call('/v1/floor/jobs/' + id + '/mix/reveal', { method: 'POST', body: { seq: +rv.getAttribute('data-reveal') } });
         var box = $('fl-reveal'); if (!box) return; // the step was confirmed, or the screen left, while it was asked
-        if (r.status >= 400) { hide(); $('fl-err').textContent = err(r, 'The name was not shown.'); return; }
+        if (r.status >= 400) { hide(); $('fl-err').textContent = K.tr(err(r, 'The name was not shown.')); return; }
         var o = data(r) || {};
         box.innerHTML = (o.code ? code(o.code) + ' ' : '') + '<b style="font-size:22px">' + esc(o.name || 'No name on file for this material') + '</b>' +
           '<div style="font-size:14px;color:var(--ink-3)">Shown to you for step ' + esc(o.seq) + ' only, until you press Done. This view is logged.</div>';
@@ -778,7 +805,7 @@
     }
     V.querySelectorAll('[data-step]').forEach(function (b) { b.onclick = async function () {
       var r = await call('/v1/floor/jobs/' + id + '/mix/steps/' + b.getAttribute('data-step'), { method: 'POST' });
-      if (r.status >= 400) { $('fl-err').textContent = err(r, 'That step was not recorded.'); K.badSound(); return; }
+      if (r.status >= 400) { $('fl-err').textContent = K.tr(err(r, 'That step was not recorded.')); K.badSound(); return; }
       await mixJobView(V, id); K.flash(V, K.t('done'));
     }; });
     var m = $('fl-mdone');
@@ -825,6 +852,9 @@
     if (p.kind === 'high') return K.t('left', { n: Math.ceil(p.secLeft / 60) });
     return p.kind === 'slow' ? K.t('slower') + ' ' + p.step + '/' + p.steps : K.t('stopNow');
   }
+  /* A machine is named once: "Blender BM-BE152", never "Blender BM-BE152 BM-BE152" when its name already
+   * carries its code. */
+  function machineOnce(m) { var n = String((m && m.name) || '').trim(), c = String((m && m.code) || '').trim(); return !n ? c : !c || n.toUpperCase().indexOf(c.toUpperCase()) >= 0 ? n : n + ' ' + c; }
   var blendTimer = null;
   async function viewBlend(item, V, o) {
     o = o || {};
@@ -859,14 +889,24 @@
         var word = p.kind === 'high' ? K.t('high') : p.kind === 'slow' ? K.t('slower') : p.kind === 'stop' ? K.t('stop') : K.t('noTime');
         var cls = p.kind === 'high' ? 'high' : p.kind === 'slow' ? 'slow' : p.kind === 'stop' ? 'stop' : '';
         var early = p.kind === 'high';
-        K.frame(V, { room: 'blend', count: b.batchNo + (g.machine ? ' · In ' + g.machine.name + ' ' + g.machine.code : ''), back: home, redraw: paint, help: K.t('hBlendRun'),
-          dots: p.kind === 'none' ? null : { n: p.steps + 2, at: p.kind === 'high' ? 0 : p.kind === 'slow' ? p.step : p.steps + 1 },
+        /* The new step: a ring that empties as the time passes, the time inside it, and the speed as ONE word
+         * under it. Ink while it runs at high speed, amber while it is slowed step by step, red at stop. The
+         * batch's own number is the one code on the screen, small; the machine was scanned and is not repeated. */
+        var C = 326.73, span = p.kind === 'high' ? g.plannedMinutes * 60 : p.kind === 'slow' ? ((slow && slow.minutesEach) || 1) * 60 : 1;
+        var off = function (q) { return (C * (1 - Math.max(0, Math.min(1, q.secLeft / span)))).toFixed(2); };
+        K.stage(V, { room: 'blend', code: b.batchNo, back: home, redraw: paint, help: K.t('hBlendRun'),
+          progress: p.kind === 'none' ? null : { a: (p.kind === 'high' ? 0 : p.kind === 'slow' ? p.step : p.steps + 1) + 1, b: p.steps + 2 },
           say: p.kind === 'stop' ? K.t('stopNow') : p.kind === 'none' ? K.t('noTime') : K.t('turnTo'),
-          body: (p.kind === 'none' ? '' : '<div class="kx-speed ' + cls + '" id="fl-bl-speed" data-phase="' + p.kind + '" data-step="' + p.step + '"><b>' + esc(word) + '</b><div class="kx-bars" aria-hidden="true">' + bars + '</div></div>') +
-            (p.kind === 'high' || p.kind === 'slow' ? '<div class="kx-clock" id="fl-bl-clock" role="timer">' + clock(p.secLeft) + '</div>' : '') +
-            '<div class="kx-sub" data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(g, slow, now())) + (g.plannedMinutes && p.kind === 'high' ? ' / ' + g.plannedMinutes + ' ' + esc(K.t('min')) : '') + '</div>' +
-            '<div id="fl-err" class="kx-err" role="alert"></div>' +
-            '<button type="button" id="fl-bl-end-' + esc(b.oilBatchId) + '" data-end="' + esc(b.oilBatchId) + '" class="' + (early ? 'kx-b' : 'kx-go ok') + '">' + esc(early ? K.t('endEarly') : K.t('endBlend')) + '</button>' });
+          body: (p.kind === 'none' ? '' : '<div class="ks-ring ' + cls + '" id="fl-bl-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="52"/>' +
+              '<circle class="f" id="fl-bl-arc" cx="60" cy="60" r="52" stroke-dasharray="' + C + '" stroke-dashoffset="' + (p.kind === 'stop' ? '0' : off(p)) + '" transform="rotate(-90 60 60)"/>' +
+              (p.kind === 'stop' ? '<rect x="42" y="42" width="36" height="36" rx="3"/>' : '') + '</svg>' +
+              (p.kind === 'high' || p.kind === 'slow' ? '<div class="kx-clock" id="fl-bl-clock" role="timer">' + clock(p.secLeft) + '</div>' : '') + '</div>' +
+              // at stop the instruction already says it: the word stays for a screen reader, not printed twice
+              '<div class="ks-speed ' + cls + (p.kind === 'stop' ? ' ks-vh' : '') + '" id="fl-bl-speed" data-phase="' + p.kind + '" data-step="' + p.step + '"><b>' + esc(word) + '</b></div>') +
+            '<div class="ks-vh" data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(g, slow, now())) + (g.plannedMinutes && p.kind === 'high' ? ' / ' + g.plannedMinutes + ' ' + esc(K.t('min')) : '') + '</div>' +
+            '<div id="fl-err" class="kx-err" role="alert"></div>',
+          foot: '<button type="button" id="fl-bl-end-' + esc(b.oilBatchId) + '" data-end="' + esc(b.oilBatchId) + '" class="' + (early ? 'ks-quiet' : 'ks-go') + '">' + esc(early ? K.t('endEarly') : K.t('endBlend')) + '</button>' });
+        V.setAttribute('data-ring-span', String(span));
         last = p.kind + p.step;
         V.querySelector('[data-end]').onclick = async function () {
           var btnEl = this;
@@ -876,7 +916,7 @@
             return;
           }
           btnEl.disabled = true;
-          await end(b.oilBatchId, '', function (m) { btnEl.disabled = false; $('fl-err').textContent = m; });
+          await end(b.oilBatchId, '', function (m) { btnEl.disabled = false; $('fl-err').textContent = K.tr(m); });
         };
       }
       paint();
@@ -891,6 +931,7 @@
           return;
         }
         if (c) c.textContent = clock(p.secLeft);
+        var arc = $('fl-bl-arc'), sp2 = +V.getAttribute('data-ring-span') || 1; if (arc && p.kind !== 'stop') arc.setAttribute('stroke-dashoffset', (326.73 * (1 - Math.max(0, Math.min(1, p.secLeft / sp2)))).toFixed(2));
         var l = V.querySelector('[data-left]'); if (l && p.kind === 'high') l.textContent = blendLeft(g, slow, now()) + ' / ' + g.plannedMinutes + ' ' + K.t('min');
         void sp;
       }, 1000);
@@ -901,7 +942,7 @@
     var st = { step: 'batch', code: '', codeSrc: 'typed', why: '', askWhy: false, machine: '', machineSrc: 'typed', mwhy: '', askMwhy: false, check: null, cleaned: false, minutes: d.defaultMinutes || 15, msg: '' };
     var ORDER = machines.length ? ['batch', 'machine', 'time'] : ['batch', 'time'];
     function draw() {
-      var s = st.step, body, say, help, errLine = '<div id="fl-err" class="kx-err" role="alert">' + esc(st.msg || '') + '</div>';
+      var s = st.step, body, say, help, errLine = '<div id="fl-err" class="kx-err" role="alert">' + esc(K.tr(st.msg || '')) + '</div>';
       if (s === 'batch') {
         say = K.t('blendBatch'); help = K.t('hBlendBatch');
         body = '<form id="fl-bl"><input id="fl-bl-code" data-scan class="fld kx-in" autocomplete="off" placeholder="B-2612-0001" aria-label="' + esc(K.t('blendBatch')) + '">' +
@@ -918,12 +959,12 @@
           errLine + '<button type="submit" id="fl-bl-go" class="kx-go">' + esc(K.t('next')) + '</button></form>' +
           // which machines there are and what each is doing: the worker picks a free one before walking to it
           '<div class="kx-tiles" id="fl-bl-machines">' + machines.map(function (m) {
-            return '<div class="kx-tile" style="cursor:default"><b>' + esc(m.code) + '</b><span style="flex:1;font-weight:500;font-size:18px">' + esc(m.name) + (m.takesUpTo ? ' · takes up to ' + esc(m.takesUpTo) : '') + '</span>' +
-              (m.outOfUse ? chip('a', 'Out of use') : m.holding ? chip('b', 'Holding ' + m.holding) : chip('g', 'Free')) + '</div>';
+            return '<div class="kx-tile" style="cursor:default"><b>' + esc(m.code) + '</b><span style="flex:1;font-weight:500;font-size:18px">' + (String(m.name).toUpperCase().indexOf(String(m.code).toUpperCase()) >= 0 ? '' : esc(m.name)) + (m.takesUpTo ? ' · ' + esc(K.t('takesUpTo', { x: m.takesUpTo })) : '') + '</span>' +
+              (m.outOfUse ? chip('a', K.t('cOut')) : m.holding ? chip('b', K.t('cHolding', { x: m.holding })) : chip('g', K.t('cFree'))) + '</div>';
           }).join('') + '</div>';
       } else if (s === 'clean') {
         say = K.t('blendClean'); help = K.t('hBlendMachine');
-        body = '<div id="fl-bl-ask" role="group" aria-live="polite"><div class="kx-sub" style="margin-bottom:12px">Cleaned since ' + esc(st.check.cleanedSince) + '? ' + esc(st.check.machine.name + ' ' + st.check.machine.code) + ' last held a different oil. Your name is kept with the answer.</div>' +
+        body = '<div id="fl-bl-ask" role="group" aria-live="polite"><div class="kx-sub" style="margin-bottom:12px">Cleaned since ' + esc(st.check.cleanedSince) + '? ' + esc(machineOnce(st.check.machine)) + ' last held a different oil. Your name is kept with the answer.</div>' +
           '<div class="kx-row"><button type="button" id="fl-bl-clean" class="kx-go ok">' + esc(K.t('yesClean')) + '</button><button type="button" id="fl-bl-dirty" class="kx-b">' + esc(K.t('notYet')) + '</button></div></div>' + errLine;
       } else {
         say = K.t('blendTime'); help = K.t('hBlendTime');
@@ -1476,8 +1517,62 @@
     render();
   }
 
+  /* ── FLOOR-KIOSK: the QC rack, as a kiosk step ───────────────────────────────────────────
+   * After QC 1 approves a batch it goes on the QC 1 rack by scan. The put is the server's own
+   * (POST /v1/floor/qc1/rack: it checks the batch is approved at QC 1 and that the rack is on file, and it
+   * asks a reason for a typed rack): nothing about it is changed. This is the same put the Batch QC card
+   * makes, drawn as two steps: scan the batch, scan the rack. It is offered only to the roles that already
+   * hold the put (QC, super admin); a role without it is told so in words and nothing is sent. */
+  async function viewRack(item, V) {
+    var K = window.RaKiosk, st = { step: 'batch', batch: '', loc: '', why: '', askWhy: false, msg: '' }, onRack = [];
+    var may = can('quality:qc_inspections:write');
+    async function load() {
+      if (!can('production:maceration:read')) return;
+      var lr = await call('/v1/floor/qc1/rack'); if (lr.status < 400) onRack = (data(lr) || {}).items || [];
+    }
+    function draw() {
+      var s = st.step, body, errLine = '<div id="fl-err" class="kx-err" role="alert">' + esc(K.tr(st.msg || '')) + '</div>';
+      if (!may) body = '';
+      else if (s === 'batch') body = '<form id="fl-rk"><input id="fl-rk-batch" data-scan class="fld kx-in" autocomplete="off" placeholder="B-2612-0001" aria-label="' + esc(K.t('scanBatch')) + '">' +
+        errLine + '<button type="submit" id="fl-rk-go" class="kx-go">' + esc(K.t('next')) + '</button></form>';
+      else body = '<div class="kx-fact" id="fl-rk-b">' + esc(st.batch) + '</div><form id="fl-rk"><input id="fl-rk-loc" data-scan class="fld kx-in" autocomplete="off" placeholder="R3" aria-label="' + esc(K.t('scanRack')) + '">' +
+        '<label id="fl-rk-why-l"' + (st.askWhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-rk-why" class="fld kx-in" style="font-family:inherit!important;font-size:24px!important" autocomplete="off"></label>' +
+        errLine + '<button type="submit" id="fl-rk-put" class="kx-go ok">' + esc(K.t('rackPut')) + '</button></form>';
+      K.frame(V, { room: 'qc', count: st.batch, dots: may ? { n: 2, at: s === 'batch' ? 0 : 1 } : null, say: !may ? K.t('room_qc') : s === 'batch' ? K.t('scanBatch') : K.t('scanRack'), sub: may ? '' : K.t('hRackRole'),
+        help: K.t('hRack'), redraw: draw, body: body, back: s === 'batch' ? null : function () { st.step = 'batch'; st.msg = ''; st.askWhy = false; draw(); },
+        more: onRack.length ? '<div class="card" id="fl-rk-list">' + onRack.map(function (x) {
+          return '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)">' + code(x.batchNumber || '') + '<span style="font-size:18px">' + esc(K.t('rackNow', { x: x.location })) + ' · ' + esc(localTime(x.putAt)) + '</span></div>';
+        }).join('') + '</div>' : '' });
+      var f = $('fl-rk'); if (!f) return;
+      if (s === 'batch') { $('fl-rk-batch').value = st.batch; $('fl-rk-batch').focus(); }
+      else { $('fl-rk-loc').value = st.loc; $('fl-rk-why').value = st.why; (st.askWhy ? $('fl-rk-why') : $('fl-rk-loc')).focus(); }
+      f.onsubmit = async function (e) {
+        e.preventDefault();
+        if (st.step === 'batch') {
+          st.batch = $('fl-rk-batch').value.trim(); st.msg = '';
+          if (!st.batch) { $('fl-rk-batch').focus(); return; }
+          if (window.RaSound) window.RaSound.play('toggle');
+          st.step = 'rack'; st.loc = ''; st.why = ''; st.askWhy = false; draw(); return;
+        }
+        var inp = $('fl-rk-loc'), source = inp.getAttribute('data-scan-source') || 'typed';
+        st.loc = inp.value.trim(); st.why = $('fl-rk-why').value.trim(); st.msg = '';
+        if (!st.loc) { inp.focus(); return; }
+        // A typed rack opens its reason field once, and waits for it (the server asks for the reason too).
+        if (source === 'typed' && !st.askWhy) { st.askWhy = true; st.msg = 'A typed code needs a reason.'; draw(); return; }
+        $('fl-rk-put').disabled = true;
+        var r = await call('/v1/floor/qc1/rack', { method: 'POST', body: { batch: st.batch, location: st.loc, source: source, reason: st.why } });
+        if (r.status >= 400) { st.msg = err(r, 'The batch was not put on the rack.'); K.badSound(); draw(); return; }
+        var x = data(r);
+        (async function () { if (window.RA && window.RA.printJobs) await window.RA.printJobs([x.label]); })();
+        K.good(V, async function () { toast(x.batchNumber + ' on rack ' + x.location + '.', 'good'); st = { step: 'batch', batch: '', loc: '', why: '', askWhy: false, msg: '' }; await load(); draw(); }, K.t('rackDone'));
+      };
+    }
+    V.innerHTML = '<div class="loading">Loading…</div>';
+    await load(); draw();
+  }
+
   window.RA.registerViews({
-    __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend, __floorowed__: viewOwed, __floorhandover__: viewHandover,
+    __floorrack__: viewRack, __floorqueue__: viewQueue, __floorstations__: viewStations, __floorpick__: viewPick, __floorverify__: viewVerify, __floormix__: viewMix, __floorblend__: viewBlend, __floorowed__: viewOwed, __floorhandover__: viewHandover,
     __floorscan__: viewScan, __rules__: viewRules, __floorcolours__: viewColours, __floortemps__: viewTemps
   });
 })();

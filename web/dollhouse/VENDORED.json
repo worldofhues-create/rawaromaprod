@@ -1,8 +1,8 @@
 {
   "what": "The shop's 3D works (the eleven stations as a doll house), reused by the factory floor kiosk (web/kiosk.js). Not drawn again here.",
-  "source": "alembic repo, lane rebrand-comms @ c2189b3f: ops/3d-rooms (works.js, build.sh) -> apps/storefront/components/rooms/vendor/lab.min.js",
+  "source": "alembic repo, lane rebrand-comms (lane/sf-v6) @ 7157ce6b: ops/3d-rooms (works.js, build.sh), built here with TOOLS=<three 0.188.0, esbuild 0.28.2> ops/3d-rooms/build.sh web/dollhouse/lab.min.js",
   "files": {
-    "lab.min.js": "apps/storefront/components/rooms/vendor/lab.min.js (sha256 85b09c9cdd2d46cf...), three.js and the four scenes; the kiosk uses window.RAWWorks only",
+    "lab.min.js": "the build's output (sha256 740540a275e16d53...), three.js and the four scenes; the kiosk uses window.RAWWorks only",
     "tx/*.webp": "apps/storefront/components/rooms/tx (the textures the scenes ask for by name)",
     "works.webp": "apps/storefront/components/home/media/raw-works-d.webp (the still picture, shown at once and wherever 3D cannot draw)"
   },
