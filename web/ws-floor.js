@@ -207,7 +207,7 @@
       onSubmit: async function (v, fail, close) {
         var res = await call('/v1/floor/jobs/' + jobId + '/lines/' + lineId + '/portion-label', { method: 'POST', body: { reason: v.reason } });
         if (res.status >= 400) { fail(err(res, 'The label was not reprinted.')); return; }
-        close(); printPortion(data(res));
+        close(); (function () { var x = document.querySelector('#kx-more:not([hidden]) [data-ks-close]'); if (x) x.click(); })(); printPortion(data(res));
       } });
   }
 
@@ -240,7 +240,7 @@
       onSubmit: async function (v, fail, close) {
         var res = await call('/v1/floor/jobs/' + jobId + '/labels', { method: 'POST', body: { kind: kind, reason: v.reason } });
         if (res.status >= 400) { fail(err(res, 'The label was not reprinted.')); return; }
-        close(); printLabel(data(res));
+        close(); (function () { var x = document.querySelector('#kx-more:not([hidden]) [data-ks-close]'); if (x) x.click(); })(); printLabel(data(res));
       } });
   }
 
@@ -334,7 +334,7 @@
       }).join('') : '') + '</div>';
     // FLOOR-KIOSK: the same list under the picture of this station and one sentence. loadView draws the whole
     // screen again (the language button), with whatever the station adds under the list.
-    K.frame(V, { room: stage === 'PICK' ? 'pick' : stage === 'VERIFY' ? 'verify' : 'mix', say: items.length ? K.t('choose') : K.t('nothing'), list: true,
+    K.frame(V, { room: stage === 'PICK' ? 'pick' : stage === 'VERIFY' ? 'verify' : 'mix', photo: true, say: items.length ? K.t('choose') : K.t('nothing'), list: true,
       help: stage === 'PICK' ? K.t('hChoose') : K.t('hChooseTote'), redraw: loadView, body: inner });
     V.querySelectorAll('[data-job]').forEach(function (b) { b.onclick = function () { open(b.getAttribute('data-job')); }; });
     var f = $('fl-find');
@@ -382,7 +382,7 @@
       K.frame(V, { room: room || null, alarm: true, count: d.jobNo + (s.lineSeq ? ' · ' + K.t('line') + ' ' + s.lineSeq : ''), say: K.t('lineStop'), sub: K.tr(s.detail), help: K.t('hStopped'),
         back: loadView, redraw: draw,
         body: '<div role="alert" id="fl-stop">' + K.badHtml({ title: K.t('putBack'), got: { code: s.scanned || '' }, need: { code: s.expected || 'Not on file' },
-          buttons: '<div class="kx-sub">' + esc(K.t('stoppedBy')) + ': <b>' + esc(s.stoppedBy) + '</b> · ' + esc(localTime(s.stoppedDt)) + '</div>' +
+          buttons: '<div class="kx-sub ks-onred">' + esc(K.t('stoppedBy')) + ': <b>' + esc(s.stoppedBy) + '</b> · ' + esc(localTime(s.stoppedDt)) + '</div>' +
             (canResume ? '<button type="button" id="fl-resume" class="kx-go">' + esc(K.t('resume')) + '</button>' : '<div class="kx-do" id="fl-callsup"><span>' + esc(K.t('callASup')) + '</span></div>') }) + '</div>' });
       var b = $('fl-resume'); if (b) b.onclick = resume;
     };
@@ -546,7 +546,7 @@
         body = colour + '<form id="fl-pick">' + errLine + '<label id="fl-why-l" style="display:block"><input id="fl-why" class="fld kx-in" style="font-family:inherit!important;font-size:24px!important" autocomplete="off" aria-label="' + esc(K.t('pickWhy')) + '"></label>' +
           '<button type="submit" id="fl-tick" class="kx-go ok">' + esc(K.t('picked')) + '</button></form>';
       }
-      K.frame(V, { room: 'pick', rack: rack, count: K.t('item', { a: at, b: total }), dots: { n: 3, at: Math.max(0, STEPS.indexOf(s === 'why' ? 'bottle' : s === 'bad' ? st.bad.at : s)) },
+      K.frame(V, { room: 'pick', rack: rack, tint: s !== 'bad' && next.colourName ? next.colourHex : null, count: K.t('item', { a: at, b: total }), dots: { n: 3, at: Math.max(0, STEPS.indexOf(s === 'why' ? 'bottle' : s === 'bad' ? st.bad.at : s)) },
         say: say, sub: sub, help: help, redraw: draw, more: t ? '<div class="card" id="fl-lotline" style="font-size:20px">' + esc(lotLine()) + '</div>' : '', spoken: (next.colourName ? K.colourWord(next.colourName) + '. ' : '') + (rack ? K.t('rack') + ' ' + rack : ''),
         back: function () { if (s === 'go') { loadView(); return; } st.step = s === 'bottle' || s === 'why' ? 'rack' : 'go'; st.msg = ''; draw(); },
         body: body });
@@ -617,7 +617,7 @@
       var u = W.lineUnit(l.targetMg, 'g');
       return '<div style="display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);flex-wrap:wrap"><b>' + l.seq + '</b>' + code(l.floorCode) + swatch(l) +
         '<span>' + esc(W.formatTolerance(l.targetMg, l.toleranceMg, u)) + '</span><span style="margin-left:auto">' +
-        (l.verified ? chip('g', W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' · ' + K.t('srcTyped') : '')) + ' ' + btn('fl-pl-' + l.seq, esc(K.tr('Reprint label')), 'sm', ' data-portion="' + esc(l.floorLineId) + '" data-seq="' + l.seq + '"') : l.heldOverMg ? chip('r', W.formatIn(l.heldOverMg, u) + ' ' + K.t('heldSup')) : chip('n', K.t('cOpen'))) + '</span></div>';
+        (l.verified ? chip('g', W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' ' + K.t('srcTyped') : '')) + ' ' + btn('fl-pl-' + l.seq, esc(K.tr('Reprint label')), 'sm', ' data-portion="' + esc(l.floorLineId) + '" data-seq="' + l.seq + '"') : l.heldOverMg ? chip('r', W.formatIn(l.heldOverMg, u) + ' ' + K.t('heldSup')) : chip('n', K.t('cOpen'))) + '</span></div>';
     }).join('');
     /* FLOOR-KIOSK: one item on the screen. Its colour and code (what the worker matches by eye), the weight to
      * reach, the scale. Everything else at this station (the list, reprints, leftover) sits under "More". */
@@ -633,16 +633,22 @@
       // the screen never names as OK a weight the server would refuse.
       var loP = u === 'g' ? Math.ceil(lo / 10) * 10 : lo, hiP = u === 'g' ? Math.floor(hi / 10) * 10 : hi, fig = W.formatIn(next.targetMg, u), cut = fig.lastIndexOf(' ');
       body = K.colourBtn(next, null, { id: 'fl-vcol', band: true, rack: false }) +
-        '<div class="ks-fig" id="fl-vfig" data-ks-fit="48">' + (cut > 0 ? esc(fig.slice(0, cut)) + '<small>' + esc(fig.slice(cut)) + '</small>' : esc(fig)) + '</div>' +
+        '<div class="ks-lab">' + esc(K.t('need')) + '</div><div class="ks-fig" id="fl-vfig" data-ks-fit="44">' + (cut > 0 ? esc(fig.slice(0, cut)) + '<small>' + esc(fig.slice(cut)) + '</small>' : esc(fig)) + '</div>' +
         '<div class="ks-level" id="fl-vlevel" aria-hidden="true"><i style="left:' + (100 * lo / top).toFixed(2) + '%;width:' + (100 * (hi - lo) / top).toFixed(2) + '%"></i><b id="fl-vfill" style="width:0%"></b></div>' +
         '<div class="kx-sub" id="fl-vtarget">' + esc(K.t('okRange', { a: W.formatIn(loP, u), b: W.formatIn(hiP, u) })) + '</div>' +
-        '<form id="fl-w"><input id="fl-wt" class="fld kx-in" inputmode="decimal" autocomplete="off" placeholder="' + u + '" aria-label="' + esc(K.t('weight')) + ' (' + u + ')">' +
+        '<form id="fl-w"><label class="ks-lab" for="fl-wt">' + esc(K.t('onScale')) + '</label><div class="ks-entry"><input id="fl-wt" class="fld kx-in" inputmode="decimal" autocomplete="off" aria-label="' + esc(K.t('onScale')) + ' (' + u + ')"><small>' + esc(u) + '</small></div>' +
         '<div id="fl-wsrc" class="kx-sub" role="status"></div><div id="fl-err" class="kx-err" role="alert"></div></form>';
       // JOURNEY-FIX: read the paired scale at this station, as Packing does; typing over it files the weight as typed.
       foot = '<button type="button" id="fl-wsc" class="ks-quiet">' + esc(K.t('readScale')) + '</button><button type="submit" form="fl-w" id="fl-wtick" class="ks-go">' + esc(K.t('saveWeight')) + '</button>';
       level = function (mg) { var f = $('fl-vfill'), lv = $('fl-vlevel'); if (!f) return; var v = mg > 0 ? Math.min(100, 100 * mg / top) : 0; f.style.width = v.toFixed(2) + '%'; lv.setAttribute('data-in', mg >= lo && mg <= hi ? 'yes' : mg > hi ? 'over' : 'no'); };
     } else {
-      body = '<div id="fl-err" class="kx-err" role="alert"></div><button type="button" id="fl-vdone" class="kx-go ok">' + esc(K.t('verifyFinish')) + '</button>';
+      // every line as it was weighed, before the worker says the job is finished
+      body = '<div class="ks-rows">' + d.lines.map(function (l) {
+        var u = W.lineUnit(l.targetMg, 'g');
+        return '<div class="ks-row"><i style="background:' + esc(l.colourName ? l.colourHex : 'transparent') + '"></i><b>' + esc(l.floorCode) + '</b><span>' +
+          esc(l.verified ? W.formatIn(l.actualMg, u) + (l.source === 'typed' ? ' ' + K.t('srcTyped') : '') : '') + '</span></div>';
+      }).join('') + '</div><div id="fl-err" class="kx-err" role="alert"></div>';
+      foot = '<button type="button" id="fl-vdone" class="ks-go">' + esc(K.t('verifyFinish')) + '</button>';
     }
     var more = '<div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + (d.tote ? '<span>' + esc(K.t('tote')) + ' ' + esc(d.tote) + '</span>' : '') +
       btn('fl-rp', esc(K.tr('Reprint PICKED')), 'sm') + '</div><div class="card">' + rows + '</div>' +
@@ -656,10 +662,10 @@
       '<label>' + esc(K.tr('Scan the bin it goes back to')) + '<input id="fl-lo-bin" data-scan class="fld" autocomplete="off" style="min-height:52px;font-size:18px"></label>' +
       '<div id="fl-lo-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-lo-go', esc(K.tr('Return and print the lot label')), '', big(' type="submit"')) +
       '<div id="fl-lo-list"></div></form>';
-    if (next) K.stage(V, { room: 'verify', count: K.t('item', { a: doneN + 1, b: total }), progress: { a: doneN + 1, b: total }, say: K.t('weigh'), help: K.t('hVerify'),
+    if (next) K.stage(V, { room: 'verify', tint: next.colourName ? next.colourHex : null, count: K.t('item', { a: doneN + 1, b: total }), progress: { a: doneN + 1, b: total }, say: K.t('weigh'), help: K.t('hVerify'),
       back: loadView, redraw: function () { verifyJobView(V, id); }, body: body, foot: foot, more: more, spoken: W.formatIn(next.targetMg, W.lineUnit(next.targetMg, 'g')) });
-    else K.frame(V, { room: 'verify', count: K.t('item', { a: total, b: total }), say: K.t('verifyDone'), help: K.t('hVerify'),
-      back: loadView, redraw: function () { verifyJobView(V, id); }, body: body, more: more });
+    else K.stage(V, { room: 'verify', count: K.t('item', { a: total, b: total }), progress: { a: total, b: total }, say: K.t('verifyDone'), help: K.t('hVerify'),
+      back: loadView, redraw: function () { verifyJobView(V, id); }, body: body, foot: foot, more: more });
     if (next) { var vc = $('fl-vcol'); if (vc) vc.onclick = function () { $('fl-wt').focus(); }; }
     $('fl-rp').onclick = function () { reprint(id, 'PICKED'); };
     V.querySelectorAll('[data-portion]').forEach(function (b) { b.onclick = function () { reprintPortion(id, b.getAttribute('data-portion'), b.getAttribute('data-seq')); }; });
@@ -726,7 +732,7 @@
       if (r.status >= 400) { $('fl-err').textContent = K.tr(err(r, 'That weight was not recorded.')); return; }
       var x = data(r);
       if (x.overPick) { verifyJobView(V, id); return; } // STOCK2-1: the row and the alert carry it from here
-      if (!x.verified) { $('fl-err').textContent = x.withinTolerance ? K.tr(x.message) : W.formatIn(x.actualMg, u2) + ': ' + K.t('okRange', { a: W.formatIn(Math.max(0, x.targetMg - x.toleranceMg), u2), b: W.formatIn(x.targetMg + x.toleranceMg, u2) }) + '. ' + K.tr(x.message); K.badSound(); $('fl-wt').select(); return; }
+      if (!x.verified) { $('fl-err').textContent = x.withinTolerance ? K.tr(x.message) : W.formatIn(x.actualMg, u2) + ': ' + K.t('okRange', { a: W.formatIn(u2 === 'g' ? Math.ceil(Math.max(0, x.targetMg - x.toleranceMg) / 10) * 10 : Math.max(0, x.targetMg - x.toleranceMg), u2), b: W.formatIn(u2 === 'g' ? Math.floor((x.targetMg + x.toleranceMg) / 10) * 10 : x.targetMg + x.toleranceMg, u2) }) + '. ' + K.tr(x.message); K.badSound(); $('fl-wt').select(); return; }
       printPortion(x.portionLabel); // C25d (c): label this portion now
       // the next item is drawn first, then the tick shows over it: a fast worker is never held by the tick
       await verifyJobView(V, id); K.flash(V, K.t('weighed'));
@@ -896,16 +902,20 @@
         var off = function (q) { return (C * (1 - Math.max(0, Math.min(1, q.secLeft / span)))).toFixed(2); };
         K.stage(V, { room: 'blend', code: b.batchNo, back: home, redraw: paint, help: K.t('hBlendRun'),
           progress: p.kind === 'none' ? null : { a: (p.kind === 'high' ? 0 : p.kind === 'slow' ? p.step : p.steps + 1) + 1, b: p.steps + 2 },
-          say: p.kind === 'stop' ? K.t('stopNow') : p.kind === 'none' ? K.t('noTime') : K.t('turnTo'),
+          // ONE line at the top: the speed, as the large word ("High speed", "Slower", "Stop the machine")
+          say: p.kind === 'stop' ? K.t('stopNow') : word,
           body: (p.kind === 'none' ? '' : '<div class="ks-ring ' + cls + '" id="fl-bl-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="52"/>' +
               '<circle class="f" id="fl-bl-arc" cx="60" cy="60" r="52" stroke-dasharray="' + C + '" stroke-dashoffset="' + (p.kind === 'stop' ? '0' : off(p)) + '" transform="rotate(-90 60 60)"/>' +
               (p.kind === 'stop' ? '<rect x="42" y="42" width="36" height="36" rx="3"/>' : '') + '</svg>' +
-              (p.kind === 'high' || p.kind === 'slow' ? '<div class="kx-clock" id="fl-bl-clock" role="timer">' + clock(p.secLeft) + '</div>' : '') + '</div>' +
-              // at stop the instruction already says it: the word stays for a screen reader, not printed twice
-              '<div class="ks-speed ' + cls + (p.kind === 'stop' ? ' ks-vh' : '') + '" id="fl-bl-speed" data-phase="' + p.kind + '" data-step="' + p.step + '"><b>' + esc(word) + '</b></div>') +
+              (p.kind === 'high' || p.kind === 'slow' ? '<div class="kx-clock" id="fl-bl-clock" role="timer">' + clock(p.secLeft) + '</div>' : '') + '</div>') +
+            // the same word for the walk and a screen reader's status; the eye has it once, at the top
+            '<div class="ks-vh ' + cls + '" id="fl-bl-speed" data-phase="' + p.kind + '" data-step="' + p.step + '"><b>' + esc(word) + '</b></div>' +
             '<div class="ks-vh" data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(g, slow, now())) + (g.plannedMinutes && p.kind === 'high' ? ' / ' + g.plannedMinutes + ' ' + esc(K.t('min')) : '') + '</div>' +
             '<div id="fl-err" class="kx-err" role="alert"></div>',
-          foot: '<button type="button" id="fl-bl-end-' + esc(b.oilBatchId) + '" data-end="' + esc(b.oilBatchId) + '" class="' + (early ? 'ks-quiet' : 'ks-go') + '">' + esc(early ? K.t('endEarly') : K.t('endBlend')) + '</button>' });
+          // While it turns the worker waits: ending early is a small text button (it still asks why). The main
+          // button is there only when there is something to do: the time is up.
+          foot: '<button type="button" id="fl-bl-end-' + esc(b.oilBatchId) + '" data-end="' + esc(b.oilBatchId) + '" class="' + (p.kind === 'stop' || p.kind === 'none' ? 'ks-go' : 'ks-quiet') + '">' + esc(early ? K.t('endEarly') : K.t('endBlend')) + '</button>' });
+        V.firstChild.setAttribute('data-phase', p.kind);
         V.setAttribute('data-ring-span', String(span));
         last = p.kind + p.step;
         V.querySelector('[data-end]').onclick = async function () {
@@ -951,7 +961,7 @@
           (running.length ? '<div class="kx-tiles" id="fl-bl-running">' + running.map(function (b) {
             return '<button type="button" class="kx-tile" data-open="' + esc(b.oilBatchId) + '"><b>' + esc(b.batchNo) + '</b><span data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(b.blending, slow, now())) + '</span></button>';
           }).join('') + '</div>' : '') +
-          '<div class="kx-wait" id="fl-bl-waiting">' + (waiting.length ? esc(K.t('waiting')) + ': ' + waiting.map(function (b) { return '<b>' + esc(b.batchNo) + '</b>'; }).join(', ') : running.length ? '' : esc(K.t('blendNone'))) + '</div>';
+          '<div class="kx-wait" id="fl-bl-waiting">' + (waiting.length ? esc(K.t('waiting')) + ': ' + waiting.slice(0, 6).map(function (b) { return '<b>' + esc(b.batchNo) + '</b>'; }).join(', ') + (waiting.length > 6 ? ' +' + (waiting.length - 6) : '') : running.length ? '' : esc(K.t('blendNone'))) + '</div>';
       } else if (s === 'machine') {
         say = K.t('blendMachine'); help = K.t('hBlendMachine');
         body = '<form id="fl-bl"><input id="fl-bl-m" data-scan class="fld kx-in" autocomplete="off" placeholder="' + esc(machines[0].code) + '" aria-label="' + esc(K.t('blendMachine')) + '">' +
@@ -977,7 +987,7 @@
           '<div class="kx-row" id="fl-bl-picks">' + picks.map(function (m) { return '<button type="button" class="kx-b" data-min="' + m + '" aria-pressed="' + (m === st.minutes ? 'true' : 'false') + '">' + m + '</button>'; }).join('') + '</div>' +
           errLine + '<button type="submit" id="fl-bl-start" class="kx-go ok">' + esc(K.t('start')) + '</button></form>';
       }
-      K.frame(V, { room: 'blend', count: st.code ? st.code + (st.check ? ' · ' + st.check.machine.code : '') : (station !== 'Blending' ? station : ''), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(s === 'clean' ? 'machine' : s)) },
+      K.frame(V, { room: 'blend', photo: s === 'batch', count: st.code ? st.code + (st.check ? ' · ' + st.check.machine.code : '') : (station !== 'Blending' ? station : ''), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(s === 'clean' ? 'machine' : s)) },
         say: say, help: help, redraw: draw, body: body,
         back: s === 'batch' ? null : function () { st.msg = ''; st.step = s === 'time' ? (machines.length ? 'machine' : 'batch') : s === 'clean' ? 'machine' : 'batch'; if (st.step !== 'time') { st.check = null; st.cleaned = false; } draw(); } });
       var f = $('fl-bl');
@@ -1538,7 +1548,7 @@
       else body = '<div class="kx-fact" id="fl-rk-b">' + esc(st.batch) + '</div><form id="fl-rk"><input id="fl-rk-loc" data-scan class="fld kx-in" autocomplete="off" placeholder="R3" aria-label="' + esc(K.t('scanRack')) + '">' +
         '<label id="fl-rk-why-l"' + (st.askWhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-rk-why" class="fld kx-in" style="font-family:inherit!important;font-size:24px!important" autocomplete="off"></label>' +
         errLine + '<button type="submit" id="fl-rk-put" class="kx-go ok">' + esc(K.t('rackPut')) + '</button></form>';
-      K.frame(V, { room: 'qc', count: st.batch, dots: may ? { n: 2, at: s === 'batch' ? 0 : 1 } : null, say: !may ? K.t('room_qc') : s === 'batch' ? K.t('scanBatch') : K.t('scanRack'), sub: may ? '' : K.t('hRackRole'),
+      K.frame(V, { room: 'qc', photo: s === 'batch', count: '', dots: may ? { n: 2, at: s === 'batch' ? 0 : 1 } : null, say: !may ? K.t('room_qc') : s === 'batch' ? K.t('scanBatch') : K.t('scanRack'), sub: may ? '' : K.t('hRackRole'),
         help: K.t('hRack'), redraw: draw, body: body, back: s === 'batch' ? null : function () { st.step = 'batch'; st.msg = ''; st.askWhy = false; draw(); },
         more: onRack.length ? '<div class="card" id="fl-rk-list">' + onRack.map(function (x) {
           return '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line)">' + code(x.batchNumber || '') + '<span style="font-size:18px">' + esc(K.t('rackNow', { x: x.location })) + ' · ' + esc(localTime(x.putAt)) + '</span></div>';

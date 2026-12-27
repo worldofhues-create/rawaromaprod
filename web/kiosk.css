@@ -248,7 +248,7 @@ html.kx-on body > .toast.kx-old{display:none!important}
  * the Pick room does not move (works.js, "3 pick": the bottle on the bench, the gap on the middle shelf). */
 .ks-tint{position:absolute;z-index:2;left:62%;top:41.6%;width:5.1%;height:18.3%;mix-blend-mode:multiply;pointer-events:none}
 .ks-tint::before{content:"";position:absolute;inset:0;background:var(--ks-c);clip-path:polygon(34% 0,66% 0,66% 12%,84% 17%,100% 27%,100% 100%,0 100%,0 27%,16% 17%,34% 12%)}
-.ks-tint::after{content:"";position:absolute;left:-304%;top:62.5%;width:167%;height:10.5%;background:var(--ks-c)}
+.ks-room[data-room="verify"] .ks-tint{left:53.3%;top:30.1%;width:6.1%;height:20.4%}
 .ks-pane{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:20px var(--ks-pad) 0;gap:0;background:#fff}
 .ks-top{display:flex;align-items:center;gap:4px;min-height:64px;margin:0 -18px 12px;flex:none}
 .kx.ks .ks-i{flex:none;width:64px;height:64px;min-height:64px!important;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ks-ink);display:inline-flex;align-items:center;justify-content:center;
@@ -270,7 +270,6 @@ html.kx-on body > .toast.kx-old{display:none!important}
 .ks-foot{flex:none;display:flex;align-items:stretch;gap:8px;padding:16px 0 max(24px,env(safe-area-inset-bottom))}
 .kx.ks .ks-go{flex:1 1 auto;width:100%;height:96px;min-height:96px!important;padding:0 24px;border:0;border-radius:18px;background:var(--ks-ink);color:#fff;font:700 clamp(24px,2.4vw,30px)/1.1 var(--kx-font);text-align:center;cursor:pointer}
 .kx.ks .ks-quiet{flex:0 0 auto;white-space:nowrap;min-height:64px!important;padding:0 18px;border:0;border-radius:18px;background:transparent;color:var(--ks-ink);font:700 var(--ks-m)/1.2 var(--kx-font);text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:var(--ks-silver);text-underline-offset:6px;text-decoration-thickness:2px}
-.ks-foot > .ks-quiet:only-child{flex:1 1 auto;height:96px;text-align:center;background:var(--ks-mist);text-decoration:none}
 .ks-vh{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 /* Pick: a block of the ingredient's colour from edge to edge of the pane; the rack is the largest thing. */
@@ -289,7 +288,12 @@ html.kx-on body > .toast.kx-old{display:none!important}
 .kx.ks .kx-col.band.none{background:var(--ks-mist);color:var(--ks-ink)}
 .kx-col.band .kx-cc{order:-1;font:700 var(--ks-l)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
 .kx-col.band .kx-cn{font:700 var(--ks-m)/1.2 var(--kx-font);text-transform:none;letter-spacing:0}
-.ks-fig{font:800 clamp(72px,9.4vw,136px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em;white-space:nowrap;color:var(--ks-ink)}
+.ks-fig{font:800 clamp(56px,7.4vw,108px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em;white-space:nowrap;color:var(--ks-ink)}
+.ks-lab{display:block;font:600 var(--ks-m)/1.2 var(--kx-font);color:var(--ks-grey);margin:0}
+.ks-entry{display:flex;align-items:baseline;gap:.12em;border-bottom:3px solid var(--ks-ink)}
+.kx.ks .ks-entry .kx-in{flex:1 1 auto;min-width:0;border:0;padding:0;min-height:0!important;height:1.08em;box-sizing:content-box;font:800 clamp(56px,7.4vw,108px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)!important;letter-spacing:-.03em}
+.ks-entry small{font:700 clamp(22px,3vw,44px)/1 var(--kx-font);color:var(--ks-silver)}
+.kx.ks.tall .ks-entry .kx-in{font-size:clamp(44px,13vw,64px)!important}
 .ks-fig small{font:700 .42em/1 var(--kx-font);letter-spacing:0;margin-left:.12em}
 .kx.ks .kx-main:has(.band){justify-content:flex-start}
 .ks-level{position:relative;height:16px;background:var(--ks-mist);overflow:hidden;flex:none}
@@ -312,10 +316,10 @@ html.kx-on body > .toast.kx-old{display:none!important}
 .ks-ring.slow{color:var(--ks-amber)}
 .ks-ring.stop{color:var(--ks-red)}
 .kx.ks .ks-ring .kx-clock{display:flex;align-items:center;justify-content:center;margin:0;color:var(--ks-ink);font:800 clamp(40px,min(25cqh,25cqw),132px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em}
-.ks-speed{flex:none}
-.ks-speed b{font:800 var(--ks-l)/1.1 var(--kx-font);color:var(--ks-ink)}
-.ks-speed.slow b{color:var(--ks-amber)}
-.kx.ks:has(.ks-ring.stop) .kx-say{color:var(--ks-red)}
+.kx.ks[data-phase="slow"] .kx-say{color:var(--ks-amber)}
+.kx.ks[data-phase="stop"] .kx-say,.kx.ks .kx-say.alarm{color:var(--ks-red);background:none}
+/* the ring sits in the middle of the pane, under the word */
+.ks-ring svg,.ks-ring .kx-clock{left:50%!important;transform:translateX(-50%)}
 
 /* Help and More open over the pane; nothing is added under the step, so nothing scrolls. */
 .ks-sheet{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;background:#fff;padding:20px var(--ks-pad) 24px;overflow:auto}
@@ -339,7 +343,7 @@ html.kx-on body > .toast.kx-old{display:none!important}
 .kx.ks.tall .kx-main{margin-top:10px;gap:8px}
 .kx.ks.tall .ks-foot{padding-top:10px;padding-bottom:max(16px,env(safe-area-inset-bottom))}
 .kx.ks.tall .kx-col.blk .kx-cr b{font-size:clamp(96px,30vw,150px)}
-.kx.ks.tall .ks-fig{font-size:clamp(56px,17vw,96px)}
+.kx.ks.tall .ks-fig{font-size:clamp(44px,13vw,64px)}
 .kx.ks.tall .ks-go{font-size:22px}
 .kx.ks.tall .ks-bar{max-width:none}
 
@@ -354,3 +358,135 @@ html.ra-kx.kx2 #app,html.ra-kx.kx2 .main,html.ra-kx.kx2 .content,html.ra-kx.kx2 
 .ks-clip{animation:ks-room-in .34s ease-out both}
 .kx.ks .kx-col.blk,.ks-fig,.ks-ring{animation:ks-slide-in .32s ease-out both}
 @media (prefers-reduced-motion:reduce){.ks-clip,.kx.ks .kx-col.blk,.ks-fig,.ks-ring{animation:none}.ks-level b,.ks-ring circle.f{transition:none}}
+
+/* ── Every step in the new look ─────────────────────────────────────────────────────────
+ * The job list, the scans, a wrong item, the tote, the verify list, the mix step, the blender's choices, QC,
+ * Packing, Dispatch, a stopped line, a hand-over: all are the one step above (frame() draws stage()). What
+ * they put in the pane is restyled here to the same few things: ink main buttons, quiet second buttons on
+ * mist, fields as one ink line, lists as mist rows, red only for wrong and stop, green only for "correct". */
+.ks-note{flex:none}
+.ks-note:empty{display:none}
+.kx.ks .ks-note > .toast{position:static!important;display:block!important;inset:auto!important;transform:none!important;animation:none!important;opacity:1!important;max-width:none!important;width:auto!important;
+  margin:8px 0 0!important;padding:0!important;border:0!important;border-radius:0!important;background:none!important;color:var(--ks-ink)!important;font:600 var(--ks-m)/1.35 var(--kx-font)!important;text-align:left;pointer-events:none}
+.kx.ks .ks-note > .toast.bad,.kx.ks .ks-note > .toast.err,.kx.ks .ks-note > .toast.warn{color:var(--ks-red)!important}
+.kx.ks.list .kx-main{justify-content:flex-start;overflow:auto;overscroll-behavior:contain}
+.kx.ks .kx-main:has(> form > .kx-in),.kx.ks .kx-main:has(.ra-scan),.kx.ks .kx-main:has(.kx-form),.kx.ks .kx-main:has(.kx-do),.kx.ks .kx-main:has(.kx-bad){justify-content:flex-start}
+/* fields: one ink line, the text large and left */
+.kx.ks .kx-in,.kx.ks .kx-main .fld,.kx.ks .ks-sheet .fld{width:100%;height:72px;min-height:72px!important;box-sizing:border-box;padding:4px 0;border:0;border-bottom:3px solid var(--ks-ink);border-radius:0;background:transparent;color:var(--ks-ink);
+  text-align:left;font:700 var(--ks-l)/1.2 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)!important;box-shadow:none;outline:none}
+.kx.ks .kx-main textarea.fld,.kx.ks .ks-sheet textarea.fld{height:auto;min-height:96px!important;font:500 var(--ks-m)/1.35 var(--kx-font)!important}
+.kx.ks .kx-main select.fld,.kx.ks .ks-sheet select.fld,.kx.ks .kx-form .fld,.kx.ks .kx-cells .fld,.kx.ks .ks-sheet .fld{font:600 var(--ks-m)/1.2 var(--kx-font)!important;height:64px;min-height:64px!important}
+.kx.ks .kx-in:focus,.kx.ks .fld:focus{border-color:var(--ks-ink);box-shadow:0 3px 0 var(--ks-ink)}
+.kx.ks .kx-in::placeholder,.kx.ks .fld::placeholder{color:var(--ks-silver);font-weight:500}
+.kx.ks .ks-entry .kx-in{border:0;height:1.08em;min-height:0!important;padding:0;box-shadow:none}
+.kx.ks .ra-scan{display:flex;align-items:flex-end;gap:8px!important}
+.kx.ks .ra-scan-cam{flex:none;height:72px;min-height:72px!important;min-width:96px;padding:0 14px;border:0;border-radius:18px;background:var(--ks-mist);color:var(--ks-ink);font:700 var(--ks-m)/1 var(--kx-font)!important}
+.kx.ks label{font:600 var(--ks-m)/1.3 var(--kx-font);color:var(--ks-grey);text-align:left}
+/* buttons: the main one is ink; a second one is quiet, on mist */
+.kx.ks .kx-go,.kx.ks .kx-go.ok{min-height:80px!important;border:0;border-radius:18px;background:var(--ks-ink);color:#fff;font:700 clamp(22px,2.3vw,28px)/1.1 var(--kx-font)!important;padding:8px 24px;width:100%;text-align:center}
+.kx.ks .ks-foot .kx-go{height:96px;min-height:96px!important}
+.kx.ks .kx-go:disabled{opacity:.4}
+.kx.ks .kx-b,.kx.ks .kx-main .btn,.kx.ks .ks-sheet .btn{min-height:64px!important;min-width:64px;padding:8px 20px;border:0;border-radius:18px;background:var(--ks-mist);color:var(--ks-ink);font:700 var(--ks-m)/1.15 var(--kx-font)!important;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center;cursor:pointer;white-space:normal}
+.kx.ks .kx-main .btn.p,.kx.ks .ks-sheet .btn.p{background:var(--ks-ink);color:#fff}
+.kx.ks .kx-b.wide{width:100%;min-height:72px!important}
+.kx.ks .kx-b[aria-pressed="true"],.kx.ks .kx-main .btn[aria-pressed="true"]{background:var(--ks-ink);color:#fff}
+.kx.ks .kx-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-start}
+.kx.ks .kx-row > *{flex:1 1 160px}
+/* wrong: the one red thing, from edge to edge of the pane */
+.kx.ks .kx-bad{flex:1 1 auto;min-height:0;margin:0 calc(-1 * var(--ks-pad));padding:20px var(--ks-pad);border:0;border-radius:0;background:var(--ks-red);color:#fff;display:flex;flex-direction:column;gap:14px;justify-content:center;overflow:hidden}
+.kx.ks .kx-bad h3{margin:0;justify-content:flex-start;text-align:left;color:#fff;font:800 var(--ks-l)/1.1 var(--kx-font)}
+.kx.ks .kx-bad h3 svg{width:40px;height:40px;flex:none}
+.kx.ks .kx-vs{display:grid;grid-template-columns:1fr 1fr;gap:8px 24px}
+.kx.ks .kx-vs > div{border:0;border-radius:0;padding:0}
+.kx.ks .kx-vs small{font:600 var(--ks-m)/1.2 var(--kx-font);color:#fff;opacity:.9;text-transform:none;letter-spacing:0;margin:0}
+.kx.ks .kx-vs b{font:800 clamp(30px,3.6vw,52px)/1.05 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);color:#fff}
+.kx.ks .kx-vs .got b{text-decoration:line-through;text-decoration-thickness:3px;opacity:.85}
+.kx.ks .kx-vs .kx-chip{font:700 var(--ks-m)/1.2 var(--kx-font);color:#fff}
+.kx.ks .kx-vs .kx-chip i{border-color:#fff}
+.kx.ks .kx-bad .kx-err{color:#fff;display:block}
+.kx.ks .kx-bad .kx-go,.kx.ks .kx-bad .kx-b,.kx.ks .kx-bad .btn{background:#fff;color:var(--ks-ink)}
+.kx.ks .kx-bad .kx-b{background:transparent;color:#fff;text-decoration:underline;text-underline-offset:6px}
+/* "correct": the one green moment, the whole pane */
+.kx.ks .ks-pane > .kx-flash{border-radius:0;z-index:7;align-items:flex-start;padding:0 var(--ks-pad);background:#1F8A4C}
+.kx.ks .ks-pane > .kx-flash svg{width:min(30vw,180px)}
+.kx.ks .ks-pane > .kx-flash b{font:800 var(--ks-l)/1.1 var(--kx-font)}
+/* the blender's time */
+.kx.ks .kx-time{justify-content:flex-start;gap:20px}
+.kx.ks .kx-pm{min-height:96px!important;min-width:96px;border:0;border-radius:50%;background:var(--ks-mist);color:var(--ks-ink);font:700 52px/1 var(--kx-font)!important}
+.kx.ks .kx-min{min-width:2.2ch;text-align:center;font:800 clamp(96px,13vw,180px)/.95 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em;color:var(--ks-ink)}
+.kx.ks .kx-unit{font:600 var(--ks-m)/1.2 var(--kx-font);color:var(--ks-grey);text-align:left}
+.kx.ks #fl-bl-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.kx.ks.tall .kx-pm{min-height:72px!important;min-width:72px}
+.kx.ks.tall .kx-min{font-size:clamp(72px,24vw,110px)}
+/* rows to choose from */
+.kx.ks .kx-tiles{display:flex;flex-direction:column;gap:8px}
+.kx.ks .kx-tile{min-height:80px!important;border:0;border-radius:18px;background:var(--ks-mist);color:var(--ks-ink);padding:10px 20px;text-align:left}
+.kx.ks .kx-tile b{font:700 var(--ks-l)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
+.kx.ks .kx-tile span{font:600 var(--ks-m)/1.2 var(--kx-font)}
+.kx.ks .kx-main .card,.kx.ks .ks-sheet .card{border:0;border-radius:18px;box-shadow:none;background:var(--ks-mist);padding:14px 20px;margin:0;color:var(--ks-ink);font:500 var(--ks-m)/1.35 var(--kx-font)}
+.kx.ks .kx-main .card .card,.kx.ks .ks-sheet .card .card{background:transparent;padding:0}
+.kx.ks .kx-list,.kx.ks .kx-form{display:flex;flex-direction:column;gap:8px;font:500 var(--ks-m)/1.35 var(--kx-font);text-align:left}
+.kx.ks table{font:500 var(--ks-m)/1.3 var(--kx-font);border-collapse:collapse;width:100%}
+.kx.ks table th{font-weight:600;color:var(--ks-grey);text-align:left;text-transform:none;letter-spacing:0;border:0;background:none;padding:6px 10px 6px 0}
+.kx.ks table td{border:0;border-top:1px solid var(--ks-mist);padding:8px 10px 8px 0;background:none}
+/* the mix step, a wait, a fact */
+.kx.ks .kx-do{padding:0;border-radius:0;background:none;gap:16px;font:700 var(--ks-l)/1.2 var(--kx-font)}
+.kx.ks .kx-do b{min-width:56px;height:56px;background:var(--ks-ink);color:#fff;font:800 26px/1 var(--rl-font-mono,"JetBrains Mono",monospace)}
+.kx.ks .kx-wait,.kx.ks .kx-fact{text-align:left;font:500 var(--ks-m)/1.4 var(--kx-font);color:var(--ks-grey)}
+.kx.ks .kx-target,.kx.ks .kx-range{text-align:left;color:var(--ks-ink)}
+.kx.ks .kx-cells{gap:8px 16px}
+.kx.ks .kx-check{min-height:64px;display:flex;align-items:center;gap:12px;font:600 var(--ks-m)/1.3 var(--kx-font);color:var(--ks-ink)}
+.kx.ks .kx-check input{width:32px;height:32px;accent-color:var(--ks-ink);flex:none}
+.kx.ks .ks-nav .ks-quiet.cur{text-decoration-color:var(--ks-ink)}
+
+/* A wrong scan says it once: the instruction line is the title (red), the panel does not repeat it. */
+.kx.ks .kx-bad h3{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.kx.ks:has(.kx-bad) .kx-say{color:var(--ks-red)}
+.kx.ks .ks-go:focus-visible,.kx.ks .kx-go:focus-visible{outline:3px solid var(--ks-ink);outline-offset:3px}
+/* The ingredient on a scan step: the same colour block, smaller, so the field and the button fit under it. */
+.kx.ks .kx-col:not(.blk):not(.band){flex:1 1 0;min-height:0!important;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:4px;width:auto;margin:0 calc(-1 * var(--ks-pad));padding:10px var(--ks-pad);
+  border:0;border-radius:0;text-align:left;overflow:hidden}
+.kx.ks .kx-col.none{background:var(--ks-mist);color:var(--ks-ink);border:0}
+.kx.ks .kx-col:not(.blk):not(.band) .kx-cr{order:-1;display:block;border:0;padding:0;text-align:left}
+.kx.ks .kx-col:not(.blk):not(.band) .kx-cr small{display:block;font:600 var(--ks-m)/1.2 var(--kx-font);text-transform:none;letter-spacing:0}
+.kx.ks .kx-col:not(.blk):not(.band) .kx-cr b{font:800 clamp(48px,6.4vw,92px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.03em;white-space:nowrap}
+.kx.ks .kx-col:not(.blk):not(.band) .kx-cc{order:0;font:700 var(--ks-l)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);overflow-wrap:anywhere}
+.kx.ks .kx-col:not(.blk):not(.band) .kx-cn{order:1;font:700 var(--ks-m)/1.2 var(--kx-font);text-transform:none;letter-spacing:0}
+.kx.ks .kx-col .kx-cn small{display:none}
+.kx.ks .kx-col .kx-cl{font:500 var(--ks-m)/1.3 var(--kx-font)}
+.kx.ks .kx-main:has(.kx-col:not(.blk):not(.band)){justify-content:flex-start}
+.kx.ks.tall .kx-bad{padding:10px var(--ks-pad);gap:6px}
+.kx.ks.tall .kx-vs{gap:4px 14px}
+.kx.ks.tall .kx-vs b{font-size:24px}
+.kx.ks.tall .kx-vs small[style]{margin-top:2px!important}
+.kx.ks.tall .kx-vs .kx-chip{margin-top:2px;font-size:15px}
+.kx.ks.tall .kx-bad .kx-b{min-height:64px!important;padding:4px 0}
+/* the weight on the scale is typed as large as the weight needed */
+.kx.ks .kx-main .ks-entry input.kx-in{height:1.12em;min-height:64px!important;padding:0;border:0;box-shadow:none;font:800 clamp(56px,7.4vw,108px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)!important;letter-spacing:-.03em}
+.kx.ks.tall .kx-main .ks-entry input.kx-in{font-size:clamp(44px,13vw,64px)!important}
+/* phone, weigh: two large figures and the save button must all be on the screen, so the room gives up a little */
+.kx.ks.tall:has(.ks-entry){grid-template-rows:27% minmax(0,1fr)}
+/* the lines of a job, read back before it is finished: a plain list that scrolls inside itself */
+.kx.ks .ks-rows{flex:1 1 auto;min-height:0;overflow:auto;font:500 var(--ks-m)/1.35 var(--kx-font);color:var(--ks-ink)}
+.kx.ks .ks-row{display:flex;align-items:center;gap:14px;min-height:64px;border-bottom:1px solid var(--ks-mist)}
+.kx.ks .ks-row i{flex:none;width:20px;height:36px}
+.kx.ks .ks-row b{font:700 var(--ks-m)/1.2 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);overflow-wrap:anywhere;min-width:0}
+.kx.ks .ks-row span{margin-left:auto;white-space:nowrap;font-weight:700}
+.kx.ks .kx-tile{flex-wrap:wrap}
+.kx.ks .kx-tile span{font:600 var(--ks-m)/1.25 var(--kx-font);color:var(--ks-grey);text-align:right;min-width:0}
+/* phone, a step with several fields (fill a unit): the fields and the button come first, the room gives up height */
+.kx.ks.tall:has(.kx-cells){grid-template-rows:24% minmax(0,1fr)}
+/* on the red screen every word is white (who stopped the line, and when, was dark red on red) */
+.kx.ks .kx-bad .kx-sub,.kx.ks .kx-bad .ks-onred,.kx.ks .kx-bad .ks-onred b{color:#fff}
+/* the bottom button: its words centred, and wrapped when they are long (Finish packing: print carton labels + packing list) */
+.kx.ks .ks-foot .ks-go{display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.15;height:auto;min-height:96px!important;padding:10px 24px}
+.kx.ks .ks-foot .ks-go.btn{width:100%!important}
+/* a tile: its code, and under it what is known about it */
+.kx.ks .kx-tile{flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;flex-wrap:nowrap}
+.kx.ks .kx-tile span{text-align:left;flex:none!important}
+/* the station's picture, beside the room on its first view: inside the room's pane, clear of the logo */
+.kx.ks .ks-photo{position:absolute;z-index:3;left:24px;bottom:24px;margin:0;width:min(40%,300px);aspect-ratio:4/5;background:var(--ks-mist);overflow:hidden;pointer-events:none}
+.kx.ks .ks-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.kx.ks .ks-photo figcaption{position:absolute;left:0;bottom:0;padding:4px 8px;background:var(--ks-ink);color:#fff;font:600 13px/1.3 var(--kx-font)}
+.kx.ks.tall .ks-photo{left:auto;right:16px;top:14px;bottom:14px;width:auto;height:auto}

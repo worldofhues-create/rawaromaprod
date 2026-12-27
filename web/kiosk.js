@@ -63,7 +63,7 @@
       srcTyped: 'typed', srcScale: 'from scale · stable', srcWait: 'typed · waiting for a verifier or supervisor to sign it (Floor devices, Typed weights)',
       askSign: 'Ask a verifier or supervisor who did not type it to sign this weight. Then tap Save weight again.',
       noScale: 'No stable reading from the scale in the last minute.', typeNumber: 'Type the weight as a number, like 125.5.',
-      labelOk: 'Label checked', more: 'More', reprint: 'Reprint', weighed: 'Weighed', open: 'Open', later: 'Later', heldSup: 'held for a supervisor',
+      labelOk: 'Label checked', illustration: 'Illustration', more: 'More', reprint: 'Reprint', weighed: 'Weighed', open: 'Open', later: 'Later', heldSup: 'held for a supervisor',
       scanFirst: 'Before you start, scan the label', nothing: 'Nothing is waiting here', scanTote: 'Scan the tote', openJob: 'Open', startJob: 'Start',
       choose: 'Choose a job', hChoose: 'Tap Start on the first job in the list.', hChooseTote: 'Scan the label on the tote. Or tap the job in the list.'
     },
@@ -95,7 +95,7 @@
       srcTyped: 'हाथ से लिखा', srcScale: 'तराज़ू से · स्थिर', srcWait: 'हाथ से लिखा · सुपरवाइज़र के साइन का इंतज़ार',
       askSign: 'जिसने नहीं लिखा, उस सुपरवाइज़र से इस वज़न पर साइन कराओ। फिर वज़न सेव करो दबाओ।',
       noScale: 'पिछले एक मिनट में तराज़ू से स्थिर वज़न नहीं मिला।', typeNumber: 'वज़न नंबर में लिखो, जैसे 125.5।',
-      labelOk: 'लेबल सही है', more: 'और', reprint: 'फिर से छापो', weighed: 'तौल लिया', open: 'बाकी', later: 'बाद में', heldSup: 'सुपरवाइज़र के लिए रोका गया',
+      labelOk: 'लेबल सही है', illustration: 'बनाया हुआ चित्र', more: 'और', reprint: 'फिर से छापो', weighed: 'तौल लिया', open: 'बाकी', later: 'बाद में', heldSup: 'सुपरवाइज़र के लिए रोका गया',
       scanFirst: 'शुरू करने से पहले लेबल स्कैन करो', nothing: 'यहाँ कुछ बाकी नहीं है', scanTote: 'टोट स्कैन करो', openJob: 'खोलो', startJob: 'शुरू करो',
       choose: 'काम चुनो', hChoose: 'सूची के पहले काम पर शुरू करो दबाओ।', hChooseTote: 'टोट का लेबल स्कैन करो। या सूची में काम दबाओ।'
     }
@@ -104,7 +104,7 @@
    * A key that starts with h and a capital is help text (longer); every other one is a step sentence. */
   var MORE_WORDS = {
     en: {
-      exit: 'Exit', pickHere: 'I am at the rack', weigh: 'Weigh', blending: 'Blending',
+      exit: 'Exit', need: 'Need', onScale: 'On the scale', pickHere: 'I am at the rack', weigh: 'Weigh', blending: 'Blending',
       menu: 'Menu', signOut: 'Sign out', fullConsole: 'Full console', kioskView: 'Kiosk view', screens: 'Other screens',
       weighX: 'Weigh {w}', okRange: 'OK from {a} to {b}',
       cNew: 'New', cDelayed: 'Delayed {n}d', cWaiting: 'Waiting', cHeld: 'Held', cStopped: 'Line stopped', cDone: 'Done', cLater: 'Later', cOpen: 'Open',
@@ -127,7 +127,7 @@
       hLgHand: 'Write the name of the courier person who took the cartons. Then tap Handed over.', hLgChoose: 'Tap Work on it on the first shipment in the list.'
     },
     hi: {
-      exit: 'बाहर जाओ', pickHere: 'मैं रैक पर हूँ', weigh: 'तौलो', blending: 'ब्लेंड हो रहा है',
+      exit: 'बाहर जाओ', need: 'चाहिए', onScale: 'तराज़ू पर', pickHere: 'मैं रैक पर हूँ', weigh: 'तौलो', blending: 'ब्लेंड हो रहा है',
       menu: 'मेनू', signOut: 'साइन आउट', fullConsole: 'पूरा कंसोल', kioskView: 'कियोस्क', screens: 'दूसरी स्क्रीन',
       weighX: '{w} तौलो', okRange: '{a} से {b} तक ठीक है',
       cNew: 'नया', cDelayed: '{n} दिन देर', cWaiting: 'इंतज़ार में', cHeld: 'रोका गया', cStopped: 'लाइन रुकी है', cDone: 'हो गया', cLater: 'बाद में', cOpen: 'बाकी',
@@ -285,6 +285,11 @@
     var s = (WORDS[lang] && WORDS[lang][key]); if (s == null) s = WORDS.en[key]; if (s == null) s = key;
     return String(s).replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? String(vars[k]) : ''; });
   }
+  // More colour names a family is likely to carry. NOT yet read by a native speaker (as the rest of the Hindi).
+  var COLOUR_HI_MORE = { saffron: 'केसरिया', ochre: 'गेरुआ', gold: 'सुनहरा', golden: 'सुनहरा', honey: 'शहद', marigold: 'गेंदा', mustard: 'सरसों', lime: 'नींबू हरा', olive: 'जैतूनी', turquoise: 'फ़िरोज़ी',
+    magenta: 'मैजेंटा', indigo: 'नील', lavender: 'लैवेंडर', peach: 'आड़ू', coral: 'मूंगा', ivory: 'हाथीदांत', rose: 'गुलाब', mint: 'पुदीना', sky: 'आसमानी', beige: 'बेज', khaki: 'खाकी', copper: 'तांबा',
+    bronze: 'कांसा', lemon: 'नींबू पीला', plum: 'जामुनी', rust: 'जंग', sand: 'रेत', charcoal: 'कोयला', aqua: 'एक्वा', crimson: 'गहरा लाल', scarlet: 'सुर्ख़ लाल', emerald: 'पन्ना हरा' };
+  Object.keys(COLOUR_HI_MORE).forEach(function (k) { if (!COLOUR_HI[k]) COLOUR_HI[k] = COLOUR_HI_MORE[k]; });
   function colourWord(name) {
     var n = String(name || '').trim(); if (!n) return '';
     var hi = lang === 'hi' ? COLOUR_HI[n.toLowerCase()] : null;
@@ -495,6 +500,7 @@
       }
     } else if (top) top.remove();
     if (!on) closeMenu();
+    if (staged) takeToasts();
   }
   setInterval(function () { syncView(); }, 400);
 
@@ -560,17 +566,21 @@
     de.style.setProperty('--kx-toast-top', Math.max(0, Math.round(r.top + 6)) + 'px'); de.style.setProperty('--kx-toast-left', Math.round(r.left + 6) + 'px');
     de.style.setProperty('--kx-toast-w', Math.max(120, Math.round(r.width - 12)) + 'px'); de.style.setProperty('--kx-toast-h', Math.max(40, Math.round(r.height - 12)) + 'px');
   }
-  // One message at a time in the kiosk (the newest), and in the kiosk's language when it is one we know.
+  /* A message (the shell's toast) is not floated over a step: it is one calm line in the step, under the
+   * instruction, the newest only, in the kiosk's language when it is a sentence we know. The shell still owns
+   * it and takes it away when its time is up. */
+  function takeToasts() {
+    var note = document.querySelector('#ra-view .ks .ks-note'); if (!note) return;
+    var all = document.querySelectorAll('body > .toast'); if (!all.length) return;
+    var el = all[all.length - 1];
+    for (var k = 0; k < all.length - 1; k++) all[k].classList.add('kx-old');
+    [].forEach.call(note.querySelectorAll('.toast'), function (o2) { o2.remove(); });
+    if (lang === 'hi' && !el.getAttribute('data-kx-tr')) { el.setAttribute('data-kx-tr', '1'); var tn = el.lastChild; if (tn && tn.nodeType === 3) { var w = tr(tn.nodeValue); if (w !== tn.nodeValue) tn.nodeValue = w; } }
+    if (!el.__kxAt) el.__kxAt = Date.now();
+    note.appendChild(el);
+  }
   if (root.MutationObserver) new root.MutationObserver(function (ms) {
-    var seen = false;
-    for (var i = 0; i < ms.length && !seen; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeType === 1 && n.classList.contains('toast')) { seen = true; break; } }
-    if (!seen || !kioskOn()) return;
-    var all = document.querySelectorAll('body > .toast');
-    for (var k = 0; k < all.length; k++) {
-      var el = all[k]; el.classList.toggle('kx-old', k < all.length - 1);
-      if (lang === 'hi' && !el.getAttribute('data-kx-tr')) { el.setAttribute('data-kx-tr', '1'); var tn = el.lastChild; if (tn && tn.nodeType === 3) { var w = tr(tn.nodeValue); if (w !== tn.nodeValue) tn.nodeValue = w; } }
-    }
-    var f = document.querySelector('#ra-view .kx-fit'); if (f) toastSpot(f);
+    for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; if (n.nodeType === 1 && n.classList.contains('toast')) { takeToasts(); return; } }
   }).observe(document.body || document.documentElement, { childList: true });
   root.addEventListener('resize', function () { var el = document.querySelector('#ra-view .kx'); if (el && el.classList.contains('ks')) layStage(el); else if (el) fitStep(el); });
 
@@ -588,55 +598,10 @@
    * Returns the .kx element. The frame keeps #fl-err out of it: each screen owns its own alert line.
    */
   function frame(V, o) {
-    var dots = '';
-    if (o.dots && o.dots.n > 1) { for (var i = 0; i < o.dots.n; i++) dots += '<i class="' + (i < o.dots.at ? 'done' : i === o.dots.at ? 'on' : '') + '"></i>'; dots = '<div class="kx-dots" aria-hidden="true">' + dots + '</div>'; }
-    syncView();
-    var kx = kioskOn(), paired = document.documentElement.classList.contains('ra-kiosk');
-    V.innerHTML = '<div class="kx" lang="' + lang + '" data-kx-lang="' + lang + '"><div class="kx-fit' + (o.list ? ' list' : '') + '">' +
-      '<div class="kx-bar">' +
-        (o.back ? '<button type="button" class="kx-b" id="kx-back" aria-label="' + esc(t('back')) + '">' + ICON.back + '<span>' + esc(t('back')) + '</span></button>' : '') +
-        '<div class="kx-at">' + (o.count ? '<div class="kx-count" id="kx-count">' + esc(o.count) + '</div>' : '') + dots + '</div>' +
-        '<button type="button" class="kx-b" id="kx-lang" lang="' + (lang === 'hi' ? 'en' : 'hi') + '">' + esc(t('lang')) + '</button>' +
-        (canSpeak() ? '<button type="button" class="kx-b" id="kx-speak" aria-label="' + esc(t('speak')) + '">' + ICON.speak + '</button>' : '') +
-        '<button type="button" class="kx-b" id="kx-help" aria-expanded="false">' + esc(t('help')) + '</button>' +
-        (kx ? '<button type="button" class="kx-b" id="kx-menu" aria-label="' + esc(t('menu')) + '" aria-haspopup="dialog">' + ICON.menu + '<span>' + esc(t('menu')) + '</span></button>'
-          : !paired && role() ? '<button type="button" class="kx-b" id="kx-view">' + esc(t('kioskView')) + '</button>' : '') +
-      '</div>' +
-      (o.picture === false ? '' : houseHtml(o.room, o.rack)) +
-      '<h2 class="kx-say' + (o.alarm ? ' alarm' : '') + '" id="kx-say">' + esc(o.say || '') + '</h2>' +
-      (o.sub ? '<div class="kx-sub" id="kx-sub">' + esc(o.sub) + '</div>' : '') +
-      '<div class="kx-help" id="kx-helptext" hidden>' + esc(o.help || '') + ' ' + esc(t('callSup')) + '</div>' +
-      '<div class="kx-main">' + (o.body || '') + '</div></div>' +
-      (o.more ? '<div class="kx-more" id="kx-more"><div class="kx-more-h">' + esc(t('more')) + '</div>' + o.more + '</div>' : '') + '</div>';
-    var el = V.firstChild, house = el.querySelector('.kx-house');
-    // The scan fields are made scan fields now, not a moment later: scan-input.js wraps each one (the camera
-    // button), and a field moved in the page after it was focused loses the focus the step just gave it.
-    if (root.RaScan && root.RaScan.enhanceAll) root.RaScan.enhanceAll(el);
-    // A new step starts at the top, sized to the screen it has; then the picture is laid in what it was given.
-    scrollTop0(V); syncView(); fitStep(el);
-    if (house) {
-      var lay = function () { placeStill(house, o.room); };
-      lay(); house.querySelector('img').addEventListener('load', lay);
-      if (root.ResizeObserver) { var ro = new root.ResizeObserver(function () { if (!document.body.contains(house)) { ro.disconnect(); return; } lay(); }); ro.observe(house); }
-      want3D(house, o.room);
-    }
-    // The step is fitted again when what is in it changes size (an alert line fills, a reason field opens).
-    if (root.ResizeObserver) {
-      var main = el.querySelector('.kx-main'), due = false, ro2 = new root.ResizeObserver(function () {
-        if (!document.body.contains(main)) { ro2.disconnect(); return; }
-        if (due) return; due = true;
-        root.requestAnimationFrame(function () { due = false; if (document.body.contains(main)) fitStep(el); });
-      });
-      [].forEach.call(main.children, function (c) { ro2.observe(c); });
-    }
-    var bk = el.querySelector('#kx-back'); if (bk) bk.onclick = function () { o.back(); };
-    el.querySelector('#kx-lang').onclick = function () { setLang(lang === 'hi' ? 'en' : 'hi'); if (o.redraw) o.redraw(); };
-    var sp = el.querySelector('#kx-speak'); if (sp) sp.onclick = function () { speak((o.say || '') + '. ' + (o.sub || '') + ' ' + (o.spoken || '')); };
-    var hp = el.querySelector('#kx-help'), ht = el.querySelector('#kx-helptext');
-    hp.onclick = function () { var open = ht.hidden; ht.hidden = !open; hp.setAttribute('aria-expanded', open ? 'true' : 'false'); hp.setAttribute('aria-pressed', open ? 'true' : 'false'); fitStep(el); if (open) speak(ht.textContent); };
-    var mn = el.querySelector('#kx-menu'); if (mn) mn.onclick = openMenu;
-    var vw = el.querySelector('#kx-view'); if (vw) vw.onclick = function () { setKioskView(true); };
-    return el;
+    // Every step is the one step (stage, below): the old strip-and-cards frame is gone. `dots` are the small
+    // steps inside an item, drawn as the top line's progress; the main button is found in the body (auto).
+    return stage(V, { room: o.room, tint: o.tint, foot: o.foot, photo: o.photo, count: o.count, progress: o.dots && o.dots.n > 1 ? { a: o.dots.at + 1, b: o.dots.n } : null, say: o.say, sub: o.sub, body: o.body,
+      help: o.help, more: o.more, back: o.back, redraw: o.redraw, spoken: o.spoken, alarm: o.alarm, list: o.list });
   }
 
   /* ── the new step (round 3): the kiosk owns the whole screen ─────────────────────────────
@@ -658,19 +623,37 @@
   function sheetHtml(id, title, inner) {
     return '<div class="ks-sheet" id="' + id + '" hidden><div class="ks-sheet-h"><b>' + esc(title) + '</b><button type="button" class="ks-i" data-ks-close aria-label="' + esc(t('close')) + '">' + ICON.x + '</button></div><div class="ks-sheet-b">' + inner + '</div></div>';
   }
+  /* A realistic picture of the station's own work, beside the room (owner, 27 Dec 2026; the same pictures as the
+   * shop's factory tour). `drawn` ones were made for us, not photographed, and say so on themselves. It is shown
+   * only on a station's first view (its list, or its first scan): a step that shows an ingredient's colour, a
+   * weight or a clock keeps the room to itself, so the picture can never sit over what the worker must read.
+   * It lies inside the room's pane, never over the words or a button. Not in the shell, not precached. */
+  var PHOTOS = { pick: { at: '40% 55%', drawn: true }, verify: { at: '50% 45%', drawn: true }, mix: { at: '50% 80%' }, blend: { at: '50% 45%', drawn: true },
+    qc: { at: '50% 60%', drawn: true }, pack: { at: '50% 50%' }, ship: { at: '50% 34%' } };
+  function photoHtml(o) {
+    var ph = PHOTOS[o.room]; if (!ph || o.tint || !(o.photo || o.list)) return '';
+    return '<figure class="ks-photo"><img src="/dollhouse/photos/' + o.room + '.webp" alt="" loading="lazy" decoding="async" style="object-position:' + ph.at + '">' +
+      (ph.drawn ? '<figcaption>' + esc(t('illustration')) + '</figcaption>' : '') + '</figure>';
+  }
+  var kept = null; // what was typed in the step, carried over a change of language (the step is drawn again)
   function stage(V, o) {
     var de = document.documentElement; syncView(); de.classList.add('kx2');
+    // A note carries over a redraw of its own step. On a NEW step (the line at the top changed) only a note that
+    // has just been raised is news about the move; an older one was about the step that is over, and goes.
+    var was = V.querySelector('#kx-say'), moved = !was || was.textContent !== String(o.say || '');
+    var notes = [].slice.call(V.querySelectorAll('.ks-note > .toast')).filter(function (n) { return !moved || Date.now() - (n.__kxAt || 0) < 500; });
     var kx = kioskOn(), p = o.progress, pct = p && p.b ? Math.round(100 * Math.max(0, Math.min(p.b, p.a - 1)) / p.b) : 0;
     var c = o.tint ? inkOn(o.tint) : null, items = navItems(), cur = (typeof st !== 'undefined' && st && st.nav) || null;
     var helpInner = '<p class="ks-help-t">' + esc(o.help || '') + ' ' + esc(t('callSup')) + '</p>' +
-      (items.length > 1 ? '<div class="ks-nav">' + items.map(function (n, i) { return n[0] === cur ? '' : '<button type="button" class="ks-quiet" data-kx-nav="' + i + '" data-kx-label="' + esc(n[1]) + '">' + esc(tr(n[1])) + '</button>'; }).join('') + '</div>' : '') +
+      (items.length ? '<div class="ks-nav">' + items.map(function (n, i) { return '<button type="button" class="ks-quiet' + (n[0] === cur ? ' cur' : '') + '" data-kx-nav="' + i + '" data-kx-label="' + esc(n[1]) + '">' + esc(tr(n[1])) + '</button>'; }).join('') + '</div>' : '') +
       '<div class="ks-nav">' + (kx && !isFloorRole() && !de.classList.contains('ra-kiosk') ? '<button type="button" class="ks-quiet" id="kx-full">' + esc(t('fullConsole')) + '</button>' : '') +
       (!kx && role() ? '<button type="button" class="ks-quiet" id="kx-view">' + esc(t('kioskView')) + '</button>' : '') +
       (role() ? '<button type="button" class="ks-quiet" id="kx-out">' + esc(t('exit')) + '</button>' : '') + '</div>';
-    V.innerHTML = '<div class="kx ks" lang="' + lang + '" data-kx-lang="' + lang + '">' +
+    V.innerHTML = '<div class="kx ks' + (o.list ? ' list' : '') + '" lang="' + lang + '" data-kx-lang="' + lang + '">' +
       '<div class="ks-room kx-house" data-room="' + esc(o.room || '') + '" role="img" aria-label="' + esc(o.room ? t('room_' + o.room) : '') + '">' +
         '<div class="ks-clip"><img class="ks-still" src="/dollhouse/rooms/' + esc(o.room || 'pick') + '.jpg" alt="" decoding="async" draggable="false">' + (c ? '<i class="ks-tint" style="--ks-c:' + c.bg + '"></i>' : '') + '</div>' +
         '<img class="ks-logo" src="/logo/raw-logo-abyss.svg" alt="">' +
+        photoHtml(o) +
       '</div>' +
       '<div class="ks-pane">' +
         '<div class="ks-top">' +
@@ -682,20 +665,42 @@
           (o.more ? '<button type="button" class="ks-i" id="kx-more-b" aria-label="' + esc(t('more')) + '" aria-expanded="false">' + ICON.dots + '</button>' : '') +
           '<button type="button" class="ks-i" id="kx-help" aria-label="' + esc(t('help')) + '" aria-expanded="false">' + ICON.help + '</button>' +
         '</div>' +
-        '<h2 class="kx-say" id="kx-say">' + esc(o.say || '') + '</h2>' +
+        '<h2 class="kx-say' + (o.alarm ? ' alarm' : '') + '" id="kx-say">' + esc(o.say || '') + '</h2>' +
         (o.sub ? '<div class="kx-sub" id="kx-sub">' + esc(o.sub) + '</div>' : '') +
+        '<div class="ks-note" id="kx-note"></div>' +
         '<div class="kx-main">' + (o.body || '') + '</div>' +
         '<div class="ks-foot">' + (o.foot || '') + '</div>' +
         sheetHtml('kx-helptext', t('help'), helpInner) + (o.more ? sheetHtml('kx-more', t('more'), o.more) : '') +
       '</div></div>';
     var el = V.firstChild, clip = el.querySelector('.ks-clip'), still = el.querySelector('.ks-still');
+    /* ONE main button, at the bottom of the pane. A step that did not name its own (foot) has it found: the one
+     * big button of its body is moved down there. A submit button keeps its form by the form's id. A list of
+     * jobs, and a step with several big buttons, keep theirs where they are. */
+    if (o.foot == null && !o.list) {
+      var gos = [].filter.call(el.querySelectorAll('.kx-main button.kx-go, .kx-main button.btn.p'), function (b) { return !b.closest('[hidden]'); });
+      if (gos.length === 1) {
+        var go = gos[0], fm = go.closest('form');
+        if (fm && go.type === 'submit') { if (!fm.id) fm.id = 'ks-form'; go.setAttribute('form', fm.id); }
+        go.classList.add('ks-go'); el.querySelector('.ks-foot').appendChild(go);
+      }
+    }
+    var note = el.querySelector('.ks-note'); notes.forEach(function (n) { note.appendChild(n); }); takeToasts();
+    if (kept && Date.now() - kept.at < 6000) {
+      Object.keys(kept.v).forEach(function (id) { var f = el.querySelector('#' + id); if (f && !f.value) { f.value = kept.v[id]; f.dispatchEvent(new Event('input', { bubbles: true })); } });
+    }
+    kept = null;
     if (root.RaScan && root.RaScan.enhanceAll) root.RaScan.enhanceAll(el);
     still.addEventListener('error', function () { still.style.visibility = 'hidden'; });
     scrollTop0(V); layStage(el);
     if (o.room) want3D(clip, o.room);
     var q = function (sel) { return el.querySelector(sel); };
     var bk = q('#kx-back'); if (bk) bk.onclick = function () { o.back(); };
-    q('#kx-lang').onclick = function () { setLang(lang === 'hi' ? 'en' : 'hi'); if (o.redraw) o.redraw(); };
+    q('#kx-lang').onclick = function () {
+      // what the worker has typed stays typed: the step is drawn again in the other language, with it
+      var v = {}; [].forEach.call(el.querySelectorAll('.kx-main input[id], .kx-main textarea[id]'), function (f) { if (f.value && f.type !== 'checkbox' && f.type !== 'radio') v[f.id] = f.value; });
+      kept = { at: Date.now(), v: v };
+      setLang(lang === 'hi' ? 'en' : 'hi'); if (o.redraw) o.redraw();
+    };
     var sp = q('#kx-speak'); if (sp) sp.onclick = function () { speak((o.say || '') + '. ' + (o.sub || '') + ' ' + (o.spoken || '')); };
     var sheet = function (btn, sh, onOpen) {
       if (!btn || !sh) return;
@@ -706,7 +711,11 @@
     var ht = q('#kx-helptext');
     sheet(q('#kx-help'), ht, function () { speak(ht.querySelector('.ks-help-t').textContent); });
     sheet(q('#kx-more-b'), q('#kx-more'));
-    [].forEach.call(ht.querySelectorAll('[data-kx-nav]'), function (b) { b.onclick = function () { var n = items[+b.getAttribute('data-kx-nav')]; if (n && typeof navTo === 'function') (root.navTo || navTo)(n[0]); }; });
+    [].forEach.call(ht.querySelectorAll('[data-kx-nav]'), function (b) { b.onclick = function () {
+      var n = items[+b.getAttribute('data-kx-nav')]; ht.hidden = true; if (!n) return;
+      // the screen they are on: back to its first step
+      if (n[0] === cur && typeof loadView === 'function') loadView(); else if (typeof navTo === 'function') (root.navTo || navTo)(n[0]);
+    }; });
     var f = q('#kx-full'); if (f) f.onclick = function () { setKioskView(false); };
     var vw = q('#kx-view'); if (vw) vw.onclick = function () { setKioskView(true); };
     // Exit is the shell's own sign-out: its button is in the rail, which the kiosk does not draw.
@@ -720,6 +729,7 @@
   function layStage(el) {
     if (!el || !document.body.contains(el)) return;
     var h = Math.floor(root.innerHeight - el.getBoundingClientRect().top - (kioskOn() ? 0 : bottomReserve()));
+    if (el.scrollTop) el.scrollTop = 0;
     el.style.height = Math.max(320, h) + 'px';
     el.classList.toggle('tall', root.innerWidth < 700 || root.innerWidth < root.innerHeight);
     /* The room FILLS its pane: it is scaled until it covers the pane (as a photograph is with "cover"), centred,

@@ -506,9 +506,10 @@
       btn('', escHtml(T('Start packing')), 'p', ' type="submit" data-net') + '</form>';
     var draw = function () { viewPacking(item, V); };
     K.frame(V, { room: 'pack', list: true, count: K.t('pkStation') + ' · ' + station('packing', 'Packing 1'), say: being.length ? K.t('pkBeing') : orders.length ? K.t('pkChoose') : K.t('pkNone'), help: K.t('hPkChoose'), redraw: draw,
-      body: '<div class="kx-list kx-form">' + (being.length ? '<div class="card" id="fo-pk-being">' + table([T('Shipment'), T('Order'), T('Started'), ''], being.map(function (s) {
-        return '<tr><td class="mono">' + escHtml(s.shipmentNo) + (s.awaitingShelf ? ' ' + chip('warn', T('Packed: put it on the despatch shelf')) : '') + '</td><td>' + escHtml(s.soNumber || 'Order without a number') + '</td><td>' + escHtml(when(s.createdAt)) + '</td><td>' + btn('', escHtml(T('Open')), 'p', ' data-open="' + s.shipmentId + '" style="width:auto!important"') + '</td></tr>';
-      })) + '</div>' : '') + startForm + '</div>',
+      body: '<div class="kx-list kx-form">' + (being.length ? '<div class="kx-tiles" id="fo-pk-being">' + being.map(function (s) {
+        // one shipment, one large button: its number, then the order and when it was started (a table of four columns did not fit a phone)
+        return '<button type="button" class="kx-tile" data-open="' + s.shipmentId + '"><b>' + escHtml(s.shipmentNo) + '</b><span>' + escHtml(s.soNumber || T('Order without a number')) + ' · ' + escHtml(when(s.createdAt)) + (s.awaitingShelf ? '<br>' + escHtml(T('Packed: put it on the despatch shelf')) : '') + '</span></button>';
+      }).join('') + '</div>' : '') + startForm + '</div>',
       more: stationRow('fo-pk-st', 'packing', 'Packing 1') });
     on('fo-pk-st', 'change', function () { setStation('packing', val('fo-pk-st')); });
     on('fo-pk-new', 'submit', async function (e) {
@@ -619,7 +620,11 @@
     };
     if (!cur) {
       K.frame(V, { room: 'ship', list: true, count: K.t('lgStation') + ' · ' + station('logistics', 'Logistics 1'), say: list.length ? K.t('lgChoose') : K.t('lgNone'), help: K.t('hLgChoose'), redraw: draw,
-        body: '<div class="kx-list kx-form">' + shipped + (list.length ? waiting : '') + '</div>', more: stationRow('fo-lg-st', 'logistics', 'Logistics 1') });
+        // one shipment, one large button (seven columns did not fit a tablet's pane, and the button fell off a phone)
+        body: '<div class="kx-list kx-form">' + shipped + (list.length ? '<div class="kx-tiles" id="fo-lg-list">' + list.map(function (s) {
+          return '<button type="button" class="kx-tile" data-lg="' + s.shipmentId + '"><b>' + escHtml(s.shipmentNo) + '</b><span>' + escHtml(s.soNumber || '') + ' · ' + escHtml(T(shipWord(s.status))) + '<br>' +
+            escHtml(s.shelf ? s.shelf : T('Not on the shelf')) + ' · ' + s.cartonsChecked + ' / ' + (s.cartonCount || 0) + (s.holdReason ? '<br>' + escHtml(s.holdReason) : '') + '</span></button>';
+        }).join('') + '</div>' : '') + '</div>', more: stationRow('fo-lg-st', 'logistics', 'Logistics 1') });
       wire(); return;
     }
     // COMPLIANCE-DOCS-IN: the documents RAW OS issued for this shipment's lots, products and order. Facts only:
