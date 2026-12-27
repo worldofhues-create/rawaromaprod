@@ -500,7 +500,7 @@
     var orders = (cand && cand.orders) || [], lots = (cand && cand.lots) || [], being = (q && q.items) || [];
     var startForm = !cand ? '' : '<form id="fo-pk-new">' +
       sel('fo-pk-so', T('Sales order'), [['', T(orders.length ? 'Choose an order…' : 'No confirmed orders')]].concat(orders.map(function (o) { return [o.salesOrderId, (o.soNumber || 'Order without a number') + (o.customerName ? ' · ' + o.customerName : '')]; })), '') +
-      '<fieldset style="border:0;padding:0;margin:0;min-width:0"><legend class="t-cap">' + escHtml(T('QC-approved lots it ships from')) + '</legend>' + (lots.length ? '<div style="display:flex;flex-direction:column;gap:4px;max-height:260px;overflow:auto">' + lots.map(function (l, i) {
+      '<fieldset style="border:0;padding:0;margin:0;min-width:0"><legend class="t-cap">' + escHtml(T('QC-approved lots it ships from')) + '</legend>' + (lots.length ? '<div style="display:flex;flex-direction:column;gap:4px">' + lots.map(function (l, i) {
         return '<label class="kx-check"><input type="checkbox" name="fo-pk-lot" value="' + escHtml(l.finishedGoodBatchId) + '" id="fo-pk-lot-' + i + '"><span class="mono" style="white-space:nowrap">' + escHtml(l.batchNumber || 'No batch number') + '</span><span class="t-cap">' + escHtml([l.productName, l.packSize].filter(Boolean).join(' · ')) + '</span></label>';
       }).join('') + '</div>' : '<div class="t-cap">' + escHtml(T('No lot has passed packaging QC yet.')) + '</div>') + '</fieldset>' +
       btn('', escHtml(T('Start packing')), 'p', ' type="submit" data-net') + '</form>';

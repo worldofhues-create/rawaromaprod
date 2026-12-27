@@ -87,6 +87,7 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await expect(page.locator('.toast, [role=status]').filter({ hasText: /tolerance/ }).first()).toBeVisible(); // 10.2 g is outside 10 ± 0.1
   await page.locator('#fo-u-w').fill('10.05');
   await typedThenSigned(page, 'Record unit + print label', 'fo-u-w', 10050);
+  await expect(page.getByRole('button', { name: 'Open next carton' })).toBeVisible(); // the step after the unit is on screen before More is opened: a redraw closes it
   await inMore(page, () => expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible()); // the shipment's tables are behind "More"
   const unitCode = sql(`select unit_code from sales.shipment_unit u join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   expect(sql(`select net_mg || ' ' || weight_source from sales.shipment_unit where unit_code='${unitCode}'`)).toBe('10050 typed');
@@ -94,9 +95,11 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await page.getByRole('button', { name: 'Open next carton' }).click();
   await page.locator('#fo-scan-u').fill(unitCode);
   await page.getByRole('button', { name: 'Add to carton' }).click();
+  await expect(page.locator('#fo-c-w')).toBeVisible(); // the carton step is on screen before More is opened
   await inMore(page, () => expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.locator('#fo-c-w').fill('60');
   await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000);
+  await expect(page.getByRole('button', { name: /Finish packing/ })).toBeVisible(); // the finish step is on screen before More is opened
   await inMore(page, () => expect(page.locator('tr', { hasText: 'Closed' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.getByRole('button', { name: /Finish packing/ }).click();
   await expect(page.locator('#fo-shelf-loc')).toBeVisible();

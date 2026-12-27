@@ -207,6 +207,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await kioskShot(page, 'pack-1-unit');
   await page.locator('#fo-u-t').fill('10'); await page.locator('#fo-u-tol').fill('0.1'); await page.locator('#fo-u-w').fill('10.05'); await page.locator('#fo-u-seal').check();
   await typedThenSigned(page, 'Record unit + print label', 'fo-u-w', 10050);
+  await expect(page.getByRole('button', { name: 'Open next carton' })).toBeVisible(); // the step after the unit is on screen before More is opened: a redraw closes it
   await inMore(page, () => expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible());
   const unit = sql(`select unit_code from sales.shipment_unit u join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await jobDecodes(page, (await printedJob('customer', unit)).template, unit);
@@ -215,6 +216,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await expect(page.locator('#fo-scan-u')).toBeVisible();
   await kioskShot(page, 'pack-3-scan-unit');
   await wedge(page, '#fo-scan-u', unit, ']Q1', 'Enter');
+  await expect(page.locator('#fo-c-w')).toBeVisible(); // the carton step is on screen before More is opened
   await inMore(page, () => expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible());
   await kioskShot(page, 'pack-4-close-carton');
   await page.locator('#fo-c-w').fill('60');
