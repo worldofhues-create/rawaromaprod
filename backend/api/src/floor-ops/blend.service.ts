@@ -68,7 +68,7 @@ export class BlendService {
         from production.floor_job j left join production.floor_blend b on b.oil_batch_id = j.oil_batch_id
         left join platform.device_master d on d.device_id = b.machine_id
        where j.stage = 'DONE' and j.oil_batch_id is not null and j.batch_no is not null and b.ended_at is null
-       order by j.mixed_dt nulls last, j.created_dt limit 200`;
+       order by (b.started_at is null), j.mixed_dt nulls last, j.created_dt limit 200`;
     return rows.map((r) => ({ jobNo: r.job_no, batchNo: r.batch_no, oilBatchId: r.oil_batch_id, mixedAt: r.mixed_dt,
       blending: r.started_at ? { station: r.station, startedAt: r.started_at, startedBy: r.started_by,
         machine: r.machine_code ? { code: r.machine_code, name: r.machine_name ?? r.machine_code } as MachineRef : null,

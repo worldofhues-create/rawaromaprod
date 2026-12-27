@@ -130,6 +130,7 @@
     floorboard: ['floorboard', 'Floor board', 'activity', '__floorboard__'],
     returns: ['returns', 'Returns', 'history', '__returns__']
   };
+  var OWN = { packing: 'packing', logistics: 'logistics' };
   var BY_ROLE = {
     superadmin: ['devices', 'printq', 'maceration', 'packing', 'logistics', 'couriers', 'floorboard', 'returns'],
     admin: ['devices', 'maceration', 'couriers', 'floorboard'],
@@ -146,12 +147,13 @@
     var R = ROLES[role]; if (!R) return;
     BY_ROLE[role].forEach(function (k) {
       if (R.nav.some(function (n) { return n[0] === k; })) return;
-      R.nav.push(NAV[k].slice());
+      // A role whose whole job is one station opens on it: packing and logistics used to land on "Scan a lot".
+      if (OWN[role] === k) R.nav.unshift(NAV[k].slice()); else R.nav.push(NAV[k].slice());
     });
   });
 
   /* ── Devices ─────────────────────────────────────────────────────────────────────────────── */
-  var KINDS = [['label_printer', 'Label printer'], ['display', 'TV display'], ['kiosk', 'Kiosk tablet'], ['scale', 'Scale'], ['scanner', 'Barcode scanner'], ['temp_sensor', 'Temperature sensor']];
+  var KINDS = [['label_printer', 'Label printer'], ['display', 'TV display'], ['kiosk', 'Kiosk tablet'], ['scale', 'Scale'], ['scanner', 'Barcode scanner'], ['temp_sensor', 'Temperature sensor'], ['blending_machine', 'Blending machine']];
   // SCAN-4: what a scanner reads, recorded per station. Names match BarcodeDetector's, one vocabulary.
   var SYMS = [['qr_code', 'QR'], ['code_128', 'Code 128'], ['code_39', 'Code 39'], ['ean_13', 'EAN-13'], ['ean_8', 'EAN-8'], ['upc_a', 'UPC-A'], ['data_matrix', 'Data Matrix'], ['pdf417', 'PDF417']];
   function symWords(a) { return (a || []).map(function (k) { return (SYMS.filter(function (s) { return s[0] === k; })[0] || [0, k])[1]; }).join(', '); }
@@ -161,21 +163,29 @@
     return '<div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px;background:var(--panel-2);border-radius:var(--r-md)">' + qr +
       '<div><div class="t-cap">Pair "' + escHtml(dev.name) + '" at ' + escHtml(dev.station) + '</div><div style="font:600 44px/1.1 var(--font-mono);letter-spacing:.12em">' + escHtml(p.code) + '</div>' +
       '<div class="t-cap">On the device open ' + escHtml(location.origin) + '/pair.html, or scan the QR. Valid until ' + escHtml(when(p.expiresAt)) + ' (10 minutes), once.</div>' +
-      (dev.kind === 'temp_sensor' ? '<div class="t-cap">The sensor pairs with this code (POST /v1/device-agent/pair), then posts each reading as {"tempC":"18.25"} to <code>' + escHtml(location.origin) + '/v1/device-agent/temperature-readings</code> with its X-Device-Token. Until it is paired the zone is logged by hand.</div>' : '') +
+      (dev.kind === 'temp_sensor' ? '<div class="t-cap">Enter this code on the sensor. Once it is paired it sends each reading by itself; until then the zone is logged by hand.</div>' : '') +
       (dev.kind === 'label_printer' ? '<div class="t-cap">Print agent: <code>node tools/print-agent/agent.mjs pair --api ' + escHtml(location.origin) + ' --code ' + escHtml(p.code) + '</code></div>' : '') + '</div></div>';
   }
+  /** What the Blend station scans: the machine's code, its name and the largest batch it takes. */
+  async function printMachineLabel(m) {
+    var o = { labelKind: 'blending_machine', subjectRef: m.config.code, code: m.config.code, title: 'BLENDING MACHINE', defaultStation: m.station,
+      lines: [['Machine', m.name], ['Takes up to', W.formatWeight(m.config.maxBatchMg, 'kg')], ['Station', m.station]] };
+    if (can('platform:print_job:write')) { await stepPrint(o); return; }
+    printTemplate(o.title + ' ' + o.code, RaLabel.build({ brand: 'RESEARCH-LED AROMA WORKS', title: o.title, lines: o.lines, code: o.code }, '100x50'));
+  }
+  function cfgOf(x) { return (x && x.config) || {}; }
   async function viewDevices(item, V) {
     var canWrite = can('platform:device:write');
     V.innerHTML = '<div class="loading">Loading…</div>';
     var d = await call('/v1/devices'); if (!d) { V.innerHTML = errBox('Devices are not available.'); return; }
     var alerts = (await call('/v1/floor/alerts')) || { items: [] };
     var rows = (d.items || []).map(function (x) {
-      var tone = x.status === 'revoked' ? 'neutral' : x.online ? 'ok' : x.status === 'pending' ? 'warn' : 'bad';
-      var word = x.status === 'revoked' ? 'Revoked' : x.kind === 'scanner' ? 'Recorded' : x.online ? 'Online' : x.status === 'pending' ? 'Not paired' : 'Offline';
+      var tone = x.status === 'revoked' ? 'neutral' : cfgOf(x).outOfUse ? 'warn' : x.online ? 'ok' : x.status === 'pending' ? 'warn' : 'bad';
+      var word = x.status === 'revoked' ? 'Revoked' : x.kind === 'scanner' ? 'Recorded' : x.kind === 'blending_machine' ? (cfgOf(x).outOfUse ? 'Out of use' : 'In use') : x.online ? 'Online' : x.status === 'pending' ? 'Not paired' : 'Offline';
       var cfg = x.config || {};
       return '<tr><td>' + escHtml(x.name) + '</td><td>' + escHtml((KINDS.filter(function (k) { return k[0] === x.kind; })[0] || [0, x.kind])[1]) + '</td><td>' + escHtml(x.station) + '</td><td>' + chip(tone, word) + '</td>' +
-        '<td class="t-cap">' + escHtml([cfg.language, cfg.size, cfg.screen, cfg.resolutionMg ? cfg.resolutionMg + ' mg' : '', x.kind === 'scanner' ? symWords(cfg.symbologies) : '', x.agentVersion ? 'agent ' + x.agentVersion + (x.rendererVersion ? ', labels ' + String(x.rendererVersion).slice(0, 7) : '') : '', cfg.connection === 'usb_wedge' ? 'USB keyboard' : cfg.connection === 'bluetooth' ? 'Bluetooth' : cfg.connection === 'camera' ? 'Camera' : ''].filter(Boolean).join(' · ')) + '</td><td>' + escHtml(when(x.lastSeenAt)) + '</td>' +
-        '<td style="white-space:nowrap">' + (x.kind === 'scale' && x.status !== 'revoked' ? (canWrite ? btn('', 'Calibration', 'sm', ' data-calib="' + x.deviceId + '"') + ' ' : '') + btn('', 'Check weight', 'sm', ' data-checkw="' + x.deviceId + '"') + ' ' : '') + (canWrite && x.status !== 'revoked' ? (x.kind === 'scanner' ? '' : btn('', 'New code', 'sm', ' data-code="' + x.deviceId + '"') + ' ') + btn('', 'Revoke', 'sm', ' data-revoke="' + x.deviceId + '"') : '') + '</td></tr>';
+        '<td class="t-cap">' + escHtml([x.kind === 'blending_machine' ? cfg.code + ' · takes up to ' + W.formatWeight(cfg.maxBatchMg, 'kg') : '', cfg.language, cfg.size, cfg.screen, cfg.resolutionMg ? cfg.resolutionMg + ' mg' : '', x.kind === 'scanner' ? symWords(cfg.symbologies) : '', x.agentVersion ? 'agent ' + x.agentVersion + (x.rendererVersion ? ', labels ' + String(x.rendererVersion).slice(0, 7) : '') : '', cfg.connection === 'usb_wedge' ? 'USB keyboard' : cfg.connection === 'bluetooth' ? 'Bluetooth' : cfg.connection === 'camera' ? 'Camera' : ''].filter(Boolean).join(' · ')) + '</td><td>' + escHtml(when(x.lastSeenAt)) + '</td>' +
+        '<td style="' + (x.kind === 'blending_machine' ? 'min-width:210px;line-height:2.6' : 'white-space:nowrap') + '">' + (x.kind === 'scale' && x.status !== 'revoked' ? (canWrite ? btn('', 'Calibration', 'sm', ' data-calib="' + x.deviceId + '"') + ' ' : '') + btn('', 'Check weight', 'sm', ' data-checkw="' + x.deviceId + '"') + ' ' : '') + (canWrite && x.status !== 'revoked' ? (x.kind === 'blending_machine' ? btn('', 'Print label', 'sm', ' data-mlabel="' + x.deviceId + '"') + ' ' + btn('', cfg.outOfUse ? 'Back in use' : 'Take out of use', 'sm', ' data-muse="' + x.deviceId + '"') + ' ' + btn('', 'Edit', 'sm', ' data-medit="' + x.deviceId + '"') + ' ' : x.kind === 'scanner' ? '' : btn('', 'New code', 'sm', ' data-code="' + x.deviceId + '"') + ' ') + btn('', 'Revoke', 'sm', ' data-revoke="' + x.deviceId + '"') : '') + '</td></tr>';
     });
     var form = canWrite ? card('Add a device', 'one station per device', '<form id="fo-add">' + grid([
       sel('fo-kind', 'Kind', KINDS, FV.kind || 'label_printer'), fld('fo-station', 'Station', 'placeholder="Packing 1" required'), fld('fo-name', 'Name', 'placeholder="Zebra ZD421" required'),
@@ -187,6 +197,8 @@
       // FLOOR-FIX-16: how the kiosk reads this scale over Web Serial.
       sel('fo-proto', 'Scale protocol', Object.keys((window.RaScaleSerial || { PROTOCOLS: { generic: { name: 'Generic' } } }).PROTOCOLS).map(function (k) { return [k, RaScaleSerial.PROTOCOLS[k].name]; }), 'generic'),
       sel('fo-baud', 'Scale baud rate', [['', 'Protocol default']].concat(((window.RaScaleSerial || { BAUDS: [] }).BAUDS).map(function (b) { return [String(b), String(b)]; })), ''),
+      fld('fo-mcode', 'Machine code, printed on its label (for a blending machine)', 'placeholder="BM-1" maxlength="20"'),
+      fld('fo-mmax', 'Largest batch it takes, in kg (for a blending machine)', 'inputmode="decimal" placeholder="25"'),
       // FLOOR-TEMP-1: a sensor reads one zone; the zone is set up on the Temperatures screen first.
       fld('fo-zone', 'Sensor zone code (for a temperature sensor)', 'placeholder="RM-STORE-A"'),
       sel('fo-conn', 'Scanner connection', [['usb_wedge', 'USB keyboard (wedge)'], ['bluetooth', 'Bluetooth'], ['camera', 'Tablet / phone camera']], 'usb_wedge'),
@@ -212,13 +224,32 @@
       e.preventDefault();
       var kind = val('fo-kind'); FV.kind = kind;
       var config = kind === 'label_printer' ? { language: val('fo-lang'), size: val('fo-size') } : kind === 'kiosk' ? { screen: val('fo-screen') } : kind === 'scale' ? Object.assign({ category: val('fo-cat'), protocol: val('fo-proto') }, val('fo-baud') ? { baudRate: Number(val('fo-baud')) } : {}, val('fo-res') ? { resolutionMg: Number(val('fo-res')) } : {}) :
+        kind === 'blending_machine' ? { code: val('fo-mcode'), maxBatchMg: W.parseToMg(val('fo-mmax'), 'kg') } :
         kind === 'temp_sensor' ? { zoneCode: val('fo-zone') } :
         kind === 'scanner' ? { connection: val('fo-conn'), symbologies: [].map.call(document.querySelectorAll('input[name="fo-sym"]:checked'), function (c) { return c.value; }) } : {};
       var r = await call('/v1/devices', 'POST', { kind: kind, station: val('fo-station'), name: val('fo-name'), config: config });
       if (!r) return;
-      if (!r.pairing) { FV.pair = ''; toast('Scanner recorded for ' + r.device.station + ': ' + symWords(r.device.config.symbologies) + '.', 'good'); viewDevices(item, V); return; }
+      if (!r.pairing) { FV.pair = ''; if (kind === 'blending_machine') { toast(r.device.name + ' is on file as ' + r.device.config.code + '. Print its label and stick it on the machine.', 'good'); viewDevices(item, V); return; } toast('Scanner recorded for ' + r.device.station + ': ' + symWords(r.device.config.symbologies) + '.', 'good'); viewDevices(item, V); return; }
       FV.pair = pairBlock(r.device, r.pairing); viewDevices(item, V);
     });
+    // A blending machine: its label (what the Blend station scans), in or out of use, and its largest batch.
+    function machineOf(b, a) { return (d.items || []).filter(function (x) { return x.deviceId === b.getAttribute(a); })[0]; }
+    V.querySelectorAll('[data-mlabel]').forEach(function (b) { b.addEventListener('click', function () {
+      var m = machineOf(b, 'data-mlabel');
+      printMachineLabel(m);
+    }); });
+    V.querySelectorAll('[data-muse]').forEach(function (b) { b.addEventListener('click', async function () {
+      var m = machineOf(b, 'data-muse'), off = !m.config.outOfUse;
+      if (off && !(await sure('No batch can be started in ' + m.config.code + ' until it is back in use. A batch already in it can still be ended.', 'Take out of use'))) return;
+      if (await call('/v1/devices/' + m.deviceId, 'PATCH', { config: Object.assign({}, m.config, { outOfUse: off }) })) { toast(m.config.code + (off ? ' is out of use.' : ' is back in use.'), 'good'); viewDevices(item, V); }
+    }); });
+    V.querySelectorAll('[data-medit]').forEach(function (b) { b.addEventListener('click', async function () {
+      var m = machineOf(b, 'data-medit');
+      var a = await ask('Edit ' + m.config.code, 'The code is on its label, so it does not change here. For a new code, revoke this machine and add it again.', [{ n: 'name', l: 'Name', req: true, value: m.name }, { n: 'max', l: 'Largest batch it takes (kg)', req: true, value: String(m.config.maxBatchMg / 1e6) }], 'Save');
+      if (!a) return;
+      var mg = W.parseToMg(a.max, 'kg'); if (!mg) { toast('Type the largest batch in kilograms, for example 25.', 'bad'); return; }
+      if (await call('/v1/devices/' + m.deviceId, 'PATCH', { name: a.name, config: Object.assign({}, m.config, { maxBatchMg: mg }) })) { toast('Saved.', 'good'); viewDevices(item, V); }
+    }); });
     V.querySelectorAll('[data-code]').forEach(function (b) {
       b.addEventListener('click', async function () {
         var dev = (d.items || []).filter(function (x) { return x.deviceId === b.getAttribute('data-code'); })[0];
@@ -481,10 +512,10 @@
     var unitRows = units.map(function (u) { return '<tr><td class="mono">' + escHtml(u.unitCode) + '</td><td>' + escHtml(u.batchNumber || '') + '</td><td>' + escHtml(W.formatWeight(u.netMg, 'g')) + ' <span class="t-cap">' + escHtml(u.weightSource === 'scale' ? 'from scale' : 'typed') + '</span></td><td>' + (u.cartonId ? chip('ok', 'in carton ' + ((s.cartons || []).filter(function (c) { return c.cartonId === u.cartonId; })[0] || {}).seq) : chip('warn', 'not in a carton')) + '</td></tr>'; });
     var cartonRows = (s.cartons || []).map(function (c) { return '<tr><td class="mono">' + escHtml(c.cartonCode) + '</td><td>' + chip(c.status === 'OPEN' ? 'warn' : 'ok', shipWord(c.status)) + '</td><td>' + (c.grossMg ? escHtml(W.formatWeight(c.grossMg, 'g')) : '') + '</td></tr>'; });
     var packing = s.status === 'PACKING';
-    V.innerHTML = '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px">' + btn('fo-back', '← Shipments', 'sm') + '<b class="mono">' + escHtml(s.shipmentNo) + '</b> ' + chip(packing ? 'warn' : 'ok', shipWord(s.status)) + ' <span class="t-cap">order ' + escHtml(s.soNumber || 'Order without a number') + ' · station ' + escHtml(stn()) + '</span></div>' +
+    V.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px">' + btn('fo-back', '← Shipments', 'sm') + '<b class="mono">' + escHtml(s.shipmentNo) + '</b> ' + chip(packing ? 'warn' : 'ok', shipWord(s.status)) + ' <span class="t-cap">order ' + escHtml(s.soNumber || 'Order without a number') + ' · station ' + escHtml(stn()) + '</span></div>' +
       (packing ? card('Fill a unit', 'weigh, seal, label', '<form id="fo-u">' + grid([sel('fo-u-lot', 'Lot', (s.lotNames || s.lots.map(function (l) { return { finishedGoodBatchId: l }; })).map(function (l) { return [l.finishedGoodBatchId, l.batchNumber || 'No batch number']; }), s.lots[0]),
         fld('fo-u-t', 'Target (g)', 'inputmode="decimal" required value="' + escHtml(FV.target || '') + '"'), fld('fo-u-tol', 'Tolerance ± (g)', 'inputmode="decimal" required value="' + escHtml(FV.tol || '') + '"'), weightField('fo-u-w', 'Net weight'),
-        '<label style="display:flex;gap:6px;align-items:center"><input id="fo-u-seal" type="checkbox"> Sealed / capped / tamper seal</label>', btn('', 'Record unit + print label', 'p', ' type="submit" data-net')]) + '</form>') +
+        '<label style="display:flex;gap:6px;align-items:center"><input id="fo-u-seal" type="checkbox"> Sealed / capped / tamper seal</label>', btn('', 'Record unit + print label', 'p', ' type="submit" data-net style="height:auto;min-height:44px;white-space:normal;max-width:100%"')]) + '</form>') +
         card('Carton', open ? 'scan units into ' + open.cartonCode : 'open the next carton', open ? '<form id="fo-scan">' + grid([fld('fo-scan-u', 'Scan unit label', 'data-scan autofocus autocomplete="off"'), btn('', 'Add to carton', 'p', ' type="submit" data-net')]) + '</form><form id="fo-close" style="margin-top:10px">' + grid([weightField('fo-c-w', 'Carton gross weight'), btn('', 'Weigh + close carton', 'sm', ' type="submit" data-net')]) + '</form>' : btn('fo-open', 'Open next carton', 'p', ' data-net')) +
         card('Finish', 'every unit in a closed carton, labels printed', btn('fo-finish', 'Finish packing: print carton labels + packing list', 'p', ' data-net')) : '') +
       // C28: packed -> the ready-for-despatch shelf. Logistics picks it up from there and checks no carton until it is.
@@ -720,7 +751,10 @@
     e.preventDefault();
     (t.hasAttribute('data-step-print') ? stepPrint : stepReprint)(o);
   });
-  window.RA.stepPrint = stepPrint; window.RA.stepReprint = stepReprint; window.RA.stepButtons = stepButtons;
+  // The picker, verifier and mixer hold no Print queue rights (an owner decision). Their label prints in the
+  // browser; asking the server first only put a refusal on their screen after every label.
+  window.RA.stepPrint = function (o) { return can('platform:print_job:write') ? stepPrint(o) : Promise.resolve(null); };
+  window.RA.stepReprint = stepReprint; window.RA.stepButtons = stepButtons;
   // C25d: a label the server already queued (READY FOR QC, the QC 1 rack): print it here if no printer took it.
   window.RA.printJobs = handleJobs;
 

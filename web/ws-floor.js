@@ -666,7 +666,7 @@
     var showName = can('production:floor_mix:reveal_name');
     V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:880px"><div class="card" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + code(d.jobNo) + '<span>tote ' + esc(d.tote || '—') + '</span>' + btn('fl-rpv', 'Reprint VERIFIED', 'sm') + '</div>' +
       '<div class="card" style="display:flex;flex-direction:column;gap:10px">' + d.steps.map(function (s) {
-        return '<div style="display:flex;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)' + (s.next ? ';font-weight:600' : '') + '"><b style="font-size:20px">' + s.seq + '</b><span style="flex:1;font-size:18px">' + esc(s.instruction) + '</span>' +
+        return '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)' + (s.next ? ';font-weight:600' : '') + '"><b style="font-size:20px">' + s.seq + '</b><span style="flex:1 1 200px;min-width:0;overflow-wrap:anywhere;font-size:18px">' + esc(s.instruction) + '</span>' +
           (s.done ? chip('g', 'Done') : s.next ? (showName && /^Add line \d+:/.test(s.instruction) ? btn('fl-rv', 'Show the name', '', big(' data-reveal="' + s.seq + '"')) : '') + btn('fl-st-' + s.seq, 'Done', 'p', big(' data-step="' + s.seq + '"')) : chip('n', 'Later')) + '</div>' +
           // The name lands here, under the step it belongs to, and nowhere else.
           (s.next ? '<div id="fl-reveal" role="status" aria-live="polite" style="display:none;padding:10px 0;font-size:20px"></div>' : '');
@@ -704,49 +704,109 @@
           var r = await call('/v1/floor/jobs/' + id + '/mix/complete', { method: 'POST', body: { outputMg: outputMg } });
           if (r.status >= 400) { fail(err(r, 'The mix was not finished.')); return; }
           var d = data(r); close();
-          toast('Mixed: batch ' + d.batchNo + (d.shortMg > 0 ? '. Short of the order by ' + W.formatIn(d.shortMg, 'g') + ': the planner is told.' : ''), d.shortMg > 0 ? 'bad' : 'good');
+          toast('Mixed: batch ' + d.batchNo + (d.shortMg > 0 ? '. Short of the order by ' + W.formatIn(d.shortMg, 'g') + ': the planner is told.' : '.') + ' It goes to the blending machine.', d.shortMg > 0 ? 'bad' : 'good');
           printLabel(d.label); loadView();
         } });
     };
   }
 
   /* ── C25d (a): the blending station ───────────────────────────────────────────────────
-   * After Mix the batch goes on the blending machine. Scan the MIXED label to start (a typed code needs
-   * a reason); End blend prints READY FOR QC (the station's printer, else the browser). QC 1 waits for it. */
+   * After Mix the batch goes in a blending machine. Scan the MIXED label, then the machine's label (once the
+   * plant has a machine on Devices; with none on file the batch label alone starts the blend). A machine that
+   * last held a different oil asks one question, "Cleaned since?". The card counts the planned minutes down;
+   * ending before they are up asks why. End blend prints READY FOR QC (the station's printer, else the
+   * browser). QC 1 waits for it. Batch numbers and machine codes only: never what is in the batch. */
+  function blendLeft(b, now) {
+    if (!b.machine) return '';
+    if (!b.plannedMinutes) return 'No set time: end the blend when it is ready.';
+    var min = Math.ceil((new Date(b.dueAt).getTime() - now) / 60000);
+    return min > 0 ? min + (min === 1 ? ' minute' : ' minutes') + ' left of ' + b.plannedMinutes : 'The ' + b.plannedMinutes + ' minutes are up. End the blend.';
+  }
   async function viewBlend(item, V) {
     V.innerHTML = '<div class="loading">Loading…</div>';
     var res = await call('/v1/floor/blend/queue');
     if (res.status === 403) { V.innerHTML = errBox('Your role does not work the blending station.'); return; }
     if (res.status >= 400) { V.innerHTML = errBox(err(res, 'The blending queue is not available.')); return; }
-    var items = (data(res) || {}).items || [];
+    var d = data(res) || {}, items = d.items || [], machines = d.machines || [], skew = d.now ? new Date(d.now).getTime() - Date.now() : 0;
     var k = null; try { k = JSON.parse(localStorage.getItem('ra.kiosk') || 'null'); } catch (x) { /* private mode */ }
-    var station = (k && k.station) || 'Blending';
+    var station = (k && k.station) || 'Blending', big1 = 'min-height:52px;font-size:18px';
     V.innerHTML = '<div style="display:flex;flex-direction:column;gap:14px;max-width:880px">' +
-      '<form id="fl-bl" class="card" style="display:flex;flex-direction:column;gap:12px"><div style="font-size:18px">Scan the MIXED label on the batch to start blending at <b>' + esc(station) + '</b>.</div>' +
-      '<label>MIXED label<input id="fl-bl-code" data-scan class="fld" autocomplete="off" placeholder="B-2612-0001" style="min-height:52px;font-size:18px"></label>' +
-      '<label id="fl-bl-why-l" hidden>The label could not be scanned: why?<input id="fl-bl-why" class="fld" style="min-height:52px;font-size:18px"></label>' +
+      '<form id="fl-bl" class="card" style="display:flex;flex-direction:column;gap:12px"><div style="font-size:18px">' + (machines.length ? 'Scan the MIXED label on the batch, then the label on the blending machine.' : 'Scan the MIXED label on the batch to start blending at <b>' + esc(station) + '</b>.') + '</div>' +
+      '<label>MIXED label<input id="fl-bl-code" data-scan class="fld" autocomplete="off" placeholder="B-2612-0001" style="' + big1 + '"></label>' +
+      '<label id="fl-bl-why-l" hidden>The label could not be scanned: why?<input id="fl-bl-why" class="fld" style="' + big1 + '"></label>' +
+      (machines.length ? '<label>Blending machine label<input id="fl-bl-m" data-scan class="fld" autocomplete="off" placeholder="' + esc(machines[0].code) + '" style="' + big1 + '"></label>' +
+        '<label id="fl-bl-mwhy-l" hidden>The machine label could not be scanned: why?<input id="fl-bl-mwhy" class="fld" style="' + big1 + '"></label>' +
+        '<label style="display:flex;flex-direction:column">Speed in turns a minute (optional)<input id="fl-bl-rpm" class="fld" inputmode="numeric" autocomplete="off" style="' + big1 + ';max-width:260px"></label>' : '') +
+      '<div id="fl-bl-ask" role="group" aria-live="polite" hidden></div>' +
       '<div id="fl-err" role="alert" style="color:var(--red);min-height:20px"></div>' + btn('fl-bl-go', 'Start blending', 'p', big(' type="submit"')) + '</form>' +
       (items.length ? items.map(function (b) {
+        var g = b.blending;
         return '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + code(b.batchNo) +
-          (b.blending ? chip('b', 'On ' + b.blending.station + ' since ' + localTime(b.blending.startedAt)) : chip('n', 'Waiting')) + '</div><div style="color:var(--ink-3);margin-top:4px">Job ' + esc(b.jobNo) + (b.mixedAt ? ' · mixed ' + esc(localTime(b.mixedAt)) : '') + '</div></div>' +
-          (b.blending ? btn('fl-bl-end-' + esc(b.oilBatchId), 'End blend and print READY FOR QC', 'p', big(' data-end="' + esc(b.oilBatchId) + '"')) : '') + '</div>';
-      }).join('') : '<div class="card">Nothing waiting at the blending machine.</div>') + '</div>';
-    $('fl-bl-code').focus();
+          (g ? chip('b', g.machine ? 'In ' + g.machine.name + ' ' + g.machine.code : 'Blending at ' + g.station) : chip('n', 'Waiting')) + '</div>' +
+          (g ? '<div style="margin-top:4px;font-size:18px" data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(g, Date.now() + skew)) + '</div>' : '') +
+          '<div style="color:var(--ink-3);margin-top:4px">Job ' + esc(b.jobNo) + (g ? ' · started ' + esc(localTime(g.startedAt)) + (g.rpm ? ' · ' + esc(g.rpm) + ' turns a minute' : '') : b.mixedAt ? ' · mixed ' + esc(localTime(b.mixedAt)) : '') + '</div></div>' +
+          (g ? btn('fl-bl-end-' + esc(b.oilBatchId), 'End blend and print READY FOR QC', 'p', big(' data-end="' + esc(b.oilBatchId) + '"')) : '') + '</div>';
+      }).join('') : '<div class="card">Nothing waiting at the blending machine.</div>') +
+      (machines.length ? '<div class="card"><b>Blending machines</b>' + machines.map(function (m) {
+        return '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line)">' + code(m.code) + '<span style="flex:1;min-width:120px">' + esc(m.name) + (m.takesUpTo ? ' <span style="color:var(--ink-3)">takes up to ' + esc(m.takesUpTo) + '</span>' : '') + '</span>' +
+          (m.outOfUse ? chip('a', 'Out of use') : m.holding ? chip('b', 'Holding ' + m.holding) : chip('g', 'Free')) + '</div>';
+      }).join('') + '</div>' : '') + '</div>';
+    var inp = $('fl-bl-code'), mac = $('fl-bl-m');
+    inp.focus();
+    var tick = setInterval(function () {
+      if (!document.body.contains(inp)) { clearInterval(tick); return; }
+      items.forEach(function (b) { var el = V.querySelector('[data-left="' + b.oilBatchId + '"]'); if (el && b.blending) el.textContent = blendLeft(b.blending, Date.now() + skew); });
+    }, 15000);
+    function src(el) { return el.getAttribute('data-scan-source') || 'typed'; }
+    function bad(m) { $('fl-err').textContent = m; if (window.RaSound) window.RaSound.play('scan-bad'); }
+    /** A typed code opens its reason field once, and waits for it. */
+    function needsWhy(el, box) { if (src(el) !== 'typed' || !box.hidden) return false; box.hidden = false; box.querySelector('input').focus(); $('fl-err').textContent = 'A typed code needs a reason.'; return true; }
+    async function start(cleaned) {
+      var body = { code: inp.value.trim(), source: src(inp), reason: $('fl-bl-why').value.trim(), station: station };
+      if (mac) { body.machine = mac.value.trim(); body.machineSource = src(mac); body.machineReason = $('fl-bl-mwhy').value.trim(); body.rpm = $('fl-bl-rpm').value.trim(); if (cleaned) body.cleaned = true; }
+      var r = await call('/v1/floor/blend/start', { method: 'POST', body: body });
+      if (r.status >= 400) { bad(err(r, 'Blending was not started.')); return; }
+      var x = data(r); toast('Blending ' + x.batchNo + (x.machine ? ' in ' + x.machine.code : '') + '.', 'good'); viewBlend(item, V);
+    }
     $('fl-bl').onsubmit = async function (e) {
       e.preventDefault();
-      var inp = $('fl-bl-code'), source = inp.getAttribute('data-scan-source') || 'typed';
-      if (source === 'typed' && $('fl-bl-why-l').hidden) { $('fl-bl-why-l').hidden = false; $('fl-bl-why').focus(); $('fl-err').textContent = 'A typed code needs a reason.'; return; }
-      var r = await call('/v1/floor/blend/start', { method: 'POST', body: { code: inp.value.trim(), source: source, reason: $('fl-bl-why').value.trim(), station: station } });
-      if (r.status >= 400) { $('fl-err').textContent = err(r, 'Blending was not started.'); if (window.RaSound) window.RaSound.play('scan-bad'); return; }
-      toast('Blending ' + data(r).batchNo + '.', 'good'); viewBlend(item, V);
+      var ask = $('fl-bl-ask'), go = $('fl-bl-go'); ask.hidden = true; ask.innerHTML = ''; $('fl-err').textContent = '';
+      if (inp.value.trim() && needsWhy(inp, $('fl-bl-why-l'))) return;
+      if (!mac) { await start(false); return; }
+      if (inp.value.trim() && !mac.value.trim()) { mac.focus(); if (document.activeElement === mac && $('fl-bl').getAttribute('data-asked') === inp.value) $('fl-err').textContent = 'Now scan the label on the blending machine.'; $('fl-bl').setAttribute('data-asked', inp.value); return; }
+      if (mac.value.trim() && needsWhy(mac, $('fl-bl-mwhy-l'))) return;
+      go.disabled = true;
+      var c = await call('/v1/floor/blend/check?batch=' + encodeURIComponent(inp.value.trim()) + '&machine=' + encodeURIComponent(mac.value.trim()));
+      go.disabled = false;
+      if (c.status >= 400) { bad(err(c, 'That batch cannot go in that machine.')); return; }
+      var x = data(c);
+      if (!x.weightKnown) toast('No weight is on file for ' + x.batchNo + '. Check that it fits in ' + x.machine.code + '.', 'warn');
+      if (!x.cleanedSince) { await start(false); return; }
+      go.style.display = 'none'; ask.hidden = false;
+      ask.innerHTML = '<div style="font-size:20px;font-weight:600;margin-bottom:10px">Cleaned since ' + esc(x.cleanedSince) + '?</div><div style="color:var(--ink-3);margin-bottom:12px">' + esc(x.machine.name + ' ' + x.machine.code) + ' last held a different oil. Your name is kept with the answer.</div>' +
+        '<div style="display:flex;gap:10px;flex-wrap:wrap">' + btn('fl-bl-clean', 'Yes, it is clean: start', 'p', big()) + btn('fl-bl-dirty', 'Not yet', '', big()) + '</div>';
+      $('fl-bl-clean').focus();
+      $('fl-bl-clean').onclick = async function () { this.disabled = true; await start(true); if ($('fl-bl-clean')) $('fl-bl-clean').disabled = false; };
+      $('fl-bl-dirty').onclick = function () { ask.hidden = true; ask.innerHTML = ''; go.style.display = ''; $('fl-err').textContent = 'Clean ' + x.machine.code + ' first, or scan another machine.'; mac.value = ''; mac.focus(); };
     };
-    V.querySelectorAll('[data-end]').forEach(function (b) { b.onclick = async function () {
-      b.disabled = true;
-      var r = await call('/v1/floor/blend/' + b.getAttribute('data-end') + '/end', { method: 'POST', body: {} });
-      if (r.status >= 400) { b.disabled = false; $('fl-err').textContent = err(r, 'The blend was not ended.'); return; }
+    [inp, mac].forEach(function (el) { if (el) el.addEventListener('input', function () { $('fl-bl-ask').hidden = true; $('fl-bl-go').style.display = ''; }); });
+    async function end(id, reason, fail) {
+      var r = await call('/v1/floor/blend/' + id + '/end', { method: 'POST', body: reason ? { reason: reason } : {} });
+      if (r.status >= 400) { fail(err(r, 'The blend was not ended.')); return false; }
       var x = data(r);
-      if (window.RA && window.RA.printJobs) await window.RA.printJobs([x.label]);
+      (async function () { if (window.RA && window.RA.printJobs) await window.RA.printJobs([x.label]); })();
       toast(x.batchNo + ' blended. READY FOR QC: it goes to QC 1.', 'good'); viewBlend(item, V);
+      return true;
+    }
+    V.querySelectorAll('[data-end]').forEach(function (b) { b.onclick = async function () {
+      var id = b.getAttribute('data-end'), g = (items.filter(function (x) { return x.oilBatchId === id; })[0] || {}).blending || {};
+      if (g.dueAt && new Date(g.dueAt).getTime() > Date.now() + skew) {
+        askForm({ title: 'End the blend early?', submit: 'End blend and print READY FOR QC', tone: 'bad', intro: blendLeft(g, Date.now() + skew) + '. The reason is kept with your name.',
+          fields: [{ n: 'reason', l: 'Why end it now?', req: true }], onSubmit: async function (v, fail, close) { if (await end(id, v.reason, fail)) close(); } });
+        return;
+      }
+      b.disabled = true;
+      await end(id, '', function (m) { b.disabled = false; $('fl-err').textContent = m; });
     }; });
   }
 
@@ -816,7 +876,7 @@
             '<span style="color:var(--ink-3)">' + esc(n.writtenBy) + ' · ' + esc(localTime(n.writtenAt)) + '</span>');
         }).join(''), 'No supervisor has written a note in the last two days.') +
       section('Running', c.running || 0, (h.running || []).map(function (j) { return row(job(j)); }).join('') +
-        (h.blends || []).map(function (b) { return row(chip('a', 'Blend') + (b.batchNo ? code(b.batchNo) : '') + '<span>at ' + esc(b.station) + '</span><span style="color:var(--ink-3)">since ' + esc(localTime(b.since)) + (b.startedBy ? ' · started by ' + esc(b.startedBy) : '') + '</span>'); }).join(''), 'Nothing is under way.') +
+        (h.blends || []).map(function (b) { return row(chip('a', 'Blend') + (b.batchNo ? code(b.batchNo) : '') + '<span>' + (b.machine ? 'in ' + esc(b.machine) : 'at ' + esc(b.station)) + '</span><span style="color:var(--ink-3)">since ' + esc(localTime(b.since)) + (b.startedBy ? ' · started by ' + esc(b.startedBy) : '') + '</span>'); }).join(''), 'Nothing is under way.') +
       section('Held', (c.held || 0) + (c.stationsOut || 0), '<div role="alert">' + (h.held || []).map(function (j) {
           return row(job(j) + '<div style="flex-basis:100%">' + (j.reasons || []).map(function (r) { return '<div>' + chip('r', 'Held') + ' ' + esc(r) + '</div>'; }).join('') + '</div>');
         }).join('') +

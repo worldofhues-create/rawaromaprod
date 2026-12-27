@@ -90,7 +90,8 @@
     input.setAttribute('enterkeyhint', 'go');
     var b = burst();
     input.addEventListener('keydown', function (e) {
-      var now = (root.performance && performance.now()) || Date.now();
+      // When the key was pressed, not when a busy tablet got round to it: a scan read late is still a scan.
+      var now = e.timeStamp || (root.performance && performance.now()) || Date.now();
       if (e.key === 'Enter' || e.key === 'Tab') {
         var wasScanner = b.isScanner(); b.reset();
         var n = normalize(input.value);
@@ -111,6 +112,9 @@
       }
       if (e.key && e.key.length === 1) b.key(now);
     });
+    // A code typed over a scanned one is typed: the mark a scan left goes with the first key, or the record
+    // said SCAN and no reason was asked. A scanner sets it again on its own Enter; the camera's fill is not a key.
+    input.addEventListener('input', function (e) { if (e.isTrusted) input.removeAttribute('data-scan-source'); });
     // Pasted or IME text, and the value left behind when the form submits some other way.
     input.addEventListener('change', function () { var n = normalize(input.value); if (n.code !== input.value) input.value = n.code; });
     if (input.form && !input.form.__raScan) {
