@@ -10,6 +10,7 @@ import { floorCoded, formula, issuedPo, master, must, producible, signTypedOnScr
 import { confirmDialog, createDoc, createViaForm, openNav, rowAction, rowById, searchFor, signIn, sql, uniq } from '../../harness/walk';
 import { readLabelOnScreen, wedge } from '../../harness/labels';
 import { registerMachine, retireMachines } from '../../harness/blend';
+import { endBlendEarly, startBlend } from '../../harness/kiosk';
 
 test.setTimeout(900_000);
 const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
@@ -108,12 +109,15 @@ await expect(page.locator('#ra-view')).toContainText('Raw lots to put away');
   await shot('pick-landing');
   await openNav(page, 'Pick');
   await page.locator(`[data-job="${job}"]`).click();
-  await expect(page.locator('#fl-bin')).toBeVisible();
+  // FLOOR-KIOSK: the ingredient is one big colour button; tapping it at the rack opens the scan step.
+  await expect(page.locator('#fl-pick-go')).toBeVisible();
   await expect(page.locator('#ra-view')).not.toContainText(matName);
   await shot('pick-line');
+  await page.locator('#fl-pick-go').click();
+  await expect(page.locator('#fl-bin')).toBeVisible();
   await wedge(page, '#fl-bin', bin);
+  await expect(page.locator('#fl-lot')).toBeFocused(); // the rack's scan moved on to the bottle step
   await wedge(page, '#fl-lot', barcode);
-  if (await page.locator('#fl-tick').isVisible()) await page.locator('#fl-tick').click().catch(() => {});
   await expect(page.locator('#fl-tote2')).toBeVisible();
   await page.locator('#fl-tote2').fill(tote);
   await shot('pick-finish');
@@ -330,16 +334,18 @@ async function blend(page: Page, o: { batchNo: string; oil: string; c: string; s
     await signIn(page, 'factory', 'mixer');
     await openNav(page, 'Blend');
     await expect(page.locator('#ra-view')).toContainText(o.batchNo);
-    await expect(page.locator('#ra-view')).toContainText('takes up to 25 kg');
     await o.shot('blend-waiting');
     await wedge(page, '#fl-bl-code', o.batchNo);
     await expect(page.locator('#fl-bl-m')).toBeFocused();
+    await expect(page.locator('#ra-view'), 'the machine step names each machine and what it takes').toContainText('takes up to 25 kg');
     await wedge(page, '#fl-bl-m', bm);
+    // FLOOR-KIOSK: "How much time?" with 15 chosen; what is started with is the blend's planned minutes.
+    await startBlend(page);
     await expect(page.locator(`[data-end="${o.oil}"]`)).toBeVisible();
     await expect(page.locator('#ra-view')).toContainText(`In Blender ${bm} ${bm}`);
-    await expect(page.locator(`[data-left="${o.oil}"]`)).toContainText('No set time');
+    await expect(page.locator(`[data-left="${o.oil}"]`)).toContainText(/(14|15) min left/);
     await o.shot('blend-running');
-    await page.locator(`[data-end="${o.oil}"]`).click();
+    await endBlendEarly(page, o.oil, 'walk: the journey does not wait fifteen minutes');
     await expect.poll(() => sql(`select ended_at is not null from production.floor_blend where oil_batch_id='${o.oil}'`)).toBe('t');
     await o.shot('blend-after');
   } finally { retireMachines(); }

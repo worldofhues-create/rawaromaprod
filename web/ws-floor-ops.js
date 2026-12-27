@@ -184,7 +184,7 @@
       var word = x.status === 'revoked' ? 'Revoked' : x.kind === 'scanner' ? 'Recorded' : x.kind === 'blending_machine' ? (cfgOf(x).outOfUse ? 'Out of use' : 'In use') : x.online ? 'Online' : x.status === 'pending' ? 'Not paired' : 'Offline';
       var cfg = x.config || {};
       return '<tr><td>' + escHtml(x.name) + '</td><td>' + escHtml((KINDS.filter(function (k) { return k[0] === x.kind; })[0] || [0, x.kind])[1]) + '</td><td>' + escHtml(x.station) + '</td><td>' + chip(tone, word) + '</td>' +
-        '<td class="t-cap">' + escHtml([x.kind === 'blending_machine' ? cfg.code + ' · takes up to ' + W.formatWeight(cfg.maxBatchMg, 'kg') : '', cfg.language, cfg.size, cfg.screen, cfg.resolutionMg ? cfg.resolutionMg + ' mg' : '', x.kind === 'scanner' ? symWords(cfg.symbologies) : '', x.agentVersion ? 'agent ' + x.agentVersion + (x.rendererVersion ? ', labels ' + String(x.rendererVersion).slice(0, 7) : '') : '', cfg.connection === 'usb_wedge' ? 'USB keyboard' : cfg.connection === 'bluetooth' ? 'Bluetooth' : cfg.connection === 'camera' ? 'Camera' : ''].filter(Boolean).join(' · ')) + '</td><td>' + escHtml(when(x.lastSeenAt)) + '</td>' +
+        '<td class="t-cap">' + escHtml([x.kind === 'blending_machine' ? cfg.code + ' · takes up to ' + W.formatWeight(cfg.maxBatchMg, 'kg') + (cfg.minutes ? ' · blends ' + cfg.minutes + ' min' : '') : '', cfg.language, cfg.size, cfg.screen, cfg.resolutionMg ? cfg.resolutionMg + ' mg' : '', x.kind === 'scanner' ? symWords(cfg.symbologies) : '', x.agentVersion ? 'agent ' + x.agentVersion + (x.rendererVersion ? ', labels ' + String(x.rendererVersion).slice(0, 7) : '') : '', cfg.connection === 'usb_wedge' ? 'USB keyboard' : cfg.connection === 'bluetooth' ? 'Bluetooth' : cfg.connection === 'camera' ? 'Camera' : ''].filter(Boolean).join(' · ')) + '</td><td>' + escHtml(when(x.lastSeenAt)) + '</td>' +
         '<td style="' + (x.kind === 'blending_machine' ? 'min-width:210px;line-height:2.6' : 'white-space:nowrap') + '">' + (x.kind === 'scale' && x.status !== 'revoked' ? (canWrite ? btn('', 'Calibration', 'sm', ' data-calib="' + x.deviceId + '"') + ' ' : '') + btn('', 'Check weight', 'sm', ' data-checkw="' + x.deviceId + '"') + ' ' : '') + (canWrite && x.status !== 'revoked' ? (x.kind === 'blending_machine' ? btn('', 'Print label', 'sm', ' data-mlabel="' + x.deviceId + '"') + ' ' + btn('', cfg.outOfUse ? 'Back in use' : 'Take out of use', 'sm', ' data-muse="' + x.deviceId + '"') + ' ' + btn('', 'Edit', 'sm', ' data-medit="' + x.deviceId + '"') + ' ' : x.kind === 'scanner' ? '' : btn('', 'New code', 'sm', ' data-code="' + x.deviceId + '"') + ' ') + btn('', 'Revoke', 'sm', ' data-revoke="' + x.deviceId + '"') : '') + '</td></tr>';
     });
     var form = canWrite ? card('Add a device', 'one station per device', '<form id="fo-add">' + grid([
@@ -199,6 +199,8 @@
       sel('fo-baud', 'Scale baud rate', [['', 'Protocol default']].concat(((window.RaScaleSerial || { BAUDS: [] }).BAUDS).map(function (b) { return [String(b), String(b)]; })), ''),
       fld('fo-mcode', 'Machine code, printed on its label (for a blending machine)', 'placeholder="BM-1" maxlength="20"'),
       fld('fo-mmax', 'Largest batch it takes, in kg (for a blending machine)', 'inputmode="decimal" placeholder="25"'),
+      // FLOOR-KIOSK: optional. The Blend screen offers it as the time already chosen; the worker can change it.
+      fld('fo-mmin', 'Minutes it blends (for a blending machine; empty for 15)', 'inputmode="numeric" placeholder="15" maxlength="5"'),
       // FLOOR-TEMP-1: a sensor reads one zone; the zone is set up on the Temperatures screen first.
       fld('fo-zone', 'Sensor zone code (for a temperature sensor)', 'placeholder="RM-STORE-A"'),
       sel('fo-conn', 'Scanner connection', [['usb_wedge', 'USB keyboard (wedge)'], ['bluetooth', 'Bluetooth'], ['camera', 'Tablet / phone camera']], 'usb_wedge'),
@@ -224,7 +226,7 @@
       e.preventDefault();
       var kind = val('fo-kind'); FV.kind = kind;
       var config = kind === 'label_printer' ? { language: val('fo-lang'), size: val('fo-size') } : kind === 'kiosk' ? { screen: val('fo-screen') } : kind === 'scale' ? Object.assign({ category: val('fo-cat'), protocol: val('fo-proto') }, val('fo-baud') ? { baudRate: Number(val('fo-baud')) } : {}, val('fo-res') ? { resolutionMg: Number(val('fo-res')) } : {}) :
-        kind === 'blending_machine' ? { code: val('fo-mcode'), maxBatchMg: W.parseToMg(val('fo-mmax'), 'kg') } :
+        kind === 'blending_machine' ? Object.assign({ code: val('fo-mcode'), maxBatchMg: W.parseToMg(val('fo-mmax'), 'kg') }, val('fo-mmin') ? { minutes: val('fo-mmin') } : {}) :
         kind === 'temp_sensor' ? { zoneCode: val('fo-zone') } :
         kind === 'scanner' ? { connection: val('fo-conn'), symbologies: [].map.call(document.querySelectorAll('input[name="fo-sym"]:checked'), function (c) { return c.value; }) } : {};
       var r = await call('/v1/devices', 'POST', { kind: kind, station: val('fo-station'), name: val('fo-name'), config: config });
@@ -245,10 +247,10 @@
     }); });
     V.querySelectorAll('[data-medit]').forEach(function (b) { b.addEventListener('click', async function () {
       var m = machineOf(b, 'data-medit');
-      var a = await ask('Edit ' + m.config.code, 'The code is on its label, so it does not change here. For a new code, revoke this machine and add it again.', [{ n: 'name', l: 'Name', req: true, value: m.name }, { n: 'max', l: 'Largest batch it takes (kg)', req: true, value: String(m.config.maxBatchMg / 1e6) }], 'Save');
+      var a = await ask('Edit ' + m.config.code, 'The code is on its label, so it does not change here. For a new code, revoke this machine and add it again.', [{ n: 'name', l: 'Name', req: true, value: m.name }, { n: 'max', l: 'Largest batch it takes (kg)', req: true, value: String(m.config.maxBatchMg / 1e6) }, { n: 'min', l: 'Minutes it blends (empty for 15)', value: m.config.minutes ? String(m.config.minutes) : '' }], 'Save');
       if (!a) return;
       var mg = W.parseToMg(a.max, 'kg'); if (!mg) { toast('Type the largest batch in kilograms, for example 25.', 'bad'); return; }
-      if (await call('/v1/devices/' + m.deviceId, 'PATCH', { name: a.name, config: Object.assign({}, m.config, { maxBatchMg: mg }) })) { toast('Saved.', 'good'); viewDevices(item, V); }
+      if (await call('/v1/devices/' + m.deviceId, 'PATCH', { name: a.name, config: Object.assign({}, m.config, { maxBatchMg: mg, minutes: String(a.min || '').trim() || null }) })) { toast('Saved.', 'good'); viewDevices(item, V); }
     }); });
     V.querySelectorAll('[data-code]').forEach(function (b) {
       b.addEventListener('click', async function () {

@@ -155,7 +155,14 @@ test('STOCK2-5: Scan a lot keeps its padding at 375, and Exit focus mode leaves 
  * text on the edge, clipped by the corner, on every station. Measured, on the rail and on a locked kiosk. */
 async function cardsClear(page: Page, where: string) {
   await expect(page.locator('#ra-view .loading')).toHaveCount(0);
-  await expect(page.locator('#ra-view .card').first()).toBeVisible();
+  // FLOOR-KIOSK: a station's step is the kiosk step (.kx), which is not a card. Its own cards (the list, "More")
+  // are measured below as before, and nothing in the step may run past the step's own edge.
+  await expect(page.locator('#ra-view .card, #ra-view .kx').first()).toBeVisible();
+  const past = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#ra-view .kx')].flatMap((k) => {
+    const r = k.getBoundingClientRect();
+    return [...k.querySelectorAll<HTMLElement>('.kx-bar, .kx-say, .kx-sub, .kx-main, .kx-main button, .kx-main input, .kx-col')].filter((e) => e.offsetWidth && (e.getBoundingClientRect().right > r.right + 1 || e.getBoundingClientRect().left < r.left - 1)).map((e) => (e.id || e.textContent || e.tagName).slice(0, 30));
+  }));
+  expect(past, where).toEqual([]);
   const bad = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>('#ra-view .card')].flatMap((c) => {
     if (c.querySelector(':scope > .card-hd, :scope > .card-bd, :scope > table') || !c.offsetHeight) return [];
     return parseFloat(getComputedStyle(c).paddingLeft) >= 12 ? [] : [(c.id || c.textContent || '').slice(0, 40)];

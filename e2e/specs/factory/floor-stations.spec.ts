@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { must, signTypedOnScreen } from '../../harness/chain';
 import { expectRefused, factoryCall, openNav, signIn, sql, uniq } from '../../harness/walk';
 import { readLabelOnScreen } from '../../harness/labels';
+import { pickLine } from '../../harness/kiosk';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 
@@ -87,16 +88,17 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await expect(page.locator('#ra-view')).toContainText(j.soon.bin);
   await expect(page.locator('#ra-view')).not.toContainText('125');
   await noHorizontalScroll(page);
-  await page.locator('#fl-bin').fill(j.late.bin);
-  await page.locator('#fl-lot').fill(j.late.barcode);
-  await page.locator('#fl-tick').click();
+  // FLOOR-KIOSK: one step on the screen at a time (the big colour button, the rack, the bottle). The later lot's
+  // rack is not the one the screen names, so it is red first; the picker says "another lot" and the server answers.
+  await pickLine(page, j.late.bin, j.late.barcode, { otherLot: true });
   await expect(page.locator('#fl-err')).toContainText('first (it expires first');
-  await page.locator('#fl-bin').fill('WRONG');
-  await page.locator('#fl-lot').fill(j.soon.barcode);
-  await page.locator('#fl-tick').click();
+  await expect(page.locator('#fl-why'), 'the server asked for a reason: the screen asks for it').toBeVisible();
+  await page.locator('#kx-back').click();
+  await pickLine(page, 'WRONG', j.soon.barcode, { otherLot: true });
   await expect(page.locator('#fl-err')).toContainText('Wrong bin');
-  await page.locator('#fl-bin').fill(j.soon.bin);
-  await page.locator('#fl-tick').click();
+  await expect(page.locator('#kx-bad .need')).toContainText(j.soon.bin);
+  await page.locator('#fl-again').click();
+  await pickLine(page, j.soon.bin, j.soon.barcode, { otherLot: false });
   await page.locator('#fl-tote2').fill(tote);
   const popup = page.waitForEvent('popup');
   await page.locator('#fl-finish').click();

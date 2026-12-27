@@ -9,7 +9,8 @@ export function retireMachines() {
 }
 
 /** An admin adds the machine on Devices, choosing its kind from the console's own list. */
-export async function registerMachine(page: Page, code: string, kg: number) {
+/** `minutes`: the machine's own blending time, when the plant knows it (the Blend screen then offers it). */
+export async function registerMachine(page: Page, code: string, kg: number, minutes?: number) {
   await signIn(page, 'factory', 'admin');
   await openNav(page, 'Devices');
   await page.locator('#fo-kind').click();
@@ -19,6 +20,7 @@ export async function registerMachine(page: Page, code: string, kg: number) {
   await page.locator('#fo-name').fill(`Blender ${code}`);
   await page.locator('#fo-mcode').fill(code);
   await page.locator('#fo-mmax').fill(String(kg));
+  if (minutes) await page.locator('#fo-mmin').fill(String(minutes));
   await page.getByRole('button', { name: 'Add device', exact: true }).click();
-  await expect(page.locator('tr', { hasText: `Blender ${code}` })).toContainText(`takes up to ${kg} kg`);
+  await expect(page.locator('tr', { hasText: `Blender ${code}` })).toContainText(`takes up to ${kg} kg` + (minutes ? ` · blends ${minutes} min` : ''));
 }

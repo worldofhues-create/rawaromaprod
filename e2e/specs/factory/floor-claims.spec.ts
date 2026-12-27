@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { must } from '../../harness/chain';
 import { factoryCall, openNav, signIn, sql, uniq } from '../../harness/walk';
+import { pickLine } from '../../harness/kiosk';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 const shot = async (page: Page, name: string) => {
@@ -48,9 +49,7 @@ async function job(mat: string) {
   return { ...j, orderId: order, pickListId: pl };
 }
 async function scanAtPick(page: Page, j: { floorJobId: string }, bin: string, barcode: string) {
-  await page.locator('#fl-bin').fill(bin);
-  await page.locator('#fl-lot').fill(barcode);
-  await page.locator('#fl-tick').click();
+  await pickLine(page, bin, barcode); // FLOOR-KIOSK: the colour button, the rack, the bottle, one step each
 }
 
 test('FLOOR-LOT-STOP-1: a wrong lot stops the line; the picker cannot resume it; a supervisor resumes with a reason', async ({ page }, info) => {

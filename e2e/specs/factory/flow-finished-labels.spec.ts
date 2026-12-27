@@ -59,6 +59,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await signIn(page, 'factory', 'picker');
   await openNav(page, 'Pick');
   await page.locator(`[data-job="${j.floorJobId}"]`).click();
+  await page.locator('#fl-pick-go').click(); // FLOOR-KIOSK: the big colour button, tapped at the rack, opens the scan step
   await wedge(page, '#fl-bin', j.bin, ']C0', 'Tab');
   await expect(page.locator('#fl-lot')).toBeFocused(); // the bin's suffix moved on to the lot, it did not submit
   await wedge(page, '#fl-lot', j.lotCode, ']Q1', 'Tab'); // the last scan field: its suffix submits the line
@@ -105,6 +106,9 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await page.locator('[data-step="2"]').click();
   n = windows.length;
   await page.locator('#fl-mdone').click();
+  // the batch is weighed off the mixer before the MIXED label prints
+  await page.locator('[data-ask="g"]').fill('125');
+  await page.locator('[data-ask-go]').click();
   const mixed = await lastWindow(n);
   await expect.poll(() => sql(`select stage from production.floor_job where floor_job_id='${j.floorJobId}'`)).toBe('DONE');
   const batch = sql(`select batch_no from production.floor_job where floor_job_id='${j.floorJobId}'`);

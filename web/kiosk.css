@@ -1,0 +1,131 @@
+/* RAW AROMA: the floor kiosk step (web/kiosk.js), FLOOR-KIOSK.
+ *
+ * One step on the screen: the picture of the works on top, one short sentence, one big thing to do.
+ * Sizes are the brief's floor: targets 64 px or more, what to do 24 px or more, code and rack 40 px or more.
+ * The step carries its own ground and ink so it reads the same on a paired kiosk (dark) and in the console
+ * (light). Brand: Manrope, JetBrains Mono for codes, the kit's own colours (new-ui/tokens.css). */
+.kx{--kx-bg:#fff;--kx-fg:var(--rl-ink,#0B0B0D);--kx-dim:var(--rl-grey,#5F5F67);--kx-line:var(--rl-edge,#E7E7EA);--kx-soft:var(--rl-mist,#F2F2F4);
+  --kx-ok:var(--rl-kit-floor-ok,#30A46C);--kx-no:var(--rl-kit-floor-alarm,#E5484D);--kx-go:var(--rl-blue,#2F5DFF);
+  --kx-font:var(--rl-font-ui,Manrope,system-ui,sans-serif);
+  position:relative;display:flex;flex-direction:column;gap:14px;max-width:960px;margin:0 auto;color:var(--kx-fg);
+  font-family:var(--kx-font);-webkit-tap-highlight-color:transparent}
+html.ra-kiosk .kx{--kx-bg:#16161A;--kx-fg:#fff;--kx-dim:#B9B9C0;--kx-line:rgba(255,255,255,.16);--kx-soft:rgba(255,255,255,.08)}
+.kx[lang="hi"]{--kx-font:Manrope,"Noto Sans Devanagari","Nirmala UI","Kohinoor Devanagari",system-ui,sans-serif}
+
+/* top bar: Back, where they are, language, speaker, help */
+.kx-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.kx-bar .kx-at{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;align-items:center}
+.kx-count{font:600 20px/1.2 var(--kx-font);color:var(--kx-dim)}
+.kx-dots{display:flex;gap:8px;justify-content:center}
+.kx-dots i{width:14px;height:14px;border-radius:50%;background:var(--kx-line);display:block}
+.kx-dots i.on{background:var(--kx-go);transform:scale(1.25)}
+.kx-dots i.done{background:var(--kx-ok)}
+.kx .kx-b{min-height:64px!important;min-width:64px;padding:8px 18px;border-radius:18px;border:2px solid var(--kx-line);background:var(--kx-soft);color:var(--kx-fg);
+  font:600 20px/1.2 var(--kx-font)!important;font-family:inherit!important;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:normal;max-width:100%}
+.kx .kx-b:focus-visible{outline:4px solid var(--kx-go);outline-offset:2px}
+.kx .kx-b[aria-pressed="true"]{border-color:var(--kx-go);background:var(--kx-go);color:#fff}
+.kx .kx-b:disabled{opacity:.5}
+
+/* the picture: the works, the room lit */
+.kx-house{position:relative;height:clamp(96px,22vh,210px);border-radius:22px;overflow:hidden;background:#fff;border:1px solid var(--kx-line)}
+.kx-house img{position:absolute;max-width:none;display:block;user-select:none;-webkit-user-drag:none}
+.kx-ring{position:absolute;border:4px solid var(--kx-go);border-radius:10px;box-shadow:0 0 0 2000px rgba(11,11,13,.42),0 0 26px 4px rgba(47,93,255,.55);pointer-events:none}
+.kx-3d{position:absolute;inset:0;opacity:0;transition:opacity .5s;pointer-events:none;background:#fff}
+.kx-3d.on{opacity:1}
+.kx-room{z-index:2;position:absolute;left:12px;top:10px;background:var(--rl-ink,#0B0B0D);color:#fff;border-radius:12px;padding:6px 14px;font:600 18px/1.3 var(--kx-font)}
+.kx-rack{z-index:2;position:absolute;right:12px;bottom:10px;background:var(--rl-ink,#0B0B0D);color:#fff;border-radius:14px;padding:6px 16px;display:flex;align-items:baseline;gap:10px}
+.kx-rack small{font:600 16px/1 var(--kx-font);opacity:.8}
+.kx-rack b{font:700 40px/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:.01em}
+
+/* the sentence, and the one thing */
+.kx-say{font:700 clamp(28px,5vw,44px)/1.15 var(--kx-font);letter-spacing:-.01em;margin:2px 0;text-align:center;color:var(--kx-fg)}
+.kx-sub{font:500 22px/1.35 var(--kx-font);color:var(--kx-dim);text-align:center}
+.kx-main{display:flex;flex-direction:column;gap:14px;align-items:stretch}
+.kx-main form{display:flex;flex-direction:column;gap:14px;margin:0}
+.kx .kx-in{width:100%;min-height:76px!important;font:600 clamp(28px,4.6vw,40px)/1.2 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)!important;text-align:center;
+  border-radius:18px;border:3px solid var(--kx-line);background:var(--kx-bg);color:var(--kx-fg);padding:8px 14px;box-sizing:border-box}
+.kx .kx-in:focus{border-color:var(--kx-go);outline:none}
+.kx .ra-scan{gap:10px!important}
+.kx .ra-scan-cam{min-height:76px!important;min-width:76px;border-radius:18px;font-size:18px!important}
+.kx .kx-go{min-height:84px!important;border-radius:22px;border:0;background:var(--kx-go);color:#fff;font:700 clamp(26px,4.4vw,34px)/1.15 var(--kx-font)!important;font-family:inherit!important;
+  padding:12px 24px;cursor:pointer;width:100%;white-space:normal}
+.kx .kx-go.ok{background:var(--kx-ok)}
+.kx .kx-go:disabled{opacity:.55}
+.kx .kx-go:focus-visible{outline:4px solid var(--kx-fg);outline-offset:3px}
+.kx-err{color:var(--kx-no);font:600 22px/1.3 var(--kx-font);text-align:center;min-height:0}
+.kx-err:empty{display:none}
+.kx-row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.kx-row > *{flex:1 1 180px}
+.kx-help{border-radius:18px;background:var(--kx-soft);padding:16px 18px;font:500 22px/1.4 var(--kx-font)}
+[data-kx-sec][hidden]{display:none!important}
+
+/* the big colour-coded button: the ingredient's own colour, its code, the colour's name, the rack */
+.kx .kx-col{display:grid;grid-template-columns:1fr auto;gap:6px 18px;align-items:center;text-align:left;width:100%;min-height:150px!important;border-radius:26px;
+  padding:18px 22px;border:4px solid transparent;cursor:pointer;font-family:inherit!important;box-sizing:border-box;white-space:normal}
+.kx .kx-col.pale{border-color:var(--rl-ink,#0B0B0D)}
+html.ra-kiosk .kx .kx-col.dark{border-color:rgba(255,255,255,.7)}
+.kx .kx-col.none{background:var(--kx-soft);color:var(--kx-fg);border:4px dashed var(--kx-dim)}
+.kx .kx-col:focus-visible{outline:4px solid var(--kx-go);outline-offset:3px}
+.kx-col .kx-cn{font:800 clamp(30px,5.4vw,46px)/1.05 var(--kx-font);letter-spacing:.01em;text-transform:uppercase}
+.kx-col .kx-cn small{font:700 .62em/1 var(--rl-font-mono,"JetBrains Mono",monospace);margin-left:10px;padding:3px 10px;border:3px solid currentColor;border-radius:10px;vertical-align:.12em}
+.kx-col .kx-cc{font:700 clamp(40px,7vw,58px)/1.05 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);grid-column:1;overflow-wrap:anywhere}
+.kx-col .kx-cr{grid-column:2;grid-row:1 / span 2;text-align:center;border-left:3px solid currentColor;padding-left:18px;min-width:0}
+.kx-col .kx-cr small{display:block;font:700 18px/1.2 var(--kx-font);text-transform:uppercase;letter-spacing:.08em}
+.kx-col .kx-cr b{display:block;font:800 clamp(40px,7vw,58px)/1.05 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);overflow-wrap:anywhere}
+.kx-col .kx-cl{grid-column:1 / -1;font:600 20px/1.3 var(--kx-font);opacity:.92}
+.kx .kx-col.sm{min-height:96px!important;padding:12px 18px}
+.kx-col.sm .kx-cn{font-size:clamp(22px,3.6vw,30px)}
+.kx-col.sm .kx-cc,.kx-col.sm .kx-cr b{font-size:clamp(40px,5.4vw,46px)}
+@media (max-width:520px){.kx .kx-col{grid-template-columns:1fr}.kx-col .kx-cr{grid-column:1;grid-row:auto;border-left:0;border-top:3px solid currentColor;padding:8px 0 0;text-align:left;display:flex;align-items:baseline;gap:12px}}
+
+/* good and wrong */
+.kx-flash{position:absolute;inset:0;z-index:5;border-radius:22px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--kx-ok);color:#fff}
+.kx-flash svg{width:min(42vw,220px);height:auto}
+.kx-flash b{font:800 40px/1.1 var(--kx-font)}
+.kx-bad{border:5px solid var(--kx-no);border-radius:26px;padding:18px;display:flex;flex-direction:column;gap:14px;background:var(--kx-bg)}
+.kx-bad h3{margin:0;font:800 clamp(34px,6vw,48px)/1.05 var(--kx-font);color:var(--kx-no);text-align:center;display:flex;gap:12px;align-items:center;justify-content:center}
+.kx-vs{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.kx-vs > div{border-radius:18px;padding:12px 14px;border:3px solid var(--kx-line);min-width:0}
+.kx-vs > div.got{border-color:var(--kx-no)}
+.kx-vs > div.need{border-color:var(--kx-ok)}
+.kx-vs small{display:block;font:700 18px/1.2 var(--kx-font);color:var(--kx-dim);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px}
+.kx-vs b{display:block;font:800 clamp(30px,5.6vw,44px)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);overflow-wrap:anywhere}
+.kx-vs .kx-chip{display:inline-flex;align-items:center;gap:8px;margin-top:8px;font:700 20px/1.2 var(--kx-font)}
+.kx-vs .kx-chip i{width:28px;height:28px;border-radius:8px;border:2px solid var(--kx-fg);display:block}
+
+/* blender: the time, the countdown, the speed going down */
+.kx-time{display:flex;align-items:center;justify-content:center;gap:16px}
+.kx .kx-pm{min-height:96px!important;min-width:96px;border-radius:50%;border:3px solid var(--kx-fg);background:var(--kx-bg);color:var(--kx-fg);font:700 56px/1 var(--kx-font)!important;cursor:pointer;padding:0}
+.kx-min{min-width:3ch;text-align:center;font:800 clamp(72px,min(15vw,15vh),120px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
+.kx-unit{font:700 26px/1 var(--kx-font);color:var(--kx-dim);text-align:center}
+.kx-clock{text-align:center;font:800 clamp(72px,min(15vw,17vh),132px)/1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:-.02em}
+.kx-speed{display:flex;flex-direction:column;align-items:center;gap:10px;border-radius:26px;padding:16px;background:var(--kx-soft)}
+.kx-speed b{font:800 clamp(38px,7.4vw,60px)/1.05 var(--kx-font);text-transform:uppercase;letter-spacing:.01em}
+.kx-speed.stop{background:var(--kx-no);color:#fff}
+.kx-speed.slow{background:var(--rl-kit-floor-parked,#E8A317);color:var(--rl-ink,#0B0B0D)}
+.kx-speed.high{background:var(--kx-ok);color:#fff}
+.kx-bars{display:flex;gap:8px;align-items:flex-end;height:64px}
+.kx-bars i{display:block;width:30px;border-radius:6px;background:currentColor;opacity:.22}
+.kx-bars i.on{opacity:1}
+.kx-tiles{display:flex;flex-direction:column;gap:12px}
+.kx .kx-tile{display:flex;gap:14px;align-items:center;justify-content:space-between;text-align:left;min-height:84px!important;border-radius:22px;border:3px solid var(--kx-line);background:var(--kx-soft);color:var(--kx-fg);
+  padding:12px 18px;cursor:pointer;font-family:inherit!important;width:100%;white-space:normal}
+.kx-tile b{font:700 clamp(26px,4.4vw,34px)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);overflow-wrap:anywhere}
+.kx-tile span{font:700 22px/1.2 var(--kx-font)}
+.kx-wait{font:600 20px/1.4 var(--kx-font);color:var(--kx-dim);text-align:center}
+.kx-wait b{font-family:var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);color:var(--kx-fg)}
+.kx-target{text-align:center;font:800 clamp(40px,7.4vw,60px)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
+@media (max-width:520px){.kx{gap:10px}.kx .kx-b{padding:6px 12px;font-size:18px!important}.kx-vs{grid-template-columns:1fr}.kx .kx-pm{min-height:76px!important;min-width:76px}}
+@media (prefers-reduced-motion:reduce){.kx-3d{transition:none}}
+
+/* Verify, Mix and the station's list: the same step, with what is rarely needed under "More". */
+.kx-flash.thin{pointer-events:none;opacity:.94}
+.kx .kx-b.wide{width:100%;justify-content:center;min-height:72px;font-size:24px}
+.kx-target{font:800 clamp(34px,6.4vw,56px)/1.1 var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace);text-align:center;letter-spacing:-.01em}
+.kx-do{display:flex;gap:18px;align-items:flex-start;padding:22px;border-radius:22px;background:var(--kx-soft);font:700 clamp(26px,4.2vw,36px)/1.25 var(--kx-font);text-align:left;overflow-wrap:anywhere}
+.kx-do b{flex:none;min-width:56px;height:56px;border-radius:50%;background:var(--kx-fg);color:var(--kx-bg);display:flex;align-items:center;justify-content:center;font-size:28px}
+.kx-do span{flex:1;min-width:0}
+.kx-more{margin-top:34px;padding-top:18px;border-top:1px solid var(--kx-line);display:flex;flex-direction:column;gap:14px;text-align:left;font-size:16px;font-weight:400}
+.kx-more-h{font:700 14px/1 var(--kx-font);letter-spacing:.12em;text-transform:uppercase;color:var(--kx-dim)}
+.kx-list{display:flex;flex-direction:column;gap:14px;text-align:left;font-size:16px;font-weight:400}
+.kx-list #fl-find .fld{min-height:64px!important;font-size:24px!important}

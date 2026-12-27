@@ -16,7 +16,7 @@
  * prints the same template in the browser. Every step names the person and the time.
  */
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
-import { PG_CLIENT, blendMinutesFor, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, blendMinutesFor, blendSlowdownFor, askedBlendMinutes, DEFAULT_BLEND_MINUTES, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { PrintService } from './print.service.js';
@@ -38,7 +38,7 @@ async function indiaText(sql: Sql, at: string): Promise<string> {
 }
 
 interface MixedBatch { floor_job_id: string; job_no: string; batch_no: string; oil_batch_id: string }
-interface MachineRow { device_id: string; name: string; status: string; code: string; max_mg: number | null; out_of_use: boolean }
+interface MachineRow { device_id: string; name: string; status: string; code: string; max_mg: number | null; out_of_use: boolean; minutes: number | null }
 export interface MachineRef { code: string; name: string }
 export interface BlendCheck {
   batchNo: string;
@@ -46,12 +46,16 @@ export interface BlendCheck {
   /** The batch the machine held last, when that was a different oil: the station asks "Cleaned since?". */
   cleanedSince: string | null;
   plannedMinutes: number | null;
+  /** FLOOR-KIOSK: the time the screen offers already chosen: the machine's own, else the rule's, else 15. */
+  defaultMinutes: number;
   /** false: the batch was never weighed, so nobody checked it against the machine's largest batch. */
   weightKnown: boolean;
 }
 export interface BlendStart {
   code?: unknown; source?: unknown; reason?: unknown; station?: unknown;
   machine?: unknown; machineSource?: unknown; machineReason?: unknown; rpm?: unknown; cleaned?: unknown;
+  /** FLOOR-KIOSK: the minutes the worker chose at "How much time?". Kept as the blend's planned minutes. */
+  minutes?: unknown;
 }
 
 @Injectable()
@@ -77,13 +81,17 @@ export class BlendService {
 
   /** What the Blend screen draws: the queue, the machines on file and what each one holds. */
   async station() {
-    const machines = await this.sql<{ code: string; name: string; max_mg: string | null; out_of_use: boolean; holding: string | null }[]>`
+    const machines = await this.sql<{ code: string; name: string; max_mg: string | null; out_of_use: boolean; holding: string | null; minutes: number | null }[]>`
       select d.config->>'code' as code, d.name, d.config->>'maxBatchMg' as max_mg, coalesce((d.config->>'outOfUse')::boolean, false) as out_of_use,
+             (d.config->>'minutes')::int as minutes,
              (select coalesce(j.batch_no, 'a batch') from production.floor_blend b left join production.floor_job j on j.floor_job_id = b.floor_job_id
                where b.machine_id = d.device_id and b.ended_at is null) as holding
         from platform.device_master d where d.kind = 'blending_machine' and d.status <> 'revoked' order by 1`;
+    // FLOOR-KIOSK: with no machine on file the time offered is the rule's when one is published, else 15.
+    const rule = await blendMinutesFor(this.sql, { productCode: null, machine: '', batchKg: null });
     return { items: await this.queue(), now: new Date().toISOString(),
-      machines: machines.map((m) => ({ code: m.code, name: m.name, takesUpTo: m.max_mg ? kgText(Number(m.max_mg)) : null, outOfUse: m.out_of_use, holding: m.holding })) };
+      defaultMinutes: rule.minutes ?? DEFAULT_BLEND_MINUTES, slowdown: await blendSlowdownFor(this.sql, { machine: null }),
+      machines: machines.map((m) => ({ code: m.code, name: m.name, takesUpTo: m.max_mg ? kgText(Number(m.max_mg)) : null, outOfUse: m.out_of_use, holding: m.holding, minutes: m.minutes })) };
   }
 
   private async mixedBatch(q: Sql, batchNo: string, lock = false): Promise<MixedBatch> {
@@ -108,7 +116,7 @@ export class BlendService {
    */
   private async fit(q: Sql, j: MixedBatch, machineCode: string, lock: boolean): Promise<BlendCheck & { machineId: string; ruleVersion: number | null }> {
     const read = (l: ReturnType<Sql>) => q<MachineRow[]>`
-      select device_id::text, name, status, config->>'code' as code, (config->>'maxBatchMg')::float8 as max_mg, coalesce((config->>'outOfUse')::boolean, false) as out_of_use
+      select device_id::text, name, status, config->>'code' as code, (config->>'maxBatchMg')::float8 as max_mg, coalesce((config->>'outOfUse')::boolean, false) as out_of_use, (config->>'minutes')::int as minutes
         from platform.device_master where kind = 'blending_machine' and status <> 'revoked' and upper(config->>'code') = upper(${machineCode}) ${l}`;
     const [m] = await read(lock ? q`for update` : q``);
     if (!m) throw new NotFoundException(`No blending machine answers to ${machineCode}. Scan the label on the machine.`);
@@ -141,7 +149,7 @@ export class BlendService {
     const sameOil = !!last?.formula && last.formula === batch?.formula;
     const rule = await blendMinutesFor(q, { productCode: batch?.product_code ?? null, machine: m.code, batchKg: mg === null ? null : mg / 1_000_000 });
     return { batchNo: j.batch_no, machine: { code: m.code, name: m.name }, machineId: m.device_id, cleanedSince: last && !sameOil ? last.batch_no ?? 'the last batch' : null,
-      plannedMinutes: rule.minutes, ruleVersion: rule.minutes === null ? null : rule.version, weightKnown: mg !== null };
+      plannedMinutes: rule.minutes, defaultMinutes: m.minutes ?? rule.minutes ?? DEFAULT_BLEND_MINUTES, ruleVersion: rule.minutes === null ? null : rule.version, weightKnown: mg !== null };
   }
 
   /** Asked by the screen when both labels are read, before Start: refusals, the cleaning question, the minutes. */
@@ -152,7 +160,7 @@ export class BlendService {
     const j = await this.mixedBatch(this.sql, code);
     await this.assertNotBlended(this.sql, j);
     const f = await this.fit(this.sql, j, machine, false);
-    return { batchNo: f.batchNo, machine: f.machine, cleanedSince: f.cleanedSince, plannedMinutes: f.plannedMinutes, weightKnown: f.weightKnown };
+    return { batchNo: f.batchNo, machine: f.machine, cleanedSince: f.cleanedSince, plannedMinutes: f.plannedMinutes, defaultMinutes: f.defaultMinutes, weightKnown: f.weightKnown };
   }
 
   /** Read the MIXED label, then the machine's label when machines are on file, and start the blend. */
@@ -165,6 +173,9 @@ export class BlendService {
     const machineReason = String(body.machineReason ?? '').trim().slice(0, 300);
     const rpm = body.rpm === undefined || body.rpm === null || body.rpm === '' ? null : Number(body.rpm);
     if (rpm !== null && (!Number.isInteger(rpm) || rpm < 1 || rpm > 20_000)) throw new BadRequestException('The speed is a whole number of turns a minute, for example 450. Leave it empty if you do not know it.');
+    // FLOOR-KIOSK: the minutes the worker chose. Not sent (an older screen, a test): the rule's minutes, as before.
+    const asked = body.minutes === undefined || body.minutes === null || body.minutes === '' ? null : askedBlendMinutes(body.minutes);
+    if (body.minutes !== undefined && body.minutes !== null && body.minutes !== '' && asked === null) throw new BadRequestException('The blending time is a whole number of minutes, for example 15.');
     return this.sql.begin(async (tx) => {
       const q = tx as unknown as Sql;
       const j = await this.mixedBatch(q, code, true);
@@ -181,15 +192,18 @@ export class BlendService {
       }
       const read = await recordHandoff(tx, { subjectType: 'OIL_BATCH', subjectId: j.oil_batch_id, stage: 'BLEND', expected: [j.batch_no], code, source: body.source, reason: body.reason, by: principal.userId });
       const cleaned = fit?.cleanedSince ?? null;
+      // The rule's version is kept only when the rule's own minutes are what the blend runs for.
+      const planned = asked ?? fit?.plannedMinutes ?? null;
+      const ruleVersion = fit && fit.plannedMinutes !== null && planned === fit.plannedMinutes ? fit.ruleVersion : null;
       const [row] = await tx<{ started_at: string; due_at: string | null }[]>`
         insert into production.floor_blend (floor_blend_id, oil_batch_id, floor_job_id, station, started_by, machine_id, machine_method, machine_reason, rpm,
                                             planned_minutes, planned_rule_version, cleaned_after_batch, cleaned_confirmed_by, cleaned_confirmed_at)
         values (${uuidv7()}, ${j.oil_batch_id}, ${j.floor_job_id}, ${station}, ${principal.userId}, ${fit?.machineId ?? null}, ${fit ? method : null},
-                ${fit && method === 'TYPED' ? machineReason : null}, ${rpm}, ${fit?.plannedMinutes ?? null}, ${fit?.ruleVersion ?? null},
+                ${fit && method === 'TYPED' ? machineReason : null}, ${rpm}, ${planned}, ${ruleVersion},
                 ${cleaned}, ${cleaned ? principal.userId : null}, ${cleaned ? tx`clock_timestamp()` : null})
         returning started_at::text, (started_at + make_interval(mins => planned_minutes))::text as due_at`;
       return { batchNo: j.batch_no, jobNo: j.job_no, oilBatchId: j.oil_batch_id, station, startedAt: row!.started_at, labelRead: read,
-        machine: fit?.machine ?? null, rpm, plannedMinutes: fit?.plannedMinutes ?? null, dueAt: row!.due_at };
+        machine: fit?.machine ?? null, rpm, plannedMinutes: planned, dueAt: row!.due_at };
     });
   }
 

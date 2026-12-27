@@ -13,14 +13,14 @@
  */
 import { BadRequestException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import type { Sql } from 'postgres';
-import { PG_CLIENT, factoryRuleProblems, isFactoryRuleKey, WEIGHING_TOLERANCE, weighingToleranceBodyProblems, weighingToleranceProblems, BLEND_MINUTES, blendMinutesBodyProblems, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, factoryRuleProblems, isFactoryRuleKey, WEIGHING_TOLERANCE, weighingToleranceBodyProblems, weighingToleranceProblems, BLEND_MINUTES, blendMinutesBodyProblems, BLEND_SLOWDOWN, blendSlowdownBodyProblems, type AuthPrincipal } from '@core/backend-kernel';
 import { evaluateRules, validateBody, describeRule, type PolicyBody } from './policy-engine.js';
 import { emitFactoryRulesState } from './factory-rules-state.js';
 
 /** The policies the plan names (§12.0), plus the factory rules (PROM-4 adds `fill.lot_server_assigned`) the storefront's process promises
  *  rest on (PROM-2 `maceration.rest`, PROM-3 `qc.reference_required`; backend-kernel factory-rules.ts,
  *  where the gates read them inside their own transactions). Other lanes evaluate these keys. */
-export const POLICY_KEYS = ['receiving.shortfall', 'floor.queue', 'procurement.payment_terms', 'planning.cover', 'qc.rework', 'maceration.rest', 'qc.reference_required', 'fill.lot_server_assigned', 'continuity.supplier_change_is_material', 'planning.auto_produce', 'weighing.tolerance', 'blend.minutes'] as const;
+export const POLICY_KEYS = ['receiving.shortfall', 'floor.queue', 'procurement.payment_terms', 'planning.cover', 'qc.rework', 'maceration.rest', 'qc.reference_required', 'fill.lot_server_assigned', 'continuity.supplier_change_is_material', 'planning.auto_produce', 'weighing.tolerance', 'blend.minutes', 'blend.slowdown'] as const;
 
 /** PROM-2/3: how recent a sign-in must be to save a factory rule (seconds). */
 export const FACTORY_RULE_FRESH_SECONDS = 300;
@@ -197,6 +197,10 @@ export class PolicyService {
       const min = blendMinutesBodyProblems(body as PolicyBody);
       if (min.length) throw new BadRequestException(min.join(' '));
     }
+    if (key === BLEND_SLOWDOWN) {
+      const slow = blendSlowdownBodyProblems(body as PolicyBody);
+      if (slow.length) throw new BadRequestException(slow.join(' '));
+    }
     // PROM-2/3 (FACTORY.md owner decision 1: "A rule that moves money or releases product needs a
     // fresh code"): the rest and the reference rule release product, so saving one needs a sign-in
     // proved within five minutes, the same window @FreshAuth gives early release and a reference.
@@ -245,6 +249,7 @@ export class PolicyService {
           : 'The reference rule has no single-record override: a reason is not a test result.');
     }
     // One batch's shorter blend is ended early at the machine, with a reason: that is its record.
+    if (key === BLEND_SLOWDOWN) throw new BadRequestException('The slow-down has no single-record override: it is the same for every batch in a machine.');
     if (key === BLEND_MINUTES) throw new BadRequestException('Blending time has no single-record override: end that blend early at the machine and say why.');
     const why = String(reason ?? '').trim();
     if (!why) throw new BadRequestException('An override needs a reason.');

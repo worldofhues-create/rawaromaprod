@@ -4276,3 +4276,11 @@ insert into platform.policy_version (policy_key, version, body, reason, created_
   ('blend.minutes', 1, '{"rules":[],"hasDefault":true,"defaultValue":null}',
    'Ships with no set time until an admin publishes one', 'system')
 on conflict (policy_key, version) do nothing;
+insert into platform.policy (policy_key, title, description) values
+  ('blend.slowdown', 'Blending slow-down',
+   'After the high-speed minutes the Blend screen tells the worker to turn the machine down step by step, then to stop. steps: how many times it says Slower (0 to 10). minutes_each: how long each step lasts (1 to 60). Rules can match the machine code.')
+on conflict (policy_key) do nothing;
+insert into platform.policy_version (policy_key, version, body, reason, created_by) values
+  ('blend.slowdown', 1, '{"rules":[],"hasDefault":true,"defaultValue":{"steps":3,"minutes_each":1}}',
+   'Ships as three steps of one minute until an admin changes it', 'system')
+on conflict (policy_key, version) do nothing;

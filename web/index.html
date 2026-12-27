@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="/new-ui/motion.css">
   <link rel="stylesheet" href="/new-ui/rp-new-ui.css">
   <link rel="stylesheet" href="/select.css">
+  <link rel="stylesheet" href="/kiosk.css">
 </head>
 <body>
   <!-- UX-D, RP-NEW-UI: the RAW welcome (a port of RAC OS's Console Entry preloader; the same file in all three consoles), first in <body> so
@@ -80,6 +81,9 @@
   <!-- Lane pf-a (2026-11-05, PROD-A-7): floor queue, Pick / Verify / Mix kiosks, Scan a lot, Rules, Floor
        colours. weight.js is the one weight formatter (integer mg in, display text out). -->
   <script src="/weight.js"></script>
+  <!-- FLOOR-KIOSK: the one-step-at-a-time shell of the floor stations (picture of the works, colour button,
+       English and Hindi). Before ws-floor.js, which draws its steps in it. The 3D works are NOT loaded here. -->
+  <script src="/kiosk.js"></script>
   <script src="/ws-floor.js"></script>
   <!-- PROD-B: production floor P2 (receiving audit, supplier payments, QC checkpoints, batch QC, lot hold
        and recall, raw-lot label). After ws-produce.js: it adds to ROLES like the other ws-*.js. -->

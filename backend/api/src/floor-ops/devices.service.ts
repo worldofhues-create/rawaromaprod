@@ -16,7 +16,7 @@
  * Wrong pairing codes are throttled (a 6-digit code is only safe because there are few tries).
  */
 import { BadRequestException, ConflictException, HttpException, HttpStatus, Inject, Injectable, NotFoundException, Optional, UnauthorizedException } from '@nestjs/common';
-import { PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { PG_CLIENT, askedBlendMinutes, type AuthPrincipal } from '@core/backend-kernel';
 import { uuidv7 } from '@core/data-kernel';
 import type { Sql } from 'postgres';
 import { clearAlert, openAlerts, raiseAlert } from './floor-alerts.js';
@@ -118,7 +118,11 @@ export class DevicesService {
     if (typeof maxBatchMg !== 'number' || !Number.isSafeInteger(maxBatchMg) || maxBatchMg <= 0) throw new BadRequestException('Say the largest batch the machine takes, in kilograms.');
     const [other] = await this.sql`select name from platform.device_master where kind = 'blending_machine' and status <> 'revoked' and upper(config->>'code') = ${code} and device_id::text <> ${self ?? ''}`;
     if (other) throw new ConflictException(`${code} is already the code of another machine (${other.name}). Use a different one.`);
-    return { code, maxBatchMg, outOfUse: config.outOfUse === true };
+    // FLOOR-KIOSK: how long this machine blends, when the plant knows it. Optional: the Blend screen offers it
+    // as the time already chosen, and the worker may change it there.
+    const minutes = config.minutes === undefined || config.minutes === null || config.minutes === '' ? null : askedBlendMinutes(config.minutes);
+    if (config.minutes !== undefined && config.minutes !== null && config.minutes !== '' && minutes === null) throw new BadRequestException('The blending time is a whole number of minutes, for example 15. Leave it empty if the machine has no time of its own.');
+    return { code, maxBatchMg, outOfUse: config.outOfUse === true, ...(minutes === null ? {} : { minutes }) };
   }
 
   /** A fresh code for a device (re-pair, or the first code expired). Older open codes stop working. */

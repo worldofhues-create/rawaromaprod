@@ -103,5 +103,7 @@ export {
 } from './weighing-tolerance.js'; /* FA-7 */
 export {
   BLEND_MINUTES, MAX_BLEND_MINUTES, blendMinutesProblems, blendMinutesBodyProblems, resolveBlendMinutes, blendMinutesFor,
+  DEFAULT_BLEND_MINUTES, askedBlendMinutes, BLEND_SLOWDOWN, DEFAULT_BLEND_SLOWDOWN, blendSlowdownProblems, blendSlowdownBodyProblems,
+  resolveBlendSlowdown, blendSlowdownFor, type BlendSlowdown,
   type BlendMinutesCtx, type BlendMinutesResolved,
 } from './blend-minutes.js';
