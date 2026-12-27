@@ -108,8 +108,8 @@ export async function emitStationFacts(tx: BridgeEmitTx, opts: { requirementId?:
       union all
       select order_id, 'verify', verified_dt from job where verified_dt is not null
       union all
-      select job.order_id, 'blend', b.ended_at from job join production.floor_blend b on b.floor_job_id = job.floor_job_id
-       where b.ended_at is not null and ${blend}::boolean
+      select job.order_id, 'blend', turn.ended_at from job join production.floor_blend turn on turn.floor_job_id = job.floor_job_id
+       where turn.ended_at is not null and ${blend}::boolean
       union all
       select order_id, 'receive', max(received_at) from lot group by order_id having count(*) = count(received_at)
       union all
