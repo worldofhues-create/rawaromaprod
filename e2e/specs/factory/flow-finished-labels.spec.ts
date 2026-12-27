@@ -211,6 +211,8 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await inMore(page, () => expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible());
   const unit = sql(`select unit_code from sales.shipment_unit u join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await jobDecodes(page, (await printedJob('customer', unit)).template, unit);
+  // the request to sign belonged to the step before: it is gone on this one
+  await expect(page.locator('#ra-view .ks-note')).not.toContainText('Ask a verifier or supervisor');
   await kioskShot(page, 'pack-2-open-carton');
   await page.getByRole('button', { name: 'Open next carton' }).click();
   await expect(page.locator('#fo-scan-u')).toBeVisible();
@@ -222,6 +224,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await page.locator('#fo-c-w').fill('60');
   await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000);
   await expect(page.getByRole('button', { name: /Finish packing/ })).toBeVisible();
+  await expect(page.locator('#ra-view .ks-note')).not.toContainText('Ask a verifier or supervisor');
   await kioskShot(page, 'pack-5-finish');
   await page.getByRole('button', { name: /Finish packing/ }).click();
   await expect(page.locator('#fo-shelf-loc')).toBeVisible();

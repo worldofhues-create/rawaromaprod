@@ -329,7 +329,11 @@
         var tone = j.priority === 'HOLD' ? 'r' : !j.ready ? 'a' : j.lane === 'DELAYED' ? 'r' : 'b';
         return '<div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:220px">' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' + (j.position ? '<b style="font-size:20px">#' + j.position + '</b>' : '') + code(j.jobNo) + chip(tone, j.priority === 'HOLD' ? K.t('cHeld') : !j.ready ? K.t('cWaiting') : j.lane === 'DELAYED' ? K.t('cDelayed', { n: j.daysLate }) : K.t('cNew')) + (j.stopped ? chip('r', K.t('cStopped')) : '') + '</div>' +
-          '<div style="color:var(--ink-3);margin-top:4px">' + esc(j.orderRef || '') + (j.tote ? ' · ' + esc(K.t('tote')) + ' ' + esc(j.tote) : '') + '</div><div style="margin-top:4px">' + K.tr(esc(String(j.why || '').replace(/^(New|Delayed \d+ days?): /, ''))) + '</div></div>' +
+          '<div style="color:var(--ink-3);margin-top:4px">' + [j.orderRef ? esc(j.orderRef) : '', j.tote ? esc(K.t('tote')) + ' ' + esc(j.tote) : ''].filter(Boolean).join(' · ') + '</div>' +
+          // The queue's reason is shown only when the job cannot be opened (waiting, held): that is news to the
+          // worker. For a job that is simply next in turn the line said nothing a picker can use, so it is gone here
+          // (desk screens keep it).
+          (j.ready && j.priority !== 'HOLD' ? '' : '<div style="margin-top:4px">' + K.tr(esc(String(j.why || '').replace(/^(New|Delayed \d+ days?): /, ''))) + '</div>') + '</div>' +
           (j.ready && j.priority !== 'HOLD' ? btn('fl-open-' + j.floorJobId, esc(K.tr(title)), 'p', big(' data-job="' + esc(j.floorJobId) + '"')) : '') + '</div>';
       }).join('') : '') + '</div>';
     // FLOOR-KIOSK: the same list under the picture of this station and one sentence. loadView draws the whole
@@ -634,13 +638,22 @@
       var loP = u === 'g' ? Math.ceil(lo / 10) * 10 : lo, hiP = u === 'g' ? Math.floor(hi / 10) * 10 : hi, fig = W.formatIn(next.targetMg, u), cut = fig.lastIndexOf(' ');
       body = K.colourBtn(next, null, { id: 'fl-vcol', band: true, rack: false }) +
         '<div class="ks-lab">' + esc(K.t('need')) + '</div><div class="ks-fig" id="fl-vfig" data-ks-fit="44">' + (cut > 0 ? esc(fig.slice(0, cut)) + '<small>' + esc(fig.slice(cut)) + '</small>' : esc(fig)) + '</div>' +
-        '<div class="ks-level" id="fl-vlevel" aria-hidden="true"><i style="left:' + (100 * lo / top).toFixed(2) + '%;width:' + (100 * (hi - lo) / top).toFixed(2) + '%"></i><b id="fl-vfill" style="width:0%"></b></div>' +
+        '<div class="ks-level" id="fl-vlevel" aria-hidden="true"><i style="left:' + (100 * lo / top).toFixed(2) + '%;width:' + (100 * (hi - lo) / top).toFixed(2) + '%"></i><b id="fl-vfill" style="width:0%"></b><u id="fl-vmark" hidden></u></div>' +
         '<div class="kx-sub" id="fl-vtarget">' + esc(K.t('okRange', { a: W.formatIn(loP, u), b: W.formatIn(hiP, u) })) + '</div>' +
-        '<form id="fl-w"><label class="ks-lab" for="fl-wt">' + esc(K.t('onScale')) + '</label><div class="ks-entry"><input id="fl-wt" class="fld kx-in" inputmode="decimal" autocomplete="off" aria-label="' + esc(K.t('onScale')) + ' (' + u + ')"><small>' + esc(u) + '</small></div>' +
+        '<form id="fl-w"><div class="ks-labrow"><label class="ks-lab" for="fl-wt">' + esc(K.t('onScale')) + '</label><b id="fl-vsay" class="ks-off" role="status"></b></div><div class="ks-entry" id="fl-ventry"><input id="fl-wt" class="fld kx-in" inputmode="decimal" autocomplete="off" aria-label="' + esc(K.t('onScale')) + ' (' + u + ')"><small>' + esc(u) + '</small></div>' +
         '<div id="fl-wsrc" class="kx-sub" role="status"></div><div id="fl-err" class="kx-err" role="alert"></div></form>';
       // JOURNEY-FIX: read the paired scale at this station, as Packing does; typing over it files the weight as typed.
       foot = '<button type="button" id="fl-wsc" class="ks-quiet">' + esc(K.t('readScale')) + '</button><button type="submit" form="fl-w" id="fl-wtick" class="ks-go">' + esc(K.t('saveWeight')) + '</button>';
-      level = function (mg) { var f = $('fl-vfill'), lv = $('fl-vlevel'); if (!f) return; var v = mg > 0 ? Math.min(100, 100 * mg / top) : 0; f.style.width = v.toFixed(2) + '%'; lv.setAttribute('data-in', mg >= lo && mg <= hi ? 'yes' : mg > hi ? 'over' : 'no'); };
+      level = function (mg) { var f = $('fl-vfill'), lv = $('fl-vlevel'); if (!f) return; var v = mg > 0 ? Math.min(100, 100 * mg / top) : 0; f.style.width = v.toFixed(2) + '%';
+        /* Said at once, in a word, a colour and a marker, as the figure is typed or the scale is read. lo and hi are
+         * the server's own target and tolerance for this line; this is not a second rule: Save still asks the
+         * server, and the server alone accepts or refuses the weight. */
+        var how = !(mg > 0) ? 'no' : mg < lo ? 'under' : mg > hi ? 'over' : 'yes', off = how === 'under' || how === 'over';
+        lv.setAttribute('data-in', how);
+        var say = $('fl-vsay'), en = $('fl-ventry'), mk = $('fl-vmark');
+        if (say) say.textContent = how === 'over' ? K.t('tooMuch') : how === 'under' ? K.t('tooLittle') : '';
+        if (en) { if (off) en.setAttribute('data-off', how); else en.removeAttribute('data-off'); }
+        if (mk) { mk.hidden = !(mg > 0); mk.style.left = v.toFixed(2) + '%'; } };
     } else {
       // every line as it was weighed, before the worker says the job is finished
       body = '<div class="ks-rows">' + d.lines.map(function (l) {
@@ -707,6 +720,8 @@
         $('fl-wsrc').textContent = K.t('srcScale'); level(rd.mg);
       };
     }
+    // a figure carried over a change of language is judged again as the step is drawn
+    if (f && $('fl-wt').value) level(W.parseToMg($('fl-wt').value, W.lineUnit(next.targetMg, 'g')) || 0);
     if (f) { $('fl-wt').focus(); f.onsubmit = async function (e) {
       e.preventDefault();
       var u2 = W.lineUnit(next.targetMg, 'g'), mg = reading ? reading.mg : W.parseToMg($('fl-wt').value, u2);
@@ -953,6 +968,7 @@
     /* Starting one: batch -> machine -> clean? -> time. `st` carries what was read from step to step. */
     var st = { step: 'batch', code: '', codeSrc: 'typed', why: '', askWhy: false, machine: '', machineSrc: 'typed', mwhy: '', askMwhy: false, check: null, cleaned: false, minutes: d.defaultMinutes || 15, msg: '' };
     var ORDER = machines.length ? ['batch', 'machine', 'time'] : ['batch', 'time'];
+    var waitShow = waiting.slice(0, Math.max(0, 3 - running.length)), waitRest = waiting.slice(waitShow.length);
     function draw() {
       var s = st.step, body, say, help, errLine = '<div id="fl-err" class="kx-err" role="alert">' + esc(K.tr(st.msg || '')) + '</div>';
       if (s === 'batch') {
@@ -963,7 +979,12 @@
           (running.length ? '<div class="kx-tiles" id="fl-bl-running">' + running.map(function (b) {
             return '<button type="button" class="kx-tile" data-open="' + esc(b.oilBatchId) + '"><b>' + esc(b.batchNo) + '</b><span data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(b.blending, slow, now())) + '</span></button>';
           }).join('') + '</div>' : '') +
-          '<div class="kx-wait" id="fl-bl-waiting">' + (waiting.length ? esc(K.t('waiting')) + ': ' + waiting.map(function (b) { return '<b>' + esc(b.batchNo) + '</b>'; }).join(', ') : running.length ? '' : esc(K.t('blendNone'))) + '</div>';
+          /* Waiting batches: the next few as rows a thumb can press, in the server's order (three rows in all with the
+           * running ones, so the step never scrolls); the rest are behind "More". Pressing one writes its number in
+           * the field and does nothing else: the worker still presses Next, and the server still decides. */
+          (waitShow.length ? '<div class="ks-lab">' + esc(K.t('waiting')) + '</div><div class="kx-tiles ks-waits" id="fl-bl-waiting">' + waitShow.map(function (b) {
+            return '<button type="button" class="kx-tile" data-fill="' + esc(b.batchNo) + '"><b>' + esc(b.batchNo) + '</b></button>';
+          }).join('') + '</div>' : waiting.length || running.length ? '' : '<div class="kx-wait" id="fl-bl-waiting">' + esc(K.t('blendNone')) + '</div>');
       } else if (s === 'machine') {
         say = K.t('blendMachine'); help = K.t('hBlendMachine');
         body = '<form id="fl-bl"><input id="fl-bl-m" data-scan class="fld kx-in" autocomplete="off" placeholder="' + esc(machines[0].code) + '" aria-label="' + esc(K.t('blendMachine')) + '">' +
@@ -971,7 +992,7 @@
           errLine + '<button type="submit" id="fl-bl-go" class="kx-go">' + esc(K.t('next')) + '</button></form>' +
           // which machines there are and what each is doing: the worker picks a free one before walking to it
           '<div class="kx-tiles" id="fl-bl-machines">' + machines.map(function (m) {
-            return '<div class="kx-tile" style="cursor:default"><b>' + esc(m.code) + '</b><span style="flex:1;font-weight:500;font-size:18px">' + (String(m.name).toUpperCase().indexOf(String(m.code).toUpperCase()) >= 0 ? '' : esc(m.name)) + (m.takesUpTo ? ' · ' + esc(K.t('takesUpTo', { x: m.takesUpTo })) : '') + '</span>' +
+            return '<div class="kx-tile" style="cursor:default"><b>' + esc(m.code) + '</b><span style="flex:1;font-weight:500;font-size:18px">' + [String(m.name).toUpperCase().indexOf(String(m.code).toUpperCase()) >= 0 ? '' : esc(m.name), m.takesUpTo ? esc(K.t('takesUpTo', { x: m.takesUpTo })) : ''].filter(Boolean).join(' · ') + '</span>' +
               (m.outOfUse ? chip('a', K.t('cOut')) : m.holding ? chip('b', K.t('cHolding', { x: m.holding })) : chip('g', K.t('cFree'))) + '</div>';
           }).join('') + '</div>';
       } else if (s === 'clean') {
@@ -989,13 +1010,19 @@
           '<div class="kx-row" id="fl-bl-picks">' + picks.map(function (m) { return '<button type="button" class="kx-b" data-min="' + m + '" aria-pressed="' + (m === st.minutes ? 'true' : 'false') + '">' + m + '</button>'; }).join('') + '</div>' +
           errLine + '<button type="submit" id="fl-bl-start" class="kx-go ok">' + esc(K.t('start')) + '</button></form>';
       }
-      K.frame(V, { room: 'blend', photo: s === 'batch', count: st.code ? st.code + (st.check ? ' · ' + st.check.machine.code : '') : (station !== 'Blending' ? station : ''), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(s === 'clean' ? 'machine' : s)) },
+      K.frame(V, { room: 'blend', photo: s === 'batch', more: s === 'batch' && waitRest.length ? '<div class="ks-lab">' + esc(K.t('waiting')) + '</div><div class="kx-tiles" id="fl-bl-waiting-more">' + waitRest.map(function (b) {
+          return '<button type="button" class="kx-tile" data-fill="' + esc(b.batchNo) + '"><b>' + esc(b.batchNo) + '</b></button>'; }).join('') + '</div>' : '', count: st.code ? st.code + (st.check ? ' · ' + st.check.machine.code : '') : (station !== 'Blending' ? station : ''), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(s === 'clean' ? 'machine' : s)) },
         say: say, help: help, redraw: draw, body: body,
         back: s === 'batch' ? null : function () { st.msg = ''; st.step = s === 'time' ? (machines.length ? 'machine' : 'batch') : s === 'clean' ? 'machine' : 'batch'; if (st.step !== 'time') { st.check = null; st.cleaned = false; } draw(); } });
       var f = $('fl-bl');
       if (s === 'batch') {
         var inp = $('fl-bl-code'); inp.value = st.code; if (st.code && st.codeSrc !== 'typed') inp.setAttribute('data-scan-source', st.codeSrc); $('fl-bl-why').value = st.why; (st.askWhy ? $('fl-bl-why') : inp).focus();
         V.querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { viewBlend(item, V, { open: b.getAttribute('data-open') }); }; });
+        V.querySelectorAll('[data-fill]').forEach(function (b) { b.onclick = function () {
+          var i2 = $('fl-bl-code'); i2.value = b.getAttribute('data-fill'); i2.removeAttribute('data-scan-source');
+          var cl = V.querySelector('#kx-more [data-ks-close]'), sh = $('kx-more'); if (sh && !sh.hidden && cl) cl.click();
+          i2.focus();
+        }; });
         blendTimer = setInterval(function () {
           if (!$('fl-bl-code')) { clearInterval(blendTimer); blendTimer = null; return; }
           running.forEach(function (b) { var el = V.querySelector('[data-left="' + b.oilBatchId + '"]'); if (el) el.textContent = blendLeft(b.blending, slow, now()); });

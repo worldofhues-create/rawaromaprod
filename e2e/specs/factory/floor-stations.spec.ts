@@ -130,12 +130,25 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await expect(page.locator('#fl-vfig')).toHaveText('125.5 g');
   await expect(page.locator('#fl-vtarget')).toBeVisible();
   await expect(page.locator('#fl-vtarget')).toHaveText('OK from 124.25 g to 126.75 g');
+  // a figure outside the range is said at once, before Save: a word, red, and the marker on the level (the server
+  // still decides on Save; these are its own target and tolerance)
+  await page.locator('#fl-wt').fill('120');
+  await expect(page.locator('#fl-vsay')).toHaveText('Too little');
+  await expect(page.locator('#fl-ventry')).toHaveAttribute('data-off', 'under');
+  await page.locator('#fl-wt').fill('125.5');
+  await expect(page.locator('#fl-vsay')).toHaveText('');
+  await expect(page.locator('#fl-ventry')).not.toHaveAttribute('data-off', /./);
   await page.locator('#fl-wt').fill('127');
+  await expect(page.locator('#fl-vsay')).toHaveText('Too much');
+  await expect(page.locator('#fl-ventry')).toHaveAttribute('data-off', 'over');
+  expect(await page.locator('#fl-vsay').evaluate((e) => getComputedStyle(e).color)).toBe(await page.locator('#fl-vmark').evaluate((e) => getComputedStyle(e).backgroundColor));
+  await expect(page.locator('#fl-vmark')).toBeVisible();
   // a typed weight is not lost when the worker changes the language: it is still there in Hindi, and back in English
   await page.locator('#kx-lang').click();
   await expect(page.locator('.kx')).toHaveAttribute('data-kx-lang', 'hi');
   await expect(page.locator('#fl-wt')).toHaveValue('127');
   await expect(page.locator('#fl-vtarget')).toHaveText('124.25 g से 126.75 g तक ठीक है');
+  await expect(page.locator('#fl-vsay'), 'still said after the language change').toHaveText('ज़्यादा है');
   await kioskShot(page, 'verify-2-weigh-typed');
   await page.locator('#kx-lang').click();
   await expect(page.locator('.kx')).toHaveAttribute('data-kx-lang', 'en');

@@ -104,7 +104,7 @@
    * A key that starts with h and a capital is help text (longer); every other one is a step sentence. */
   var MORE_WORDS = {
     en: {
-      exit: 'Exit', need: 'Need', onScale: 'On the scale', pickHere: 'I am at the rack', weigh: 'Weigh', blending: 'Blending',
+      exit: 'Exit', need: 'Need', onScale: 'On the scale', tooMuch: 'Too much', tooLittle: 'Too little', pickHere: 'I am at the rack', weigh: 'Weigh', blending: 'Blending',
       menu: 'Menu', signOut: 'Sign out', fullConsole: 'Full console', kioskView: 'Kiosk view', screens: 'Other screens',
       weighX: 'Weigh {w}', okRange: 'OK from {a} to {b}',
       cNew: 'New', cDelayed: 'Delayed {n}d', cWaiting: 'Waiting', cHeld: 'Held', cStopped: 'Line stopped', cDone: 'Done', cLater: 'Later', cOpen: 'Open',
@@ -127,7 +127,7 @@
       hLgHand: 'Write the name of the courier person who took the cartons. Then tap Handed over.', hLgChoose: 'Tap Work on it on the first shipment in the list.'
     },
     hi: {
-      exit: 'बाहर जाओ', need: 'चाहिए', onScale: 'तराज़ू पर', pickHere: 'मैं रैक पर हूँ', weigh: 'तौलो', blending: 'ब्लेंड हो रहा है',
+      exit: 'बाहर जाओ', need: 'चाहिए', onScale: 'तराज़ू पर', tooMuch: 'ज़्यादा है', tooLittle: 'कम है', pickHere: 'मैं रैक पर हूँ', weigh: 'तौलो', blending: 'ब्लेंड हो रहा है',
       menu: 'मेनू', signOut: 'साइन आउट', fullConsole: 'पूरा कंसोल', kioskView: 'कियोस्क', screens: 'दूसरी स्क्रीन',
       weighX: '{w} तौलो', okRange: '{a} से {b} तक ठीक है',
       cNew: 'नया', cDelayed: '{n} दिन देर', cWaiting: 'इंतज़ार में', cHeld: 'रोका गया', cStopped: 'लाइन रुकी है', cDone: 'हो गया', cLater: 'बाद में', cOpen: 'बाकी',
@@ -638,10 +638,11 @@
   var kept = null; // what was typed in the step, carried over a change of language (the step is drawn again)
   function stage(V, o) {
     var de = document.documentElement; syncView(); de.classList.add('kx2');
-    // A note carries over a redraw of its own step. On a NEW step (the line at the top changed) only a note that
-    // has just been raised is news about the move; an older one was about the step that is over, and goes.
+    // A note carries over a redraw of its own step. On a NEW step (the line at the top changed) only good news that
+    // has just been raised is about the move; anything else (a request, a warning, an older note) was about the step
+    // that is over, and goes: "ask a supervisor to sign" stood on the next packing step once it had been signed.
     var was = V.querySelector('#kx-say'), moved = !was || was.textContent !== String(o.say || '');
-    var notes = [].slice.call(V.querySelectorAll('.ks-note > .toast')).filter(function (n) { return !moved || Date.now() - (n.__kxAt || 0) < 500; });
+    var notes = [].slice.call(V.querySelectorAll('.ks-note > .toast')).filter(function (n) { return !moved || (n.classList.contains('good') && Date.now() - (n.__kxAt || 0) < 500); });
     var kx = kioskOn(), p = o.progress, pct = p && p.b ? Math.round(100 * Math.max(0, Math.min(p.b, p.a - 1)) / p.b) : 0;
     var c = o.tint ? inkOn(o.tint) : null, items = navItems(), cur = (typeof st !== 'undefined' && st && st.nav) || null;
     var helpInner = '<p class="ks-help-t">' + esc(o.help || '') + ' ' + esc(t('callSup')) + '</p>' +

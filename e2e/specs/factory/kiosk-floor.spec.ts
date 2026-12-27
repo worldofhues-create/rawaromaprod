@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { registerMachine, retireMachines } from '../../harness/blend';
 import { master, must } from '../../harness/chain';
-import { blendHome, colouredJob, endBlendEarly, kioskMoment, kioskShot, kioskView, pickLine, startBlend } from '../../harness/kiosk';
+import { blendHome, colouredJob, endBlendEarly, inMore, kioskMoment, kioskShot, kioskView, pickLine, startBlend } from '../../harness/kiosk';
 import { wedge } from '../../harness/labels';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
 
@@ -144,15 +144,54 @@ test('pick: an ingredient with no colour on file gets a plain "No colour" button
   expect(odd).toContain('No colour');
   expect(odd).not.toContain('background');
   for (const part of ['.kx-cr b', '.kx-cc', '.kx-cn']) expect(await contrast(page, `#probe ${part}`), `no colour: ${part}`).toBeGreaterThanOrEqual(4.5);
+});
+
+test('pick: after a coloured item, an item with no colour has a plain bottle in the room, never the colour before it', async ({ page }, info) => {
+  // SAFETY (round 5): the room's bottle is the ingredient's colour, so it must never keep the colour of the item
+  // before. The server gives every coded material a colour, so the item with none is made on the wire: the same
+  // job's answer with its colour taken off, as a line with no colour on file would arrive.
+  const j = await colouredJob(info, { hex: '#E8C547' });
+  await openPick(page, j.floorJobId);
+  // the coloured item: the room's bottle carries its colour
+  await expect(page.locator('.ks-room .ks-tint')).toHaveCount(1);
+  expect(await page.locator('.ks-room .ks-tint').evaluate((e) => getComputedStyle(e).getPropertyValue('--ks-c').trim().toUpperCase())).toBe('#E8C547');
+  await expect(page.locator('#fl-pick-go')).toHaveAttribute('data-colour', j.colour);
+  // the next thing on the screen has no colour (the page's own call to the server is wrapped; the screen reads
+  // the answer exactly as it reads any other)
+  await page.evaluate((id) => {
+    const w = window as unknown as { tunnel: (path: string, opts?: { method?: string }) => Promise<{ status: number; json: { data: { lines: Array<Record<string, unknown>> } } }> };
+    const real = w.tunnel;
+    w.tunnel = async (path, opts) => {
+      const r = await real(path, opts);
+      if (path === `/v1/floor/jobs/${id}/pick` && (!opts || !opts.method || opts.method === 'GET')) for (const l of r.json.data.lines) { l.colourName = null; l.colourHex = null; l.initial = null; }
+      return r;
+    };
+  }, j.floorJobId);
+  await page.locator('#kx-back').click();
+  await page.locator(`[data-job="${j.floorJobId}"]`).click();
+  const b = page.locator('#fl-pick-go');
+  await expect(b).toContainText('No colour');
+  await expect(b).toHaveClass(/none/);
+  await expect(b).toHaveAttribute('data-colour', '');
+  await expect(page.locator('.ks-room .ks-tint'), 'no colour on the bottle in the room').toHaveCount(0);
+  expect(await page.locator('.ks-room').evaluate((e) => e.innerHTML)).not.toMatch(/E8C547/i);
+  // and through the scan steps of that item
+  await b.click();
+  await expect(page.locator('#fl-bin')).toBeVisible();
+  await expect(page.locator('.ks-room .ks-tint')).toHaveCount(0);
+  await page.locator('#kx-back').click();
+  await expect(b).toBeVisible();
   await kioskShot(page, 'pick-no-colour');
 });
 
-test('a pale colour has no outline (nothing has, in the new look); its rack, code and name are in ink and readable', async ({ page }, info) => {
+test('a pale colour has an edge on the white pane (round 5: it must be seen to end); its rack, code and name are in ink and readable', async ({ page }, info) => {
   const j = await colouredJob(info, { hex: '#FFFFFF' });
   await openPick(page, j.floorJobId);
   const b = page.locator('#fl-pick-go');
   await expect(b).toHaveClass(/pale/);
-  expect(await b.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('0px');
+  // was: no border at all. The owner's review asked for a visible edge on pale and white blocks; a block of a
+  // strong colour still has none (the yellow one is checked below).
+  expect(await b.evaluate((e) => getComputedStyle(e).boxShadow)).toMatch(/rgb\(138, 148, 163\).*3px.*inset|inset.*3px/);
   expect(await b.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(11, 11, 13)');
   await readable(page, 'white');
   await expect(b).toContainText(j.colour);
@@ -209,10 +248,23 @@ test.describe('blend time', () => {
 
   test('it asks "How much time?" with 15 chosen; Start keeps 15; the countdown says High speed; ending early asks why', async ({ page }, info) => {
     const b = await mixed(`KT-${uniq('A', info)}`);
+    for (const x of ['W1', 'W2', 'W3', 'W4']) await mixed(`KT-${uniq(x, info)}`); // more waiting than the step shows
     await open(page);
     await expect(page.locator('#kx-say')).toHaveText('Scan the batch label');
     await expect(page.locator('.kx-house')).toHaveAttribute('data-room', 'blend');
+    // waiting batches: at most three rows to press, the rest behind More; pressing one fills the field, nothing else
+    const waits = page.locator('#fl-bl-waiting [data-fill]');
+    expect(await waits.count()).toBeGreaterThanOrEqual(1);
+    expect(await waits.count() + await page.locator('#fl-bl-running [data-open]').count()).toBeLessThanOrEqual(3);
+    expect((await waits.first().boundingBox())!.height).toBeGreaterThanOrEqual(63.5);
+    await expect(page.locator('#ra-view .kx-wait')).toHaveCount(0);
+    const firstNo = (await waits.first().getAttribute('data-fill'))!;
+    await waits.first().click();
+    await expect(page.locator('#fl-bl-code')).toHaveValue(firstNo);
+    await expect(page.locator('#kx-say')).toHaveText('Scan the batch label');
+    await inMore(page, async () => { await expect(page.locator('#fl-bl-waiting-more [data-fill]').first()).toBeVisible(); });
     await kioskShot(page, 'blend-1-batch');
+    await page.locator('#fl-bl-code').fill('');
     await wedge(page, '#fl-bl-code', b.no);
     await expect(page.locator('#fl-bl-m'), 'no machine on file: the machine step is skipped').toHaveCount(0);
     await expect(page.locator('#kx-say')).toHaveText('How much time?');
