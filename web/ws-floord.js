@@ -29,7 +29,8 @@
   async function call(path, opts) {
     try { return await tunnel(path, opts); } catch (e) { return { status: 503, json: { error: { message: 'Can\'t connect. Nothing was saved; try again.' } } }; }
   }
-  function when(v) { return v ? String(v).replace('T', ' ').slice(0, 16) : ''; }
+  // The server sends an instant; slicing its text printed the server's clock, 5 h 30 min behind the floor's.
+  function when(v) { var d = new Date(v); if (!v || isNaN(d)) return v ? String(v) : ''; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
 
   /* ── navigation ─────────────────────────────────────────────────────────────────────── */
   var NAV = {

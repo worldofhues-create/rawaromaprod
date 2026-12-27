@@ -26,6 +26,8 @@
   function field(label, inner) { return '<label style="display:flex;flex-direction:column;gap:5px;min-width:0">' + lbl(label) + inner + '</label>'; }
   function row(inner) { return '<div style="display:flex;flex-wrap:wrap;gap:var(--s-snug);align-items:flex-end">' + inner + '</div>'; }
   function fmtDay(v) { var d = v ? new Date(v) : null; return d && !isNaN(d.getTime()) ? d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
+  // The server sends an instant; slicing its text printed the server's clock, 5 h 30 min behind the floor's.
+  function localTime(v) { var d = new Date(v); if (!v || isNaN(d)) return v ? String(v) : ''; var p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()); }
   function inr(p) { var n = Number(p) / 100; return isFinite(n) ? '₹' + n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—'; }
   function card(title, body, meta) { return gCard({ title: title, meta: meta || '', span: 'c12', expand: false, body: body }); }
   function stale(nav) { return st.nav !== nav; }
@@ -541,7 +543,7 @@
     else if (fl.floorMade && !fl.readyForQcLabelRead && !(last && last.stage === 'QC1' && last.decision === 'APPROVE')) floorCard = card('READY FOR QC', '<form id="fb-rfq" style="display:flex;flex-direction:column;gap:var(--s-snug)">' +
       row(field('Scan the READY FOR QC label', '<input id="fb-rfq-code" data-scan class="fld" autocomplete="off" placeholder="' + esc(d.batch.batchNumber || '') + '">') + field('Reason, if typed', '<input id="fb-rfq-why" class="fld">') + '<button type="submit" class="btn p">Read label</button>') +
       '<div id="fb-rfq-err" role="alert" style="color:var(--red);min-height:16px"></div></form>', 'QC 1 is refused until this label is read.');
-    if (last && last.stage === 'QC1' && last.decision === 'APPROVE') floorCard += card('QC 1 rack', '<p>' + (fl.rack ? 'On rack <b>' + esc(fl.rack.location) + '</b> since ' + esc(String(fl.rack.putAt || '').slice(0, 16).replace('T', ' ')) + '.' : 'Not on a rack yet.') + '</p>' +
+    if (last && last.stage === 'QC1' && last.decision === 'APPROVE') floorCard += card('QC 1 rack', '<p>' + (fl.rack ? 'On rack <b>' + esc(fl.rack.location) + '</b> since ' + esc(localTime(fl.rack.putAt)) + '.' : 'Not on a rack yet.') + '</p>' +
       '<form id="fb-rk" style="display:flex;flex-direction:column;gap:var(--s-snug)">' + row(field('Scan the rack location', '<input id="fb-rk-loc" data-scan class="fld" autocomplete="off" placeholder="R3">') + field('Reason, if typed', '<input id="fb-rk-why" class="fld">') + '<button type="submit" class="btn p">' + (fl.rack ? 'Move and print rack label' : 'Put on rack and print label') + '</button>') +
       '<div id="fb-rk-err" role="alert" style="color:var(--red);min-height:16px"></div></form>');
     host.innerHTML = card('Batch ' + esc(d.batch.batchNumber || '') + (d.hold ? ' · ON HOLD' : ''), hist + qa, d.hold ? esc(d.hold.reason) : '') + floorCard + refCard + card(needRework ? 'Rework' : 'QC round', form, 'Every round tests every checkpoint, after a rework too.');

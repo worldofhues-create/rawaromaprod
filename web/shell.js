@@ -135,6 +135,8 @@
       }
     }
     var out = { status: inner.status, json: inner.body ? JSON.parse(inner.body) : null };
+    // The guard names the permission it missed ("platform:print_job:write"): a code nobody on the floor can act on.
+    if (inner.status === 403 && out.json && out.json.error && /^Missing permission/.test(out.json.error.message || '')) out.json.error.message = 'Your role cannot do this. Ask your admin if you need to.';
     // Always-on Ruh (owner rulings 2026-10-06): a guarded action answered RUH_CONFIRM_REQUIRED —
     // RuhConfirm (ruh.js) shows the risks, and with a typed reason the same call goes again.
     if (window.RaRuh && RaRuh.needsConfirm(out) && !opts.ruhConfirmed) return RaRuh.guard(out, opts, function (o) { return tunnel(path, o); });
@@ -399,8 +401,8 @@
     '/v1/racks': ['rackCode', 'rackName', 'status'],
     '/v1/mixing-sessions': ['sessionStartDt', 'sessionEndDt', 'status'],
     '/v1/oil-batches': ['batchNumber', 'producedQty', 'producedDt', 'status'],
-    '/v1/filling-sessions': ['sessionStartDt', 'sessionEndDt', 'status'],
-    '/v1/package-orders': ['skuCode', 'orderQty', 'status'],
+    '/v1/filling-sessions': ['batchNumber', 'sessionStartDt', 'sessionEndDt', 'status'],
+    '/v1/package-orders': ['skuCode', 'batchNumber', 'orderQty', 'status'],
     '/v1/finished-good-batches': ['batchNumber', 'producedQty', 'manufacturingDate', 'status'],
     '/v1/fg-stock': ['batchNumber', 'skuCode', 'producedQty', 'dispatchedQty', 'reservedQty', 'availableQty', 'expiryDate', 'daysToExpiry'],
     '/v1/fg-stock/by-sku': ['skuCode', 'productName', 'batchCount', 'producedQty', 'availableQty'],
@@ -1864,9 +1866,14 @@
     // Read out by screen readers; long enough to read (a problem stays up longer than a success).
     t.setAttribute('role', tone === 'bad' ? 'alert' : 'status'); t.setAttribute('aria-live', tone === 'bad' ? 'assertive' : 'polite');
     t.innerHTML = '<span class="d"></span>' + escHtml(msg);
-    document.body.appendChild(t);
+    document.body.appendChild(t); stackToasts();
     if (window.RaSound) { if (tone === 'bad') RaSound.play('alert'); else if (tone === 'good') RaSound.play('success'); else RaSound.cue(msg); }
-    setTimeout(function () { t.style.transition = 'opacity .35s'; t.style.opacity = '0'; setTimeout(function () { if (t.parentNode) t.remove(); }, 360); }, tone === 'bad' ? 6000 : 3400);
+    setTimeout(function () { t.style.transition = 'opacity .35s'; t.style.opacity = '0'; setTimeout(function () { if (t.parentNode) t.remove(); stackToasts(); }, 360); }, tone === 'bad' ? 6000 : 3400);
+  }
+  /** Newest at the bottom, the others above it: they were drawn on top of each other and none could be read. */
+  function stackToasts() {
+    var up = 0, all = document.querySelectorAll('.toast');
+    for (var i = all.length - 1; i >= 0; i--) { all[i].style.marginBottom = up + 'px'; up += all[i].offsetHeight + 8; }
   }
   // Accept / reject / hold / fail / release and the like change what happens to real stock or a real
   // document: one more tap, with the consequence in words. Routine steps (submit, issue) go straight.
@@ -2130,10 +2137,10 @@
       { n: 'uomId', l: 'Unit', t: 'select', fk: '/v1/uoms', fv: 'uomId', fl: 'uomCode' }
     ] },
     '/v1/filling-sessions': { title: 'New filling session', perm: 'packaging:filling_session:write', fields: [
-      { n: 'packageOrderId', l: 'Package order', t: 'select', fk: '/v1/package-orders', fv: 'packageOrderId', fl: 'packageOrderId', req: true }
+      { n: 'packageOrderId', l: 'Package order', t: 'select', fk: '/v1/package-orders', fv: 'packageOrderId', fl: 'orderLabel', req: true }
     ] },
     '/v1/finished-good-batches': { title: 'New finished-goods batch', perm: 'packaging:finished_good_batch_master:write', fields: [
-      { n: 'packageOrderId', l: 'Package order', t: 'select', fk: '/v1/package-orders', fv: 'packageOrderId', fl: 'packageOrderId', req: true },
+      { n: 'packageOrderId', l: 'Package order', t: 'select', fk: '/v1/package-orders', fv: 'packageOrderId', fl: 'orderLabel', req: true },
       { n: 'productSkuId', l: 'Product SKU', t: 'select', fk: '/v1/product-skus', fv: 'productSkuId', fl: 'skuCode', req: true },
       /* PROM-4: no lot field: the lot is assigned at fill by the server and printed on every pack */ { n: 'producedQty', l: 'Produced qty (units)', t: 'number', req: true },
       { n: 'manufacturingDate', l: 'Manufactured on (printed on the label)', t: 'date', req: true },
@@ -2674,7 +2681,14 @@
     function failed() { if (v.cursor) toast('Searched only the loaded rows: the full search did not answer. Load more, or try again in a minute.', 'bad'); }
     var res; try { res = await tunnel('/v1/search?resource=' + encodeURIComponent(v.item[3]) + '&q=' + encodeURIComponent(q) + '&limit=200'); } catch (e) { failed(); return; }
     if (!res || res.status >= 400) { failed(); return; }
-    if (res && res.status < 400 && res.json && res.json.data && st.search.trim() === q) { v.serverQ = q; v.serverRows = res.json.data; paintResults(); }
+    if (res && res.status < 400 && res.json && res.json.data && st.search.trim() === q) {
+      // The rows already on screen that match stay, and come first: they carry names the table search cannot
+      // see (a test's lot number is on the lot, not on the test), so scanning a lot on Test queue showed its
+      // row for a third of a second and then "No results".
+      var here = v.rows.filter(function (r) { return JSON.stringify(r).toLowerCase().indexOf(q.toLowerCase()) >= 0; });
+      var has = {}; here.forEach(function (r) { has[guessId(r)] = 1; });
+      v.serverQ = q; v.serverRows = here.concat(res.json.data.filter(function (r) { var id = guessId(r); return !id || !has[id]; })); paintResults();
+    }
   }
   function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : c === '>' ? '&gt;' : '&quot;'; }); }
   // SYS-04 — shared field validation: required, max length, format (regex), numeric bounds.
@@ -2718,7 +2732,8 @@
       expiry: ['rm-batches', 'inventory-batches', 'rm-batch'],
       // Lane produce: the produce / shelf alerts open the screen that resolves them.
       produce: ['__produce__'], formula: ['__produce__'], coa: ['batch-coas'],
-      putaway: ['__shelftasks__'], pick: ['__shelftasks__']
+      putaway: ['__shelftasks__'], rawputaway: ['__lotrecall__'], pick: ['__shelftasks__'],
+      test: ['qc-inspections'], batchqc: ['__qcgate__'], macerate: ['oil-batches'], pack: ['package-orders'], fill: ['filling-sessions']
     }[kind] || [];
     for (var f = 0; f < frags.length; f++) {
       for (var i = 0; i < nav.length; i++) { if (String(nav[i][3]).indexOf(frags[f]) >= 0) return nav[i][0]; }

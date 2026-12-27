@@ -18,7 +18,7 @@ function src(name: string) { const s = js.indexOf('async function ' + name + '('
 function run(name: string, res: unknown, search = '') {
   const toasts: string[] = []; const view = { item: [0, 0, 0, '/v1/x'], rows: [1], cursor: 'c1' };
   const ctx: Record<string, unknown> = {
-    st: { _view: view, search }, $: () => null, paintResults: () => {}, encodeURIComponent,
+    st: { _view: view, search }, $: () => null, paintResults: () => {}, encodeURIComponent, guessId: (r: { id: string }) => r.id,
     tunnel: async () => { if (res instanceof Error) throw res; return res; },
     toast: (m: string) => { toasts.push(m); },
   };
@@ -45,4 +45,13 @@ test('a failed whole-table search tells the user only the loaded rows were searc
 test('with every row already loaded a failed search is not an error', async () => {
   const r = run('searchServer', { status: 404, json: null }, 'abc'); r.view.cursor = null as unknown as string; await r.go();
   assert.equal(r.toasts.length, 0);
+});
+
+test('a row on screen that matches stays when the whole-table search cannot see why (a test found by its lot number)', async () => {
+  const r = run('searchServer', { status: 200, json: { data: [{ id: 'b', note: 'lot-7' }] } }, 'LOT-7');
+  r.view.rows = [{ id: 'a', batchNumber: 'LOT-7' }, { id: 'b', note: 'lot-7', name: 'kept' }, { id: 'c' }] as unknown as number[];
+  await r.go();
+  const got = (r.view as unknown as { serverRows: Array<{ id: string; name?: string }> }).serverRows;
+  assert.deepEqual(Array.from(got, (x) => x.id), ['a', 'b']);
+  assert.equal(got[1]!.name, 'kept');
 });
