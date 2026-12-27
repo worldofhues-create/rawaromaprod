@@ -120,14 +120,19 @@ export class LotTraceService {
    *  on the label in someone's hand) reached Postgres as a uuid and failed as a server error. A raw lot is
    *  found by its id or by its lot number; the bin by its id or its code. */
   private rmLotId(ref: string): Promise<string> { return resolveRmLot(this.sql, ref); }
-  private async binRef(ref: unknown): Promise<{ id: string; code: string | null } | null> {
+  private async binRef(ref: unknown): Promise<{ id: string; code: string | null; floor: boolean } | null> {
     const v = typeof ref === 'string' ? scanCode(ref) : ''; // SCAN-3
     if (!v) return null;
+    // The bins the floor works by (Rack layout, the picker's "Go to bin") first. Only the older location list
+    // was read, so a bin made on Rack layout was "not on file" to the person putting a lot away.
+    const [f] = await this.sql`select bin_id::text as id, bin_code as code from location.bin_master
+                                where (bin_id::text = lower(${v}) or upper(bin_code) = upper(${v})) and upper(coalesce(status, 'ACTIVE')) = 'ACTIVE' limit 1`;
+    if (f) return { id: String(f.id), code: (f.code as string) ?? null, floor: true };
     const [r] = UUID.test(v)
       ? await this.sql`select storage_location_id::text as id, storage_location_code as code from location.storage_location_master where storage_location_id = ${v}::uuid`
       : await this.sql`select storage_location_id::text as id, storage_location_code as code from location.storage_location_master where upper(storage_location_code) = upper(${v}) limit 1`;
     if (!r) throw new NotFoundException(`No bin ${v} on file.`);
-    return { id: String(r.id), code: (r.code as string) ?? null };
+    return { id: String(r.id), code: (r.code as string) ?? null, floor: false };
   }
 
   async holds() {
@@ -267,7 +272,8 @@ export class LotTraceService {
       const lastLoc = (await tx`select storage_location_id::text as loc from inventory.raw_lot_label where rm_batch_id = ${rmBatchId} order by printed_dt desc limit 1`)[0]?.loc as string | undefined;
       const loc = bin?.id ?? (b.loc as string) ?? lastLoc ?? null;
       if (!loc) throw new BadRequestException('Scan the bin first: the label carries where the lot sits.');
-      const binCode = bin?.code ?? ((await tx`select storage_location_code as code from location.storage_location_master where storage_location_id = ${loc}::uuid`)[0]?.code as string | undefined) ?? null;
+      const binCode = bin?.code ?? ((await tx`select storage_location_code as code from location.storage_location_master where storage_location_id = ${loc}::uuid
+                                        union all select bin_code from location.bin_master where bin_id = ${loc}::uuid limit 1`)[0]?.code as string | undefined) ?? null;
       const prev = Number((await tx`select count(*)::int as n from inventory.raw_lot_label where rm_batch_id = ${rmBatchId}`)[0]!.n);
       // SCAN-10: a second label is a REPRINT; it needs a reason, kept with the label row.
       const reprintReason = typeof body.reprintReason === 'string' ? body.reprintReason.trim().slice(0, 300) : '';
@@ -275,6 +281,10 @@ export class LotTraceService {
       // SCAN-5: the label's scan code is the lot's opaque L- id (what pick and scan-resolve read), minted
       // once per stock row. A lot with no stock row yet keeps its RM batch number as the code.
       const [ib] = await tx`select inventory_batch_id::text as id from inventory.inventory_batch where rm_batch_id = ${rmBatchId} order by created_dt nulls last limit 1`;
+      // The lot is where it was put: the label said the bin and the stock row did not, so the picker was never
+      // sent to it. A split-off part has its own label and its own bin; this moves only the lot being labelled.
+      if (ib && bin?.floor) await tx`update inventory.inventory_batch set storage_location_id = ${bin.id}, updated_dt = now(), updated_by = ${principal.userId}
+                                      where inventory_batch_id = ${ib.id as string} and storage_location_id is distinct from ${bin.id}::uuid`;
       const barcode = ib && this.codes ? await this.codes.lotBarcode(String(ib.id), principal) : null;
       const payload = {
         lotId: String(b.batch_number), barcode, floorCode: (b.floor_code as string) ?? null, qty: b.qty, uom: b.uom_code ?? null, expiry: b.expiry ?? null,

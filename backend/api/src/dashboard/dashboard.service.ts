@@ -219,6 +219,8 @@ export class DashboardService {
     const runsPlanning = runs.filter((r) => String(r.status).toUpperCase() === 'PLANNING').length;
     const planned = runs.reduce((a, r) => a + num(r.qty), 0);
     const actual = num(oilAgg[0]?.q);
+    // Bottles filled, from the fill tickets. This was the oil made, in grams, under the words "Units filled".
+    const [filledAgg] = await sql`select sum(d.filled_qty) as q from packaging.filling_session_details d`;
     const planPct = planned ? Math.min(100, Math.round((actual / planned) * 100)) : 0;
 
     // ── runs table (product identity gated) ─────────────────────────────────────
@@ -367,7 +369,7 @@ export class DashboardService {
         mixing: num(mix['INPROGRESS']) || num(mixByStatus[0]?.c), oilBatches: num(oilAgg[0]?.c),
         fillSessions: num(fillCount[0]?.c),
         packageOrders: Object.values(pkg).reduce((a, b) => a + b, 0), fgBatches: num(fgAgg[0]?.c),
-        unitsPacked: Math.round(num(fgAgg[0]?.q)), unitsFilled: Math.round(actual),
+        unitsPacked: Math.round(num(fgAgg[0]?.q)), unitsFilled: Math.round(num(filledAgg?.q)),
         customers: num(custCount[0]?.c), salesOrders: Object.values(so).reduce((a, b) => a + b, 0),
         usersTotal: num(userAgg[0]?.total), usersActive: num(userAgg[0]?.active), roles: num(roleCount[0]?.c),
         zoneCapAvg,
@@ -529,10 +531,50 @@ export class DashboardService {
     // The produce counts read lane-produce tables (2026-09-29-produce.sql); if the migration has not
     // reached this database yet, the rest of the bell still answers.
     all.push(...(await this.produceAlerts().catch(() => [])));
+    all.push(...(await this.floorAlerts().catch(() => [])));
     const alerts = all
       .filter((a) => a.count > 0 && (isOwner || a.for.some((r) => roles.has(r))))
       .map(({ for: _f, ...a }) => a);
     return { alerts, total: alerts.reduce((s, a) => s + a.count, 0) };
+  }
+
+  /**
+   * The hand-offs inside the factory: a batch that has left one station and waits for the next one's person.
+   * Their home screen said "Nothing needs action" while the batch stood there, because "My work" counted
+   * orders, failures and shelves only. Counts, never a batch or a material.
+   */
+  private async floorAlerts(): Promise<Array<{ kind: string; severity: string; title: string; count: number; sub: string; for: string[] }>> {
+    const [c] = await this.sql`
+      with last as (
+        select distinct on (oil_batch_id) oil_batch_id, coalesce(stage, 'QC1') as stage, decision from quality.batch_qc_round order by oil_batch_id, round_no desc
+      ), live as (
+        select ob.oil_batch_id, upper(coalesce(ob.status, 'ACTIVE')) as status, last.stage, last.decision
+          from production.oil_batch_master ob left join last on last.oil_batch_id = ob.oil_batch_id
+         where upper(coalesce(ob.status, 'ACTIVE')) not in ('FAILED', 'HOLD', 'REJECTED', 'CLOSED')
+      )
+      select (select count(*) from quality.qc_inspections where rm_batch_id is not null and upper(coalesce(overall_result, 'PENDING')) = 'PENDING')::int as to_test,
+             (select count(*) from live join production.floor_blend b on b.oil_batch_id = live.oil_batch_id and b.ended_at is not null where live.decision is null)::int as to_qc1,
+             (select count(*) from live where stage = 'QC1' and decision = 'APPROVE' and status = 'ACTIVE'
+                and not exists (select 1 from production.maceration_run m where m.oil_batch_id = live.oil_batch_id))::int as to_macerate,
+             (select count(*) from live join production.maceration_run m on m.oil_batch_id = live.oil_batch_id and m.status = 'MACERATING' where live.stage = 'QC1'
+                and (m.early_release_at is not null or m.started_at + make_interval(days => m.min_days + m.extend_days) <= now()))::int as to_qc2,
+             (select count(*) from live where stage = 'QC2' and decision = 'APPROVE'
+                and not exists (select 1 from packaging.package_order p where p.oil_batch_id = live.oil_batch_id and upper(coalesce(p.status, '')) <> 'CANCELLED'))::int as to_pack,
+             (select count(*) from packaging.package_order p where upper(coalesce(p.status, '')) in ('MATERIALS_ISSUED', 'IN_PROGRESS')
+                and not exists (select 1 from packaging.filling_session s where s.package_order_id = p.package_order_id and s.session_end_dt is not null))::int as to_fill,
+             (select count(*) from packaging.package_order p where upper(coalesce(p.status, 'DRAFT')) = 'DRAFT')::int as to_issue,
+             (select count(*) from inventory.inventory_batch i join inventory.rm_batch_master r on r.rm_batch_id = i.rm_batch_id
+               where i.quantity_on_hand > 0 and i.storage_location_id is null and inventory.rm_lot_qc_result(r.rm_batch_id) in ('ACCEPT', 'PASS', 'LEGACY_RELEASE'))::int as to_shelve`;
+    return [
+      { kind: 'test', severity: 'med', title: 'Lots to test', count: num(c?.to_test), sub: 'received, waiting for incoming QC', for: ['qc'] },
+      { kind: 'rawputaway', severity: 'med', title: 'Raw lots to put away', count: num(c?.to_shelve), sub: 'passed testing, no bin on file: scan the bin and print the lot label', for: ['warehouse'] },
+      { kind: 'batchqc', severity: 'med', title: 'Batches for QC 1', count: num(c?.to_qc1), sub: 'blended, with a READY FOR QC label', for: ['qc'] },
+      { kind: 'macerate', severity: 'med', title: 'Batches to macerate', count: num(c?.to_macerate), sub: 'passed QC 1: start maturation', for: ['compounding', 'production'] },
+      { kind: 'batchqc', severity: 'med', title: 'Batches for QC 2', count: num(c?.to_qc2), sub: 'maceration is done', for: ['qc'] },
+      { kind: 'pack', severity: 'med', title: 'Batches to pack', count: num(c?.to_pack), sub: 'passed QC 2, no packing order yet', for: ['packaging'] },
+      { kind: 'pack', severity: 'med', title: 'Packing orders to start', count: num(c?.to_issue), sub: 'materials not issued yet, so filling cannot begin', for: ['packaging'] },
+      { kind: 'fill', severity: 'med', title: 'Orders to fill', count: num(c?.to_fill), sub: 'materials issued, filling not finished', for: ['filling'] },
+    ];
   }
 
   /**
