@@ -409,16 +409,19 @@ export const STATION_REACHED = "production.station.reached" as const;
 export const STATION_AGGREGATE_TYPE = "production_station" as const;
 export const EARLY_STATIONS = ["receive", "test", "pick", "verify"] as const;
 export type EarlyStation = (typeof EARLY_STATIONS)[number];
+/** Every station this event may name: the four above, and `blend` (the blending machine, between Compound and QC 1). */
+export const REACHED_STATIONS = [...EARLY_STATIONS, "blend"] as const;
+export type ReachedStation = (typeof REACHED_STATIONS)[number];
 
 export interface StationReachedWire {
-  readonly station: EarlyStation;
+  readonly station: ReachedStation;
   readonly at: string;
 }
 
 /** ALEMBIC's `parseStationReached` rules ([] = accepted). Exactly the two fields above. */
 export function checkStationReachedWire(p: StationReachedWire): string[] {
   const out: string[] = [];
-  if (!(EARLY_STATIONS as readonly string[]).includes(p.station)) out.push("station");
+  if (!(REACHED_STATIONS as readonly string[]).includes(p.station)) out.push("station");
   if (!isIsoInstant(p.at)) out.push("at");
   for (const k of Object.keys(p)) if (k !== "station" && k !== "at") out.push(`unexpected:${k}`);
   return out;

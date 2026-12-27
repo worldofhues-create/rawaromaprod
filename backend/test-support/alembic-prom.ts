@@ -592,9 +592,12 @@ export function parseBatchRestStarted(raw: unknown): { ok: true; record: BatchRe
 export const STATION_REACHED = "production.station.reached" as const;
 export const EARLY_STATIONS = ["receive", "test", "pick", "verify"] as const;
 export type EarlyStation = (typeof EARLY_STATIONS)[number];
+/* PENDING in RAW OS (its Blend station, same release train): the parser there takes `blend` too. */
+export const REACHED_STATIONS = [...EARLY_STATIONS, "blend"] as const;
+export type ReachedStation = (typeof REACHED_STATIONS)[number];
 
 export interface StationReached {
-  readonly station: EarlyStation;
+  readonly station: ReachedStation;
   readonly at: string;
 }
 
@@ -603,8 +606,8 @@ export function parseStationReached(raw: unknown): { ok: true; record: StationRe
   const r = (typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
   const problems: string[] = [];
   for (const k of Object.keys(r)) if (k !== "station" && k !== "at") problems.push(`unexpected field ${k}`);
-  if (!(EARLY_STATIONS as readonly unknown[]).includes(r.station)) problems.push(`station must be one of ${EARLY_STATIONS.join(", ")}`);
+  if (!(REACHED_STATIONS as readonly unknown[]).includes(r.station)) problems.push(`station must be one of ${REACHED_STATIONS.join(", ")}`);
   if (!ISO_INSTANT(r.at)) problems.push("at must be a timestamp");
   if (problems.length) return { ok: false, problems };
-  return { ok: true, record: { station: r.station as EarlyStation, at: r.at as string } };
+  return { ok: true, record: { station: r.station as ReachedStation, at: r.at as string } };
 }

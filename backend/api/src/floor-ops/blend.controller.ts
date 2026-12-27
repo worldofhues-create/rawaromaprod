@@ -1,15 +1,17 @@
 /**
  * C25d — the blending station and the QC 1 rack.
  *   GET  /v1/floor/blend/queue                      batches off the mixer, not yet blended      production:floor_queue:read
- *   POST /v1/floor/blend/start {code, source, reason?, station?}  read the MIXED label, start   production:floor_mix:write
- *   POST /v1/floor/blend/:oilBatchId/end {note?}    end; prints READY FOR QC                    production:floor_mix:write
+ *   GET  /v1/floor/blend/check?batch=&machine=      may it go in that machine; was it cleaned; minutes  production:floor_queue:read
+ *   POST /v1/floor/blend/start {code, source, reason?, station?, machine?, machineSource?, machineReason?, rpm?, cleaned?}
+ *                                                   read the MIXED label and the machine's, start  production:floor_mix:write
+ *   POST /v1/floor/blend/:oilBatchId/end {note?, reason?}  end; prints READY FOR QC (early needs a reason)  production:floor_mix:write
  *   POST /v1/floor/blend/:oilBatchId/label {reason} READY FOR QC again (REPRINT)                production:floor_label:write
  *   POST /v1/floor/qc1/label-check {code, source, reason?}  QC reads READY FOR QC (C31 (b))     quality:qc_inspections:write
  *   POST /v1/floor/qc1/rack {batch, location, source, reason?, station?}  the QC 1 rack put     quality:qc_inspections:write
  *   GET  /v1/floor/qc1/rack                         where each batch stands                     production:maceration:read
  * A typed code (not scanned) always carries a reason.
  */
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { CurrentUser, Permissions, RequiredFlag, type AuthPrincipal } from '@core/backend-kernel';
 import { BlendService, QcRackService } from './blend.service.js';
 
@@ -19,20 +21,25 @@ export class BlendController {
 
   @Permissions('production:floor_queue:read')
   @Get('blend/queue')
-  queue() { return this.blend.queue().then((items) => ({ items })); }
+  queue() { return this.blend.station(); }
+
+  @Permissions('production:floor_queue:read')
+  @Get('blend/check')
+  check(@Query('batch') batch: string, @Query('machine') machine: string) { return this.blend.check(batch, machine); }
 
   @Permissions('production:floor_mix:write')
   @RequiredFlag('floor.kiosk.writes') // FEATURE-SWITCHES: refused, in words, while the switch is off
   @Post('blend/start')
   start(@Body() b: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
-    return this.blend.start({ code: b?.code, source: b?.source, reason: b?.reason, station: b?.station }, p);
+    return this.blend.start({ code: b?.code, source: b?.source, reason: b?.reason, station: b?.station,
+      machine: b?.machine, machineSource: b?.machineSource, machineReason: b?.machineReason, rpm: b?.rpm, cleaned: b?.cleaned }, p);
   }
 
   @Permissions('production:floor_mix:write')
   @RequiredFlag('floor.kiosk.writes') // FEATURE-SWITCHES: refused, in words, while the switch is off
   @Post('blend/:oilBatchId/end')
   end(@Param('oilBatchId', ParseUUIDPipe) id: string, @Body() b: Record<string, unknown>, @CurrentUser() p: AuthPrincipal) {
-    return this.blend.end(id, { note: b?.note }, p);
+    return this.blend.end(id, { note: b?.note, reason: b?.reason }, p);
   }
 
   @Permissions('production:floor_label:write')

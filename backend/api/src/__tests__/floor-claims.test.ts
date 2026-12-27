@@ -384,6 +384,8 @@ test('FLOOR-TEMP-1: the floor-claims migration allows every device kind the code
   const mig = readFileSync(new URL('../../../../scripts/migrations/2026-11-11-floor-claims.sql', import.meta.url), 'utf8');
   const down = readFileSync(new URL('../../../../scripts/migrations/rollback/2026-11-11-floor-claims.down.sql', import.meta.url), 'utf8');
   const kinds = (t: string) => /device_master_kind_check\s+check \(kind in \(([^)]*)\)\)/.exec(t)![1]!.split(',').map((x) => x.trim().replace(/'/g, ''));
-  assert.deepEqual(kinds(mig).sort(), [...DEVICE_KINDS].sort());
-  assert.deepEqual(kinds(down).sort(), DEVICE_KINDS.filter((k) => k !== 'temp_sensor').sort());
+  // blending_machine came with a later migration (2026-12-27-blend-machine), which blend-machine.test.ts holds to every kind.
+  const then = DEVICE_KINDS.filter((k) => k !== 'blending_machine');
+  assert.deepEqual(kinds(mig).sort(), [...then].sort());
+  assert.deepEqual(kinds(down).sort(), then.filter((k) => k !== 'temp_sensor').sort());
 });

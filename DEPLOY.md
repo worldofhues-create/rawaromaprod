@@ -15,7 +15,9 @@ static-file serving nginx would otherwise need — start from `infra/aws/DEPLOY_
 but may not have deployed: `ProductionRequirementBlocked`, `ProductionRequirementUnblocked`, `ProductionEtaChanged`,
 `procurement.debit_note.raised`, `procurement.vendor_credit.qc_rejected`, `production.station.reached` (FOUR-STATIONS:
 needs the RAW OS release with migration 2300; stations done while it was off are sent on the first minute after). Value `all`, or a comma list of those
-names. Set it only once the RAC OS release that accepts them (alembic lane/p1-f) is live in production, then
+names. Station `blend` of that last type has a name of its own, `production.station.reached:blend`, which `all` does NOT
+turn on: add it (beside `production.station.reached` or `all`) only once the RAW OS release that knows the Blend station
+is live. Blends that ended before are sent on the first minute after. Set it only once the RAC OS release that accepts them (alembic lane/p1-f) is live in production, then
 restart both services. Details and payloads: `docs/bridge/EVENT_CONTRACT.md` (BR-3, BR-4, BR-5 section).
 
 The worker also stamps `platform.worker_heartbeat` every minute (SYS-6b); the public `GET /health` then carries

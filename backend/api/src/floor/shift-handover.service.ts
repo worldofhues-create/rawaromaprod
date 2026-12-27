@@ -150,11 +150,11 @@ export class ShiftHandoverService {
     held.sort(byStage);
     waiting.sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || a.jobNo.localeCompare(b.jobNo));
 
-    const blends = (await this.sql<{ id: string; station: string; since: string; by: string | null; batch_no: string | null; job_no: string | null }[]>`
-      select b.floor_blend_id::text as id, b.station, b.started_at::text as since,
+    const blends = (await this.sql<{ id: string; station: string; machine: string | null; since: string; by: string | null; batch_no: string | null; job_no: string | null }[]>`
+      select b.floor_blend_id::text as id, b.station, (select d.config->>'code' from platform.device_master d where d.device_id = b.machine_id) as machine, b.started_at::text as since,
              (select u.user_name from iam.user_master u where u.user_id::text = b.started_by) as by, j.batch_no, j.job_no
         from production.floor_blend b left join production.floor_job j on j.floor_job_id = b.floor_job_id
-       where b.ended_at is null order by b.started_at`).map((b) => ({ floorBlendId: b.id, station: b.station, since: b.since, startedBy: b.by, batchNo: b.batch_no, jobNo: b.job_no }));
+       where b.ended_at is null order by b.started_at`).map((b) => ({ floorBlendId: b.id, station: b.station, machine: b.machine, since: b.since, startedBy: b.by, batchNo: b.batch_no, jobNo: b.job_no }));
 
     const stationsOut = (await this.sql<{ code: string; stage: string; reason: string | null; since: string | null }[]>`
       select station_code as code, stage, status_reason as reason, status_dt::text as since from production.floor_station

@@ -84,7 +84,7 @@ export {
 export { emitPurchaseOrderFact, emitPurchaseOrderCancelled, emitGoodsReceiptFact, emitPurchaseOrderDeliveryDateChanged,
   emitDebitNoteRaised, emitVendorQcRejected, DEBIT_NOTE_RAISED, VENDOR_QC_REJECTED } from './payables-facts.js';
 // BR-3, BR-4, BR-5: types RAC OS has built but not deployed are queued only when RAWPROD_BRIDGE_SEND turns them on.
-export { BRIDGE_SEND_ENV, BRIDGE_TYPES_AWAITING_RAC_OS, bridgeSendOn, anyBridgeSendOn } from './bridge-gate.js';
+export { BRIDGE_SEND_ENV, BRIDGE_TYPES_AWAITING_RAC_OS, bridgeSendOn, anyBridgeSendOn, BLEND_STATION_SEND, blendStationSendOn } from './bridge-gate.js';
 export {
   REQUIREMENT_BLOCKED, REQUIREMENT_UNBLOCKED, REQUIREMENT_ETA_CHANGED, REQUIREMENT_SIGNAL_TYPES, FACTORY_BLOCK_CODES,
   markRequirementBlocked, emitRequirementUnblocked, noteRequirementEta, dayDiff, type FactoryBlockCode, type EtaBasis,
@@ -101,3 +101,7 @@ export {
   WEIGHING_TOLERANCE, plantTolerancePct, weighingToleranceProblems, weighingToleranceBodyProblems,
   resolveWeighingTolerance, weighingToleranceFor, type ToleranceCtx, type ToleranceResolved,
 } from './weighing-tolerance.js'; /* FA-7 */
+export {
+  BLEND_MINUTES, MAX_BLEND_MINUTES, blendMinutesProblems, blendMinutesBodyProblems, resolveBlendMinutes, blendMinutesFor,
+  type BlendMinutesCtx, type BlendMinutesResolved,
+} from './blend-minutes.js';

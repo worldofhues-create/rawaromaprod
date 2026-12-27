@@ -32,7 +32,9 @@ import { DEVICE_KINDS, type DeviceKind, type PairedDevice } from './devices.type
 /** SCAN-4: what a scanner can be recorded as reading (the BarcodeDetector names, so one vocabulary). */
 export const SYMBOLOGIES = ['qr_code', 'code_128', 'code_39', 'code_93', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'itf', 'codabar', 'data_matrix', 'pdf417', 'aztec'] as const;
 /** A wedge / Bluetooth scanner types into the station's screen: nothing to pair, no heartbeat. */
-const UNPAIRED: readonly string[] = ['scanner'];
+const UNPAIRED: readonly string[] = ['scanner', 'blending_machine'];
+/** The code on the machine's own label. Kept short and opaque so it prints as a barcode and can be typed. */
+const MACHINE_CODE = /^[A-Z0-9][A-Z0-9-]{1,19}$/;
 function scannerConfig(config: Record<string, unknown>): Record<string, unknown> {
   const s = config.symbologies;
   if (!Array.isArray(s) || !s.length) throw new BadRequestException(`A scanner needs its symbologies: one or more of ${SYMBOLOGIES.join(', ')}.`);
@@ -51,7 +53,7 @@ export const PAIR_FAILS_PER_MINUTE = 20;
 export interface PairingCode { code: string; expiresAt: string; validMinutes: number }
 
 
-const KIND_WORD: Record<DeviceKind, string> = { label_printer: 'Printer', display: 'Display', kiosk: 'Kiosk', scale: 'Scale', scanner: 'Scanner', temp_sensor: 'Temperature sensor' };
+const KIND_WORD: Record<DeviceKind, string> = { label_printer: 'Printer', display: 'Display', kiosk: 'Kiosk', scale: 'Scale', scanner: 'Scanner', temp_sensor: 'Temperature sensor', blending_machine: 'Blending machine' };
 
 @Injectable()
 export class DevicesService {
@@ -79,6 +81,7 @@ export class DevicesService {
     if (kind === 'scanner') config = scannerConfig(config);
     if (kind === 'scale') config = scaleConfig(config); // FLOOR-FIX-4: category precision default
     if (kind === 'temp_sensor') config = await this.sensorConfig(config);
+    if (kind === 'blending_machine') config = await this.machineConfig(config);
     if (JSON.stringify(config).length > 4000) throw new BadRequestException('config is too large.');
     const deviceId = uuidv7();
     const unpaired = UNPAIRED.includes(kind);
@@ -107,11 +110,22 @@ export class DevicesService {
     return { zoneId };
   }
 
+  /** A blending machine: the code on its label, the largest batch it takes, and whether it is in use. */
+  private async machineConfig(config: Record<string, unknown>, self: string | null = null): Promise<Record<string, unknown>> {
+    const code = String(config.code ?? '').trim().toUpperCase();
+    if (!MACHINE_CODE.test(code)) throw new BadRequestException('Give the machine a code of 2 to 20 letters, numbers and dashes, for example BM-1. It goes on its label.');
+    const maxBatchMg = config.maxBatchMg;
+    if (typeof maxBatchMg !== 'number' || !Number.isSafeInteger(maxBatchMg) || maxBatchMg <= 0) throw new BadRequestException('Say the largest batch the machine takes, in kilograms.');
+    const [other] = await this.sql`select name from platform.device_master where kind = 'blending_machine' and status <> 'revoked' and upper(config->>'code') = ${code} and device_id::text <> ${self ?? ''}`;
+    if (other) throw new ConflictException(`${code} is already the code of another machine (${other.name}). Use a different one.`);
+    return { code, maxBatchMg, outOfUse: config.outOfUse === true };
+  }
+
   /** A fresh code for a device (re-pair, or the first code expired). Older open codes stop working. */
   async newPairingCode(deviceId: string, principal: AuthPrincipal) {
     const [dev] = await this.sql`select status, kind from platform.device_master where device_id = ${deviceId}::uuid`;
     if (!dev) throw new NotFoundException('That device was not found.');
-    if (UNPAIRED.includes(String(dev.kind))) throw new ConflictException('A scanner is not paired: it types into the station screen it is plugged into.');
+    if (UNPAIRED.includes(String(dev.kind))) throw new ConflictException(dev.kind === 'scanner' ? 'A scanner is not paired: it types into the station screen it is plugged into.' : 'A blending machine is not paired: print its label and scan that at the Blend station.');
     if (dev.status === 'revoked') throw new ConflictException('That device was revoked. Add it again to pair it.');
     return this.issueCode(deviceId, principal);
   }
@@ -241,6 +255,10 @@ export class DevicesService {
       const [was] = await tx`select * from platform.device_master where device_id = ${deviceId}::uuid for update`;
       if (!was) throw new NotFoundException('That device was not found.');
       if (was.status === 'revoked') return this.shape(was);
+      if (was.kind === 'blending_machine') {
+        const [held] = await tx`select j.batch_no from production.floor_blend b left join production.floor_job j on j.floor_job_id = b.floor_job_id where b.machine_id = ${deviceId}::uuid and b.ended_at is null`;
+        if (held) throw new ConflictException(`${was.name} is holding ${held.batch_no ?? 'a batch'}. End that blend first.`);
+      }
       const [dev] = await tx`
         update platform.device_master set status = 'revoked', revoked_at = ${now}::timestamptz, revoked_by = ${principal.userId}::uuid,
                revoked_reason = ${reason}, updated_at = ${now}::timestamptz
@@ -260,6 +278,7 @@ export class DevicesService {
       const [k] = await this.sql`select kind from platform.device_master where device_id = ${deviceId}::uuid`;
       if (k?.kind === 'scanner') config = scannerConfig(config);
       if (k?.kind === 'scale') config = scaleConfig(config); // FLOOR-FIX-4: an admin's per-device override
+      if (k?.kind === 'blending_machine') config = await this.machineConfig(config, deviceId);
       if (k?.kind === 'temp_sensor') config = await this.sensorConfig(config, deviceId);
     }
     const [dev] = await this.sql`

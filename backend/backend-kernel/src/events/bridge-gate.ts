@@ -35,6 +35,22 @@ export function bridgeSendOn(type: string, env: Readonly<Record<string, string |
   return on.includes('all') || on.includes(type);
 }
 
+/**
+ * Station `blend` of `production.station.reached`, a VALUE RAW OS has to learn, not a type. A RAW OS that already
+ * accepts the type but knows only the first four stations refuses `blend` for good, so it has a name of its own:
+ *
+ *   RAWPROD_BRIDGE_SEND=production.station.reached,production.station.reached:blend
+ *
+ * `all` and the type alone do NOT turn it on: production may already run with either, and this release must
+ * not start sending a station the other side cannot read. Blends that ended while it was off are sent once on.
+ */
+export const BLEND_STATION_SEND = 'production.station.reached:blend';
+
+/** Whether the `blend` station may be queued now (the type itself must be on too: bridgeSendOn). */
+export function blendStationSendOn(env: Readonly<Record<string, string | undefined>> = process.env): boolean {
+  return (env[BRIDGE_SEND_ENV] ?? '').split(',').map((s) => s.trim()).includes(BLEND_STATION_SEND);
+}
+
 /** Whether any awaiting type is on (lets a sweep that only feeds gated types skip its work entirely). */
 export function anyBridgeSendOn(types: readonly string[], env: Readonly<Record<string, string | undefined>> = process.env): boolean {
   return types.some((t) => bridgeSendOn(t, env));

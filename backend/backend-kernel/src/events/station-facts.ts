@@ -1,11 +1,14 @@
 /**
  * FOUR-STATIONS: tells RAW OS when Receive, Test, Pick and Verify were done for the batch made for an order.
  *
+ * Blend (the machine the oil turns in after mixing) follows the same rules behind its own switch, BLEND_STATION_SEND.
+ *
  * Before, the buyer's order page drew ten stations and the first four read "No record for this station" on
  * every order, because the factory recorded all four and never sent them.
  *
  *   pick     production.floor_job.picked_dt      the picker finished the job (FloorStationService.completePick)
  *   verify   production.floor_job.verified_dt    every portion weighed and accepted (completeVerify)
+ *   blend    production.floor_blend.ended_at     the blend ended (BlendService.end)
  *   receive  the LATEST goods receipt among the raw lots the batch used (inventory.grn_master.created_dt)
  *   test     the LATEST incoming-QC release among them (quality.qc_disposition.disposed_dt of the inspection
  *            in force; for a lot released before the sample rule, the release time its legacy record copied)
@@ -32,16 +35,17 @@
 import { sql } from 'drizzle-orm';
 import { bridge as bridgeContracts } from '@core/contracts';
 import { emitBridgeManualEvent, type BridgeEmitTx } from './bridge-emit.js';
-import { bridgeSendOn } from './bridge-gate.js';
+import { blendStationSendOn, bridgeSendOn } from './bridge-gate.js';
 
 /** A requirement older than this is left alone: its order page has long moved past these stations. */
 const LOOK_BACK_DAYS = 180;
 
-interface FactRow { aggregate_id: string; station: bridgeContracts.EarlyStation; at_ms: number; correlation_id: string; org_id: string }
+interface FactRow { aggregate_id: string; station: bridgeContracts.ReachedStation; at_ms: number; correlation_id: string; org_id: string }
 
 /** Queues every early-station fact not yet queued, in the caller's transaction. Returns how many. */
 export async function emitStationFacts(tx: BridgeEmitTx, opts: { requirementId?: string } = {}): Promise<number> {
   if (!bridgeSendOn(bridgeContracts.STATION_REACHED)) return 0;
+  const blend = blendStationSendOn();
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext('bridge.station_facts'))`); // two sweeps never queue one twice
   const facts = Array.from((await tx.execute(sql`
     with sent as materialized (
@@ -53,8 +57,8 @@ export async function emitStationFacts(tx: BridgeEmitTx, opts: { requirementId?:
        where r.production_order_id is not null and r.lifecycle_status not in ('CANCELLED', 'REJECTED_MAPPING')
          and r.created_dt > now() - make_interval(days => ${LOOK_BACK_DAYS}::int)
          and (${opts.requirementId ?? null}::uuid is null or r.alembic_requirement_id = ${opts.requirementId ?? null}::uuid)
-         and exists (select 1 from unnest(array['receive', 'test', 'pick', 'verify']) s
-                      where md5(r.alembic_requirement_id::text || ':' || s)::uuid not in (select aggregate_id from sent))
+         and exists (select 1 from unnest(array['receive', 'test', 'pick', 'verify', 'blend']) s
+                      where (s <> 'blend' or ${blend}::boolean) and md5(r.alembic_requirement_id::text || ':' || s)::uuid not in (select aggregate_id from sent))
     ), job as (
       select j.production_order_id as order_id, j.floor_job_id, j.picked_dt, j.verified_dt
         from production.floor_job j where j.production_order_id in (select order_id from req)
@@ -103,6 +107,9 @@ export async function emitStationFacts(tx: BridgeEmitTx, opts: { requirementId?:
       select order_id, 'pick' as station, picked_dt as at from job where picked_dt is not null
       union all
       select order_id, 'verify', verified_dt from job where verified_dt is not null
+      union all
+      select job.order_id, 'blend', b.ended_at from job join production.floor_blend b on b.floor_job_id = job.floor_job_id
+       where b.ended_at is not null and ${blend}::boolean
       union all
       select order_id, 'receive', max(received_at) from lot group by order_id having count(*) = count(received_at)
       union all
