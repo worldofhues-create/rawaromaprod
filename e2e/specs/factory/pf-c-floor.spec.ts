@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { URLS } from '../../harness/config.mjs';
 import { typedThenSigned } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
+import { inMore, kioskView } from '../../harness/kiosk';
 
 async function noSideScroll(page: Page) {
   const over = await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
@@ -71,10 +72,11 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
        insert into sales.courier_connector (provider, display_name) values ('${courier}', 'Walk Courier')`);
   await signIn(page, 'factory', 'owner');
   await openNav(page, 'Packing station');
+  await kioskView(page); // a desk role at the packing tablet turns Kiosk view on (Help), as a person would
   await page.locator('#fo-pk-so').selectOption({ label: soNo }); // WALK2-RP-9: by order number, not a typed uuid
   await page.getByRole('checkbox', { name: new RegExp(`FG-${soNo}`) }).check();
   await page.getByRole('button', { name: 'Start packing' }).click();
-  await expect(page.getByText('Fill a unit')).toBeVisible();
+  await expect(page.locator('#kx-say')).toHaveText('Fill one unit and weigh it');
   await noSideScroll(page);
   await page.locator('#fo-u-t').fill('10');
   await page.locator('#fo-u-tol').fill('0.1');
@@ -85,19 +87,20 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await expect(page.locator('.toast, [role=status]').filter({ hasText: /tolerance/ }).first()).toBeVisible(); // 10.2 g is outside 10 ± 0.1
   await page.locator('#fo-u-w').fill('10.05');
   await typedThenSigned(page, 'Record unit + print label', 'fo-u-w', 10050);
-  await expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible()); // the shipment's tables are behind "More"
   const unitCode = sql(`select unit_code from sales.shipment_unit u join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   expect(sql(`select net_mg || ' ' || weight_source from sales.shipment_unit where unit_code='${unitCode}'`)).toBe('10050 typed');
   expect(sql(`select status from platform.print_job where label_kind='customer' and subject_ref='${unitCode}'`)).toBe('printed'); // browser fallback
   await page.getByRole('button', { name: 'Open next carton' }).click();
   await page.locator('#fo-scan-u').fill(unitCode);
   await page.getByRole('button', { name: 'Add to carton' }).click();
-  await expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.locator('#fo-c-w').fill('60');
   await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000);
-  await expect(page.locator('tr', { hasText: 'Closed' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'Closed' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.getByRole('button', { name: /Finish packing/ }).click();
-  await expect(page.locator('.chip', { hasText: 'Packed' })).toBeVisible();
+  await expect(page.locator('#fo-shelf-loc')).toBeVisible();
+  await inMore(page, () => expect(page.locator('.chip', { hasText: 'Packed' }).first()).toBeVisible());
   expect(sql(`select status || ' ' || carton_count from sales.shipment where sales_order_id='${so}'`)).toBe('PACKED 1');
   // C28: packed -> the despatch shelf; Logistics refuses to check a carton until it is there
   const shelf = `DS-${soNo}`.slice(0, 40);
@@ -118,15 +121,17 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await page.getByRole('button', { name: 'Check carton' }).click();
   await expect(page.getByText(/1 of 1 cartons scanned/)).toBeVisible();
   await page.getByRole('button', { name: 'Generate + print documents' }).click();
-  await expect(page.getByText(/Invoice \(blank: invoice number/)).toBeVisible();
+  await expect(page.locator('#fo-lg-awbv')).toBeVisible();
+  await inMore(page, () => expect(page.getByText(/Invoice \(blank: invoice number/)).toBeVisible()); // the documents on file are behind "More"
   const awb = `WALK${Date.now()}`;
   await page.locator('#fo-lg-cr').selectOption(courier);
   await page.locator('#fo-lg-awbv').fill(awb);
   await page.getByRole('button', { name: /Save AWB/ }).click();
-  await expect(page.locator('tr', { hasText: soNo })).toContainText(awb);
+  await expect(page.locator('#fo-lg-to')).toBeVisible();
+  await inMore(page, () => expect(page.locator('#kx-more')).toContainText(awb));
   await page.locator('#fo-lg-to').fill('Ravi');
   await page.getByRole('button', { name: 'Handed over' }).click();
-  await expect(page.locator('tr', { hasText: soNo })).toHaveCount(0);
+  await expect(page.locator('#fo-lg-list [data-lg], tr', { hasText: soNo })).toHaveCount(0);
   expect(sql(`select status || ' ' || awb || ' ' || handed_over_to from sales.shipment where sales_order_id='${so}'`)).toBe(`HANDED_OVER ${awb} Ravi`);
   expect(Number(sql(`select count(*) from sales.dispatch_document d join sales.shipment s on s.dispatch_id = d.dispatch_id where s.sales_order_id='${so}'`))).toBeGreaterThanOrEqual(3);
 });

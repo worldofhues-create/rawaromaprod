@@ -904,6 +904,8 @@
           progress: p.kind === 'none' ? null : { a: (p.kind === 'high' ? 0 : p.kind === 'slow' ? p.step : p.steps + 1) + 1, b: p.steps + 2 },
           // ONE line at the top: the speed, as the large word ("High speed", "Slower", "Stop the machine")
           say: p.kind === 'stop' ? K.t('stopNow') : word,
+          // which machine this clock is for (two can run at once): its name, and its code unless the name has it
+          sub: g.machine ? K.t('inMachine', { x: g.machine.name + (String(g.machine.name).toUpperCase().indexOf(String(g.machine.code).toUpperCase()) >= 0 ? '' : ' ' + g.machine.code) }) : '',
           body: (p.kind === 'none' ? '' : '<div class="ks-ring ' + cls + '" id="fl-bl-ring"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="t" cx="60" cy="60" r="52"/>' +
               '<circle class="f" id="fl-bl-arc" cx="60" cy="60" r="52" stroke-dasharray="' + C + '" stroke-dashoffset="' + (p.kind === 'stop' ? '0' : off(p)) + '" transform="rotate(-90 60 60)"/>' +
               (p.kind === 'stop' ? '<rect x="42" y="42" width="36" height="36" rx="3"/>' : '') + '</svg>' +
@@ -961,7 +963,7 @@
           (running.length ? '<div class="kx-tiles" id="fl-bl-running">' + running.map(function (b) {
             return '<button type="button" class="kx-tile" data-open="' + esc(b.oilBatchId) + '"><b>' + esc(b.batchNo) + '</b><span data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(b.blending, slow, now())) + '</span></button>';
           }).join('') + '</div>' : '') +
-          '<div class="kx-wait" id="fl-bl-waiting">' + (waiting.length ? esc(K.t('waiting')) + ': ' + waiting.slice(0, 6).map(function (b) { return '<b>' + esc(b.batchNo) + '</b>'; }).join(', ') + (waiting.length > 6 ? ' +' + (waiting.length - 6) : '') : running.length ? '' : esc(K.t('blendNone'))) + '</div>';
+          '<div class="kx-wait" id="fl-bl-waiting">' + (waiting.length ? esc(K.t('waiting')) + ': ' + waiting.map(function (b) { return '<b>' + esc(b.batchNo) + '</b>'; }).join(', ') : running.length ? '' : esc(K.t('blendNone'))) + '</div>';
       } else if (s === 'machine') {
         say = K.t('blendMachine'); help = K.t('hBlendMachine');
         body = '<form id="fl-bl"><input id="fl-bl-m" data-scan class="fld kx-in" autocomplete="off" placeholder="' + esc(machines[0].code) + '" aria-label="' + esc(K.t('blendMachine')) + '">' +

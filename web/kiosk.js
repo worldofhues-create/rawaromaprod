@@ -63,7 +63,7 @@
       srcTyped: 'typed', srcScale: 'from scale · stable', srcWait: 'typed · waiting for a verifier or supervisor to sign it (Floor devices, Typed weights)',
       askSign: 'Ask a verifier or supervisor who did not type it to sign this weight. Then tap Save weight again.',
       noScale: 'No stable reading from the scale in the last minute.', typeNumber: 'Type the weight as a number, like 125.5.',
-      labelOk: 'Label checked', illustration: 'Illustration', more: 'More', reprint: 'Reprint', weighed: 'Weighed', open: 'Open', later: 'Later', heldSup: 'held for a supervisor',
+      labelOk: 'Label checked', inMachine: 'In {x}', illustration: 'Illustration', more: 'More', reprint: 'Reprint', weighed: 'Weighed', open: 'Open', later: 'Later', heldSup: 'held for a supervisor',
       scanFirst: 'Before you start, scan the label', nothing: 'Nothing is waiting here', scanTote: 'Scan the tote', openJob: 'Open', startJob: 'Start',
       choose: 'Choose a job', hChoose: 'Tap Start on the first job in the list.', hChooseTote: 'Scan the label on the tote. Or tap the job in the list.'
     },
@@ -95,7 +95,7 @@
       srcTyped: 'हाथ से लिखा', srcScale: 'तराज़ू से · स्थिर', srcWait: 'हाथ से लिखा · सुपरवाइज़र के साइन का इंतज़ार',
       askSign: 'जिसने नहीं लिखा, उस सुपरवाइज़र से इस वज़न पर साइन कराओ। फिर वज़न सेव करो दबाओ।',
       noScale: 'पिछले एक मिनट में तराज़ू से स्थिर वज़न नहीं मिला।', typeNumber: 'वज़न नंबर में लिखो, जैसे 125.5।',
-      labelOk: 'लेबल सही है', illustration: 'बनाया हुआ चित्र', more: 'और', reprint: 'फिर से छापो', weighed: 'तौल लिया', open: 'बाकी', later: 'बाद में', heldSup: 'सुपरवाइज़र के लिए रोका गया',
+      labelOk: 'लेबल सही है', inMachine: '{x} में', illustration: 'बनाया हुआ चित्र', more: 'और', reprint: 'फिर से छापो', weighed: 'तौल लिया', open: 'बाकी', later: 'बाद में', heldSup: 'सुपरवाइज़र के लिए रोका गया',
       scanFirst: 'शुरू करने से पहले लेबल स्कैन करो', nothing: 'यहाँ कुछ बाकी नहीं है', scanTote: 'टोट स्कैन करो', openJob: 'खोलो', startJob: 'शुरू करो',
       choose: 'काम चुनो', hChoose: 'सूची के पहले काम पर शुरू करो दबाओ।', hChooseTote: 'टोट का लेबल स्कैन करो। या सूची में काम दबाओ।'
     }

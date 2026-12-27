@@ -242,6 +242,7 @@ test('R8: a lot splits across two bins from Stock, and the verifier\'s leftover 
   await signTypedOnScreen(125500);
   await page.locator('#fl-wtick').click();
   await expect(page.locator('#fl-vdone')).toBeVisible();
+  await page.locator('#kx-more-b').click(); // the leftover return is the rare thing: behind "More"
   await page.locator('#fl-lo-wt').fill('774.5');
   await wedge(page, '#fl-lo-lot', j.lotCode, ']Q1', 'Tab');
   await expect(page.locator('#fl-lo-bin')).toBeFocused(); // the lot's suffix moved on to the bin, it did not submit

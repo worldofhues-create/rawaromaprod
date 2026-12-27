@@ -10,7 +10,7 @@ import { floorCoded, formula, issuedPo, master, must, producible, signTypedOnScr
 import { confirmDialog, createDoc, createViaForm, openNav, rowAction, rowById, searchFor, signIn, sql, uniq } from '../../harness/walk';
 import { readLabelOnScreen, wedge } from '../../harness/labels';
 import { registerMachine, retireMachines } from '../../harness/blend';
-import { endBlendEarly, startBlend } from '../../harness/kiosk';
+import { endBlendEarly, inMore, kioskView, startBlend } from '../../harness/kiosk';
 
 test.setTimeout(900_000);
 const today = () => new Date(Date.now() + 5.5 * 3_600_000).toISOString().slice(0, 10);
@@ -275,28 +275,30 @@ await expect(page.locator('#ra-view')).toContainText('Raw lots to put away');
   await signIn(page, 'factory', 'packing');
   await shot('packing-landing');
   await openNav(page, 'Packing station');
+  await kioskView(page); // a desk role at the packing tablet turns Kiosk view on (Help), as a person would
   await page.locator('#fo-pk-so').selectOption({ label: soNo });
   await page.getByRole('checkbox', { name: new RegExp(fg.batchNumber) }).check();
   await shot('pack-choose');
   await page.getByRole('button', { name: 'Start packing' }).click();
-  await expect(page.getByText('Fill a unit')).toBeVisible();
+  await expect(page.locator('#kx-say')).toHaveText('Fill one unit and weigh it');
   await page.locator('#fo-u-t').fill('10');
   await page.locator('#fo-u-tol').fill('0.1');
   await page.locator('#fo-u-w').fill('10.05');
   await page.locator('#fo-u-seal').check();
   await shot('pack-unit');
   await typedThenSigned(page, 'Record unit + print label', 'fo-u-w', 10050);
-  await expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible()); // the shipment's tables are behind "More"
   const unit = sql(`select unit_code from sales.shipment_unit u join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await page.getByRole('button', { name: 'Open next carton' }).click();
   await page.locator('#fo-scan-u').fill(unit);
   await page.getByRole('button', { name: 'Add to carton' }).click();
-  await expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.locator('#fo-c-w').fill('60');
   await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000);
-  await expect(page.locator('tr', { hasText: 'Closed' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'Closed' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.getByRole('button', { name: /Finish packing/ }).click();
-  await expect(page.locator('.chip', { hasText: 'Packed' })).toBeVisible();
+  await expect(page.locator('#fo-shelf-loc')).toBeVisible();
+  await inMore(page, () => expect(page.locator('.chip', { hasText: 'Packed' }).first()).toBeVisible());
   await shot('pack-finished');
   const shelf = `DS-${c}`;
   sql(`insert into location.bin_master (bin_id, bin_code, status) values ('${randomUUID()}', '${shelf}', 'ACTIVE')`);
@@ -312,15 +314,17 @@ await expect(page.locator('#ra-view')).toContainText('Raw lots to put away');
   await page.getByRole('button', { name: 'Check carton' }).click();
   await expect(page.getByText(/1 of 1 cartons scanned/)).toBeVisible();
   await page.getByRole('button', { name: 'Generate + print documents' }).click();
-  await expect(page.getByText(/Invoice \(blank: invoice number/)).toBeVisible();
+  await expect(page.locator('#fo-lg-awbv')).toBeVisible();
+  await inMore(page, () => expect(page.getByText(/Invoice \(blank: invoice number/)).toBeVisible()); // the documents on file are behind "More"
   await shot('ship');
   await page.locator('#fo-lg-cr').selectOption(courier);
   await page.locator('#fo-lg-awbv').fill(`AWB${c}`);
   await page.getByRole('button', { name: /Save AWB/ }).click();
-  await expect(page.locator('tr', { hasText: soNo })).toContainText(`AWB${c}`);
+  await expect(page.locator('#fo-lg-to')).toBeVisible();
+  await inMore(page, () => expect(page.locator('#kx-more')).toContainText(`AWB${c}`));
   await page.locator('#fo-lg-to').fill('Ravi');
   await page.getByRole('button', { name: 'Handed over' }).click();
-  await expect(page.locator('tr', { hasText: soNo })).toHaveCount(0);
+  await expect(page.locator('#fo-lg-list [data-lg], tr', { hasText: soNo })).toHaveCount(0);
   await shot('shipped');
   expect(jobNo).toBeTruthy();
 });
@@ -342,7 +346,7 @@ async function blend(page: Page, o: { batchNo: string; oil: string; c: string; s
     // FLOOR-KIOSK: "How much time?" with 15 chosen; what is started with is the blend's planned minutes.
     await startBlend(page);
     await expect(page.locator(`[data-end="${o.oil}"]`)).toBeVisible();
-    await expect(page.locator('#ra-view')).toContainText(`In Blender ${bm} ${bm}`);
+    await expect(page.locator('#ra-view')).toContainText(`In Blender ${bm}`); // the machine's name, which holds its code: said once
     await expect(page.locator(`[data-left="${o.oil}"]`)).toContainText(/(14|15) min left/);
     await o.shot('blend-running');
     await endBlendEarly(page, o.oil, 'walk: the journey does not wait fifteen minutes');

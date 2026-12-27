@@ -140,6 +140,14 @@ test('STOCK2-5: Scan a lot keeps its padding at 375, and Exit focus mode leaves 
   expect(Math.min(...pads)).toBeGreaterThanOrEqual(14);
   await page.evaluate(() => document.documentElement.requestFullscreen());
   const pill = page.locator('.ra-focus-exit');
+  // FLOOR-KIOSK: a floor role's screen is the kiosk, and the kiosk draws no pill at all (it covered Next and the
+  // blend clock): so it can be over no card, and the way out of the whole screen is in the kiosk's own menu.
+  if (await page.evaluate(() => document.documentElement.classList.contains('ra-kx'))) {
+    await expect(pill).toBeHidden();
+    await page.locator('#kx-menu-top').click();
+    await expect(page.locator('#kx-out')).toBeVisible();
+    return;
+  }
   await expect(pill).toBeVisible();
   await page.locator('#fl-left .card').scrollIntoViewIfNeeded();
   const hit = await page.evaluate(() => {

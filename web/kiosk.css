@@ -495,3 +495,5 @@ html.kx2 .ra-sel{background:#fff;color:#000B1A;font:600 20px/1.2 var(--kx-font,M
 html.kx2 .ra-sel .ra-sel-o{min-height:64px;box-sizing:border-box;display:flex;align-items:center;padding:8px 40px 8px 16px;border-radius:12px;color:#000B1A}
 html.kx2 .ra-sel .ra-sel-o.on{background:#EEF0F2}
 html.kx2 .ra-sel .ra-sel-o[aria-selected="true"]{color:#000B1A;font-weight:800}
+/* phone: the ingredient's code on the pick block stays 40 px, and wraps if it is long */
+.kx.ks.tall .kx-col.blk .kx-cc{font-size:40px;line-height:1.05;overflow-wrap:anywhere}
