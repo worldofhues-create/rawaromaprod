@@ -722,6 +722,9 @@
   addAction('/v1/batch-coas', { label: 'Reject', perm: 'production:batch_coa:release', tone: 'bad', when: function (r) { return String(r.status || '').toUpperCase() === 'TESTED'; }, run: function (r) { rejectCoa(r); } });
   /* FACTORY-DOCS: the lab's GC-MS PDF for a batch, sent to the sales system as qc.gcms.attached. Not on a rejected batch. */
   addAction('/v1/batch-coas', { label: 'Attach GC-MS', perm: 'production:batch_coa:write', when: function (r) { var st = String(r.status || '').toUpperCase(); return st === 'TESTED' || st === 'RELEASED'; }, run: function (r) { attachGcms(r); } });
+  /* A packing order had no next step on screen: it stayed Draft for good, and filling refuses a Draft order. */
+  addAction('/v1/package-orders', { label: 'Issue packing materials', perm: 'packaging:package_order:write', tone: 'accent', when: function (r) { return UP(r.status || 'DRAFT') === 'DRAFT'; }, path: function (r) { return '/v1/package-orders/' + r.packageOrderId + '/issue-materials'; }, body: {} });
+  addAction('/v1/package-orders', { label: 'Complete order', confirm: true, perm: 'packaging:package_order:write', tone: 'good', when: function (r) { return UP(r.status) === 'IN_PROGRESS'; }, path: function (r) { return '/v1/package-orders/' + r.packageOrderId + '/complete'; }, body: {} });
   /* What was filled, on the ticket: End fill alone left a finished session with no quantity on record. */
   addAction('/v1/filling-sessions', { label: 'Record fill', perm: 'packaging:filling_session:write', tone: 'accent', when: function (r) { return UP(r.status) !== 'DONE'; }, run: function (r) {
     askForm({ title: 'Record fill', submit: 'Save fill', fields: [{ n: 'filled', l: 'Filled quantity', t: 'number', req: true }, { n: 'rejected', l: 'Rejected quantity', t: 'number', req: true, value: 0 }],

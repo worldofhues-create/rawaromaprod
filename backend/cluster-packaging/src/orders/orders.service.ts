@@ -183,11 +183,24 @@ export class OrdersService {
           .where(inArray(productSku.productSkuId, skuIds))
       : [];
     const codeById = new Map(skus.map((s) => [s.id, s.code]));
-    const enriched = rows.map((r) => ({
-      ...r,
-      skuCode: r.productSkuId ? codeById.get(r.productSkuId) ?? null : null,
-    }));
+    const batches = await this.oilBatchNumbers(rows.map((r) => r.oilBatchId));
+    const enriched = rows.map((r) => {
+      const skuCode = r.productSkuId ? codeById.get(r.productSkuId) ?? null : null;
+      const batchNumber = r.oilBatchId ? batches.get(r.oilBatchId) ?? null : null;
+      // What the pickers show: an order was offered as a bare id, so nobody could tell which one to fill.
+      return { ...r, skuCode, batchNumber, orderLabel: [skuCode, batchNumber, r.orderQty === null ? null : `${Number(r.orderQty)} to pack`].filter(Boolean).join(' · ') || null };
+    });
     return paginate(enriched, query.limit, (r) => r.packageOrderId);
+  }
+
+  /** The number on each oil batch's label, by id. */
+  private async oilBatchNumbers(ids: ReadonlyArray<string | null>): Promise<Map<string, string>> {
+    const wanted = [...new Set(ids.filter((v): v is string => !!v))];
+    if (!wanted.length) return new Map();
+    const rows = (await this.db.execute(sql`
+      select oil_batch_id::text as id, batch_number from production.oil_batch_master
+       where oil_batch_id in (${sql.join(wanted.map((id) => sql`${id}::uuid`), sql`, `)}) and batch_number is not null`)) as unknown as Array<{ id: string; batch_number: string }>;
+    return new Map(rows.map((r) => [r.id, r.batch_number]));
   }
 
   async getPackageOrder(id: string) {
@@ -590,14 +603,21 @@ export class OrdersService {
 
   async listFillingSessions(
     query: ListQuery,
-  ): Promise<Page<typeof fillingSession.$inferSelect>> {
+  ): Promise<Page<typeof fillingSession.$inferSelect & { batchNumber: string | null }>> {
     const rows = await this.db
       .select()
       .from(fillingSession)
       .where(query.cursor ? lt(fillingSession.fillingSessionId, query.cursor) : undefined)
       .orderBy(desc(fillingSession.fillingSessionId))
       .limit(query.limit + 1);
-    return paginate(rows, query.limit, (r) => r.fillingSessionId);
+    // Which batch each ticket fills: the list showed times and a status, the same for every ticket.
+    const orderIds = [...new Set(rows.map((r) => r.packageOrderId).filter((v): v is string => !!v))];
+    const orders = orderIds.length
+      ? await this.db.select({ id: packageOrder.packageOrderId, oil: packageOrder.oilBatchId }).from(packageOrder).where(inArray(packageOrder.packageOrderId, orderIds))
+      : [];
+    const batches = await this.oilBatchNumbers(orders.map((o) => o.oil));
+    const byOrder = new Map(orders.map((o) => [o.id, o.oil ? batches.get(o.oil) ?? null : null]));
+    return paginate(rows.map((r) => ({ ...r, batchNumber: r.packageOrderId ? byOrder.get(r.packageOrderId) ?? null : null })), query.limit, (r) => r.fillingSessionId);
   }
 
   async getFillingSession(id: string) {
