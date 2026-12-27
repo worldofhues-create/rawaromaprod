@@ -42,6 +42,9 @@ test('receiving audit: the rule is shown first; 30% short at PO close rejects th
   await page.locator('#fb-rsave').click();
   await expect(page.locator('#fb-rerr')).toContainText('give a reason');
   await page.locator('[data-why="0:sealIntact"]').fill('Tape re-applied by transporter');
+  // FA-1: the supplier's lot and the CoA number, or the reason there is none, before a line is saved.
+  await page.locator('[data-slot="0"]').fill('SUP-77');
+  await page.locator('[data-coa="0"]').fill('COA-118');
   await noSideScroll(page);
   await page.screenshot({ path: info.outputPath('recv-before.png'), fullPage: true });
   await page.locator('#fb-rsave').click();

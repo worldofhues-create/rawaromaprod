@@ -170,6 +170,9 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await noHorizontalScroll(page);
   const mpop = page.waitForEvent('popup');
   await page.locator('#fl-mdone').click();
+  // FA-6: the batch is weighed off the mixer before the MIXED label prints.
+  await page.locator('[data-ask="g"]').fill('125');
+  await page.locator('[data-ask-go]').click();
   const ml = await mpop;
   await expect(ml.locator('h1')).toContainText('MIXED');
   await ml.close();
