@@ -490,3 +490,8 @@ html.ra-kx.kx2 #app,html.ra-kx.kx2 .main,html.ra-kx.kx2 .content,html.ra-kx.kx2 
 .kx.ks .ks-photo img{display:block;width:100%;height:100%;object-fit:cover}
 .kx.ks .ks-photo figcaption{position:absolute;left:0;bottom:0;padding:4px 8px;background:var(--ks-ink);color:#fff;font:600 13px/1.3 var(--kx-font)}
 .kx.ks.tall .ks-photo{left:auto;right:16px;top:14px;bottom:14px;width:auto;height:auto}
+/* our own dropdown list over a floor step: rows a gloved thumb can press, in the step's ink on white */
+html.kx2 .ra-sel{background:#fff;color:#000B1A;font:600 20px/1.2 var(--kx-font,Manrope,sans-serif);border-radius:18px;box-shadow:0 0 0 1px #C9CCD1,0 16px 40px rgba(0,11,26,.18)}
+html.kx2 .ra-sel .ra-sel-o{min-height:64px;box-sizing:border-box;display:flex;align-items:center;padding:8px 40px 8px 16px;border-radius:12px;color:#000B1A}
+html.kx2 .ra-sel .ra-sel-o.on{background:#EEF0F2}
+html.kx2 .ra-sel .ra-sel-o[aria-selected="true"]{color:#000B1A;font-weight:800}

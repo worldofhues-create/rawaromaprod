@@ -193,3 +193,18 @@ export async function inMore(page: Page, look: () => Promise<void>) {
   await page.locator('#kx-more [data-ks-close]').click();
   await expect(page.locator('#kx-more')).toBeHidden();
 }
+
+/** Choose from a dropdown the way a worker does: it opens OUR list (select.js, `.ra-sel`), never the browser's, the
+ *  list is on top of the step, and the row is pressed. Proves the kiosk's dropdowns are our own. */
+export async function chooseOwn(page: Page, select: string, text: string) {
+  const sel = page.locator(select), list = page.locator('.ra-sel');
+  if (page.viewportSize()!.width < 500) await sel.tap(); else await sel.click();
+  const row = list.getByRole('option', { name: text });
+  await expect(row).toBeVisible();
+  await row.scrollIntoViewIfNeeded();
+  expect((await row.boundingBox())!.height, 'a row a thumb can press').toBeGreaterThanOrEqual(63.5);
+  expect(await row.evaluate((e) => { const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return !!hit && (hit === e || e.contains(hit)); }), 'our list is on top of the step').toBe(true);
+  if (page.viewportSize()!.width < 500) await row.tap(); else await row.click();
+  await expect(list).toHaveCount(0);
+  await expect(sel.locator('option:checked')).toContainText(text);
+}

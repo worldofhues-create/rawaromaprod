@@ -10,7 +10,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { must, signTypedOnScreen, typedThenSigned } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
-import { inMore, kioskShot, kioskView } from '../../harness/kiosk';
+import { chooseOwn, inMore, kioskShot, kioskView } from '../../harness/kiosk';
 import { jobDecodes, labelWindows, printedJob, readLabelOnScreen, reprintWithReason, wedge, windowDecodes } from '../../harness/labels';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
@@ -175,14 +175,14 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await jobDecodes(page, qa.template, batch);
 
   // F7 FG lot label from the finished-goods screen; F8 packing scans it in by its lot.
-  const so = randomUUID(), fg = randomUUID(), product = randomUUID(), sku = randomUUID(), soNo = uniq('SO', info), courier = `fl${Date.now().toString(36)}`;
+  const so = randomUUID(), fg = randomUUID(), product = randomUUID(), sku = randomUUID(), soNo = uniq('SO', info), courier = `fl${Date.now().toString(36)}`, courierName = `Flow ${courier}`;
   const fgNo = ('FG-' + soNo).toUpperCase().replace(/[^A-Z0-9-]/g, '');
   sql(`insert into sales.sales_order (sales_order_id, so_number, order_date, status) values ('${so}', '${soNo}', current_date, 'CONFIRMED');
        insert into packaging.product_master (product_id, product_code, product_name, status) values ('${product}', 'P-${soNo}', 'Oud Noir', 'ACTIVE');
        insert into packaging.product_sku (product_sku_id, product_id, sku_code, pack_size, status) values ('${sku}', '${product}', 'SKU-${soNo}', '10 ml', 'ACTIVE');
        insert into packaging.finished_good_batch_master (finished_good_batch_id, product_sku_id, batch_number, produced_qty, status) values ('${fg}', '${sku}', '${fgNo}', 20, 'ACTIVE');
        insert into packaging.packaging_qc (packaging_qc_id, finished_good_batch_id, overall_result, status) values ('${randomUUID()}', '${fg}', 'PASS', 'ACTIVE');
-       insert into sales.courier_connector (provider, display_name) values ('${courier}', 'Flow Courier')`);
+       insert into sales.courier_connector (provider, display_name) values ('${courier}', '${courierName}')`);
   await signIn(page, 'factory', 'packaging');
   await openNav(page, 'Finished batches');
   const fgRow = page.locator('tr', { hasText: fgNo }).first();
@@ -200,7 +200,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   await kioskView(page); // the owner, at the packing tablet
   await expect(page.locator('#fo-pk-so')).toBeVisible();
   await kioskShot(page, 'pack-0-list');
-  await page.locator('#fo-pk-so').selectOption({ label: soNo });
+  await chooseOwn(page, '#fo-pk-so', soNo);
   await page.getByRole('checkbox', { name: new RegExp(fgNo) }).check();
   await page.getByRole('button', { name: 'Start packing' }).click();
   await expect(page.locator('#fo-u-t')).toBeVisible();
@@ -256,7 +256,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   const awb = ('AWB' + Date.now()).toUpperCase();
   await expect(page.locator('#fo-lg-awbv')).toBeVisible();
   await kioskShot(page, 'ship-3-awb');
-  if (await page.locator('#fo-lg-cr').evaluate((e) => e.tagName === 'SELECT')) await page.locator('#fo-lg-cr').selectOption(courier);
+  if (await page.locator('#fo-lg-cr').evaluate((e) => e.tagName === 'SELECT')) await chooseOwn(page, '#fo-lg-cr', courierName);
   else await page.locator('#fo-lg-cr').fill(courier);
   await wedge(page, '#fo-lg-awbv', awb, ']C0', 'Tab');
   // a scanner's Tab on the last field saves the step by itself, and the next step is on the screen; the button is
