@@ -220,7 +220,7 @@
       K.frame(V, { room: path === 'mix' ? 'mix' : 'verify', count: d.jobNo + (d.tote ? ' · ' + d.tote : ''), say: K.t('scanPrev'), sub: K.tr('Before you start, scan ' + h.read + '.'),
         help: K.t('hPrev'), back: loadView, redraw: draw,
         body: '<form id="fl-ho"><input id="fl-ho-code" data-scan class="fld kx-in" autocomplete="off" placeholder="' + esc((h.expect || [])[0] || '') + '" aria-label="' + esc(K.t('scanPrev')) + '">' +
-          '<label id="fl-ho-why-l" hidden><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-ho-why" class="fld kx-in" style="font-family:inherit !important;font-size:24px!important" autocomplete="off"></label>' +
+          '<label id="fl-ho-why-l" hidden><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-ho-why" class="fld kx-in" style="font-family:var(--kx-font)!important;font-size:24px!important" autocomplete="off"></label>' +
           '<div id="fl-err" class="kx-err" role="alert"></div><button type="submit" id="fl-ho-go" class="kx-go">' + esc(K.t('labelOk')) + '</button></form>' });
       $('fl-ho-code').focus();
       $('fl-ho').onsubmit = async function (e) {
@@ -543,7 +543,7 @@
           '<button type="submit" id="fl-tick" class="kx-go ok">' + esc(K.t('picked')) + '</button></form>';
       } else { // why: the server asked for the reason a different lot is taken (FEFO); its words are the alert line
         say = K.t('pickWhy'); help = K.t('hPickBottle');
-        body = colour + '<form id="fl-pick">' + errLine + '<label id="fl-why-l" style="display:block"><input id="fl-why" class="fld kx-in" style="font-family:inherit !important;font-size:24px!important" autocomplete="off" aria-label="' + esc(K.t('pickWhy')) + '"></label>' +
+        body = colour + '<form id="fl-pick">' + errLine + '<label id="fl-why-l" style="display:block"><input id="fl-why" class="fld kx-in" style="font-family:var(--kx-font)!important;font-size:24px!important" autocomplete="off" aria-label="' + esc(K.t('pickWhy')) + '"></label>' +
           '<button type="submit" id="fl-tick" class="kx-go ok">' + esc(K.t('picked')) + '</button></form>';
       }
       K.frame(V, { room: 'pick', rack: rack, tint: s !== 'bad' && next.colourName ? next.colourHex : null, count: K.t('item', { a: at, b: total }), dots: { n: 3, at: Math.max(0, STEPS.indexOf(s === 'why' ? 'bottle' : s === 'bad' ? st.bad.at : s)) },
@@ -958,7 +958,7 @@
       if (s === 'batch') {
         say = K.t('blendBatch'); help = K.t('hBlendBatch');
         body = '<form id="fl-bl"><input id="fl-bl-code" data-scan class="fld kx-in" autocomplete="off" placeholder="B-2612-0001" aria-label="' + esc(K.t('blendBatch')) + '">' +
-          '<label id="fl-bl-why-l"' + (st.askWhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-bl-why" class="fld kx-in" style="font-family:inherit !important;font-size:24px!important" autocomplete="off"></label>' +
+          '<label id="fl-bl-why-l"' + (st.askWhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-bl-why" class="fld kx-in" style="font-family:var(--kx-font)!important;font-size:24px!important" autocomplete="off"></label>' +
           errLine + '<button type="submit" id="fl-bl-go" class="kx-go">' + esc(K.t('next')) + '</button></form>' +
           (running.length ? '<div class="kx-tiles" id="fl-bl-running">' + running.map(function (b) {
             return '<button type="button" class="kx-tile" data-open="' + esc(b.oilBatchId) + '"><b>' + esc(b.batchNo) + '</b><span data-left="' + esc(b.oilBatchId) + '">' + esc(blendLeft(b.blending, slow, now())) + '</span></button>';
@@ -967,7 +967,7 @@
       } else if (s === 'machine') {
         say = K.t('blendMachine'); help = K.t('hBlendMachine');
         body = '<form id="fl-bl"><input id="fl-bl-m" data-scan class="fld kx-in" autocomplete="off" placeholder="' + esc(machines[0].code) + '" aria-label="' + esc(K.t('blendMachine')) + '">' +
-          '<label id="fl-bl-mwhy-l"' + (st.askMwhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-bl-mwhy" class="fld kx-in" style="font-family:inherit !important;font-size:24px!important" autocomplete="off"></label>' +
+          '<label id="fl-bl-mwhy-l"' + (st.askMwhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-bl-mwhy" class="fld kx-in" style="font-family:var(--kx-font)!important;font-size:24px!important" autocomplete="off"></label>' +
           errLine + '<button type="submit" id="fl-bl-go" class="kx-go">' + esc(K.t('next')) + '</button></form>' +
           // which machines there are and what each is doing: the worker picks a free one before walking to it
           '<div class="kx-tiles" id="fl-bl-machines">' + machines.map(function (m) {
@@ -1548,7 +1548,7 @@
       else if (s === 'batch') body = '<form id="fl-rk"><input id="fl-rk-batch" data-scan class="fld kx-in" autocomplete="off" placeholder="B-2612-0001" aria-label="' + esc(K.t('scanBatch')) + '">' +
         errLine + '<button type="submit" id="fl-rk-go" class="kx-go">' + esc(K.t('next')) + '</button></form>';
       else body = '<div class="kx-fact" id="fl-rk-b">' + esc(st.batch) + '</div><form id="fl-rk"><input id="fl-rk-loc" data-scan class="fld kx-in" autocomplete="off" placeholder="R3" aria-label="' + esc(K.t('scanRack')) + '">' +
-        '<label id="fl-rk-why-l"' + (st.askWhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-rk-why" class="fld kx-in" style="font-family:inherit !important;font-size:24px!important" autocomplete="off"></label>' +
+        '<label id="fl-rk-why-l"' + (st.askWhy ? '' : ' hidden') + '><span class="kx-sub" style="display:block;margin-bottom:8px">' + esc(K.t('whyTyped')) + '</span><input id="fl-rk-why" class="fld kx-in" style="font-family:var(--kx-font)!important;font-size:24px!important" autocomplete="off"></label>' +
         errLine + '<button type="submit" id="fl-rk-put" class="kx-go ok">' + esc(K.t('rackPut')) + '</button></form>';
       K.frame(V, { room: 'qc', photo: s === 'batch', count: '', dots: may ? { n: 2, at: s === 'batch' ? 0 : 1 } : null, say: !may ? K.t('room_qc') : s === 'batch' ? K.t('scanBatch') : K.t('scanRack'), sub: may ? '' : K.t('hRackRole'),
         help: K.t('hRack'), redraw: draw, body: body, back: s === 'batch' ? null : function () { st.step = 'batch'; st.msg = ''; st.askWhy = false; draw(); },
