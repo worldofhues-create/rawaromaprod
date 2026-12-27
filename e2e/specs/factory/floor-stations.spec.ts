@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { must, signTypedOnScreen } from '../../harness/chain';
 import { expectRefused, factoryCall, openNav, signIn, sql, uniq } from '../../harness/walk';
 import { readLabelOnScreen } from '../../harness/labels';
-import { pickLine } from '../../harness/kiosk';
+import { kioskShot, pickLine } from '../../harness/kiosk';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 
@@ -124,14 +124,29 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await page.locator('#fl-ho-go').click();
   await expect(page.locator('#fl-err')).toContainText("is not this container's label");
   await readLabelOnScreen(page, tote);
-  await expect(page.locator('#ra-view')).toContainText('target 125.50 g ± 1.25 g');
+  // The weight to reach and the tolerance, as the new look words them: the figure, and the lowest and highest the
+  // server takes (125.50 g ± 1.25 g is 124.25 g to 126.75 g).
+  await expect(page.locator('#fl-vfig')).toBeVisible();
+  await expect(page.locator('#fl-vfig')).toHaveText('125.5 g');
+  await expect(page.locator('#fl-vtarget')).toBeVisible();
+  await expect(page.locator('#fl-vtarget')).toHaveText('OK from 124.25 g to 126.75 g');
   await page.locator('#fl-wt').fill('127');
+  // a typed weight is not lost when the worker changes the language: it is still there in Hindi, and back in English
+  await page.locator('#kx-lang').click();
+  await expect(page.locator('.kx')).toHaveAttribute('data-kx-lang', 'hi');
+  await expect(page.locator('#fl-wt')).toHaveValue('127');
+  await expect(page.locator('#fl-vtarget')).toHaveText('124.25 g से 126.75 g तक ठीक है');
+  await kioskShot(page, 'verify-2-weigh-typed');
+  await page.locator('#kx-lang').click();
+  await expect(page.locator('.kx')).toHaveAttribute('data-kx-lang', 'en');
+  await expect(page.locator('#fl-wt')).toHaveValue('127');
+  await kioskShot(page, 'verify-2-weigh-typed');
   await page.locator('#fl-wtick').click();
   // STK-27: a typed weight waits for a second person; the admin signs it (Devices, Typed weights), then the verifier presses again.
   await expect(page.locator('#fl-wsrc')).toContainText('waiting for a verifier or supervisor to sign it');
   await signTypedOnScreen(127000);
   await page.locator('#fl-wtick').click();
-  await expect(page.locator('#fl-err')).toContainText('outside');
+  await expect(page.locator('#fl-err')).toContainText('127 g: OK from 124.25 g to 126.75 g. Outside tolerance.');
   // STOCK2-1: over the pick is held for a supervisor; at or under it the verifier ticks alone.
   await page.locator('#fl-wt').fill('125.6');
   await page.locator('#fl-wtick').click();

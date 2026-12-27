@@ -306,7 +306,7 @@ await expect(page.locator('#ra-view')).toContainText('Raw lots to put away');
   await signIn(page, 'factory', 'logistics');
   await shot('logistics-landing');
   await openNav(page, 'Logistics station');
-  await page.locator('tr', { hasText: soNo }).getByRole('button', { name: 'Work on it' }).click();
+  await page.locator('#fo-lg-list [data-lg]', { hasText: soNo }).click();
   const carton = sql(`select carton_code from sales.shipment_carton c join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await page.locator('#fo-lg-cc').fill(carton);
   await page.getByRole('button', { name: 'Check carton' }).click();

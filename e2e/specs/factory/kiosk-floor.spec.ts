@@ -6,10 +6,27 @@ import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 import { registerMachine, retireMachines } from '../../harness/blend';
 import { master, must } from '../../harness/chain';
-import { blendHome, colouredJob, endBlendEarly, kioskShot, pickLine, startBlend } from '../../harness/kiosk';
+import { blendHome, colouredJob, endBlendEarly, kioskMoment, kioskShot, kioskView, pickLine, startBlend } from '../../harness/kiosk';
 import { wedge } from '../../harness/labels';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
 
+/** WCAG contrast of an element's text against the ground it is printed on (the nearest painted background). MEASURED,
+ *  from what the browser computed, for every ingredient colour a walk meets: 4.5:1 or better is the rule. */
+const contrast = (page: Page, sel: string) => page.locator(sel).first().evaluate((e) => {
+  const rgb = (c: string) => (c.match(/[\d.]+/g) || []).map(Number);
+  const lum = (c: number[]) => { const [r, g, b] = c.slice(0, 3).map((v) => { const x = v / 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+  let g: Element | null = e, bg = [255, 255, 255];
+  for (; g; g = g.parentElement) { const c = rgb(getComputedStyle(g).backgroundColor); if (c.length >= 3 && (c[3] === undefined || c[3] > 0.99)) { bg = c; break; } }
+  const a = lum(rgb(getComputedStyle(e).color)), b = lum(bg);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+});
+/** Rack, code and colour name are each printed, seen, and readable on the ingredient's colour. */
+async function readable(page: Page, what: string) {
+  for (const part of ['.kx-cr b', '.kx-cc', '.kx-cn']) {
+    await expect(page.locator(`#fl-pick-go ${part}`), `${what}: ${part}`).toBeVisible();
+    expect(await contrast(page, `#fl-pick-go ${part}`), `${what}: contrast of ${part}`).toBeGreaterThanOrEqual(4.5);
+  }
+}
 const openPick = async (page: Page, jobId: string) => { await signIn(page, 'factory', 'picker'); await openNav(page, 'Pick'); await page.locator(`[data-job="${jobId}"]`).click(); await expect(page.locator('#fl-pick-go')).toBeVisible(); };
 
 test('pick: one big button in the ingredient\'s colour with the colour name, code and rack; a wrong rack is red and does not move on', async ({ page }, info) => {
@@ -21,7 +38,9 @@ test('pick: one big button in the ingredient\'s colour with the colour name, cod
   await expect(b).toContainText(j.colour);
   await expect(b.locator('.kx-cc')).toHaveText(j.code!);
   await expect(b.locator('.kx-cr b')).toHaveText(j.lot.bin);
-  await expect(page.locator('#kx-rack b')).toHaveText(j.lot.bin); // and on the picture of the works
+  // the rack is said ONCE (the old look printed it again on the picture of the works)
+  expect(await page.locator('#ra-view').evaluate((e, bin) => (e as HTMLElement).innerText.split(bin).length - 1, j.lot.bin)).toBe(1);
+  await readable(page, 'yellow');
   await expect(page.locator('.kx-house')).toHaveAttribute('data-room', 'pick');
   await expect(page.locator('#kx-say')).toHaveText('Go to this rack');
   await expect(page.locator('#kx-count')).toHaveText('Item 1 of 1');
@@ -64,6 +83,7 @@ test('pick: one big button in the ingredient\'s colour with the colour name, cod
   await kioskShot(page, 'pick-4-bottle');
   await wedge(page, '#fl-lot', j.lot.barcode, ']Q1');
   await expect(page.locator('#kx-good')).toBeVisible();
+  await kioskMoment(page, 'pick-tick');
   await expect(page.locator('#fl-tote2')).toBeVisible();
   await expect(page.locator('#kx-say')).toHaveText('Scan the tote');
   await kioskShot(page, 'pick-5-tote');
@@ -71,11 +91,29 @@ test('pick: one big button in the ingredient\'s colour with the colour name, cod
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no sideways scroll').toBe(true);
 });
 
+test('the station picture stands beside the room on the first view only, says Illustration (in Hindi too), and is gone on the colour step', async ({ page }, info) => {
+  const j = await colouredJob(info, { hex: '#E8C547' });
+  await signIn(page, 'factory', 'picker'); await openNav(page, 'Pick');
+  const ph = page.locator('#ra-view .ks-photo');
+  await expect(ph.locator('img')).toHaveAttribute('src', '/dollhouse/photos/pick.webp');
+  await expect(ph.locator('figcaption')).toHaveText('Illustration');
+  await kioskShot(page, 'photo-pick');
+  await page.locator('#kx-lang').click();
+  await expect(page.locator('#ra-view .ks-photo figcaption')).toHaveText('बनाया हुआ चित्र');
+  await kioskShot(page, 'photo-pick');
+  await page.locator('#kx-lang').click();
+  await openPick(page, j.floorJobId);
+  await expect(page.locator('#fl-pick-go')).toBeVisible();
+  await expect(page.locator('#ra-view .ks-photo')).toHaveCount(0);
+});
+
 test('pick: the server still refuses a wrong rack for the lot scanned, shown red with what is needed', async ({ page }, info) => {
   const j = await colouredJob(info, { hex: '#24387A', lots: 2 });
   await openPick(page, j.floorJobId);
   // white ink on a dark colour
   expect(await page.locator('#fl-pick-go').evaluate((e) => getComputedStyle(e).color)).toBe('rgb(255, 255, 255)');
+  await readable(page, 'dark blue');
+  await kioskShot(page, 'pick-dark');
   // the second lot's rack, then the first lot's bottle: the picker said "another lot", the server says where that bottle lives
   await pickLine(page, j.lots[1]!.bin, j.lots[0]!.barcode, { otherLot: true });
   await expect(page.locator('#kx-bad')).toBeVisible();
@@ -90,8 +128,9 @@ test('pick: an ingredient with no colour on file gets a plain "No colour" button
   const j = await colouredJob(info, { hex: '#E8C547' });
   await openPick(page, j.floorJobId);
   const html = await page.evaluate(() => (window as unknown as { RaKiosk: { colourBtn: (l: unknown, rack: string | null, o: unknown) => string } }).RaKiosk
-    .colourBtn({ floorCode: 'X-0001', colourName: null, colourHex: null, initial: null }, 'R-7', { id: 'probe' }));
-  await page.evaluate((h) => { const d = document.createElement('div'); d.className = 'kx'; d.id = 'probe-host'; d.innerHTML = h; document.querySelector('#ra-view')!.appendChild(d); }, html);
+    .colourBtn({ floorCode: 'X-0001', colourName: null, colourHex: null, initial: null }, 'R-7', { id: 'probe', block: true }));
+  // drawn where the step draws its one thing, in place of this job's own block
+  await page.evaluate((h) => { document.querySelector('#ra-view .kx-main')!.innerHTML = h; }, html);
   const b = page.locator('#probe');
   await expect(b).toContainText('No colour');
   await expect(b).toHaveClass(/none/);
@@ -104,17 +143,19 @@ test('pick: an ingredient with no colour on file gets a plain "No colour" button
     .colourBtn({ floorCode: 'X-0002', colourName: 'Blue', colourHex: 'blue-ish', initial: 'B' }, null, { id: 'probe2' }));
   expect(odd).toContain('No colour');
   expect(odd).not.toContain('background');
-  await b.scrollIntoViewIfNeeded();
+  for (const part of ['.kx-cr b', '.kx-cc', '.kx-cn']) expect(await contrast(page, `#probe ${part}`), `no colour: ${part}`).toBeGreaterThanOrEqual(4.5);
   await kioskShot(page, 'pick-no-colour');
 });
 
-test('a pale colour gets a border, so the button has an edge on a white page', async ({ page }, info) => {
+test('a pale colour has no outline (nothing has, in the new look); its rack, code and name are in ink and readable', async ({ page }, info) => {
   const j = await colouredJob(info, { hex: '#FFFFFF' });
   await openPick(page, j.floorJobId);
   const b = page.locator('#fl-pick-go');
   await expect(b).toHaveClass(/pale/);
-  expect(await b.evaluate((e) => getComputedStyle(e).borderTopColor)).toBe('rgb(11, 11, 13)');
+  expect(await b.evaluate((e) => getComputedStyle(e).borderTopWidth)).toBe('0px');
   expect(await b.evaluate((e) => getComputedStyle(e).color)).toBe('rgb(11, 11, 13)');
+  await readable(page, 'white');
+  await expect(b).toContainText(j.colour);
   await kioskShot(page, 'pick-pale');
 });
 
@@ -183,7 +224,7 @@ test.describe('blend time', () => {
     const speed = page.locator('#fl-bl-speed');
     await expect(speed).toHaveAttribute('data-phase', 'high');
     await expect(speed).toContainText('High speed');
-    await expect(page.locator('#kx-say')).toHaveText('Turn the machine to');
+    await expect(page.locator('#kx-say'), 'ONE line at the top: the speed').toHaveText('High speed');
     await expect(page.locator('#fl-bl-clock')).toHaveText(/^1[45]:\d\d$/);
     await expect(page.locator(`[data-left="${b.oil}"]`)).toContainText(/(14|15) min left/);
     await expect(page.locator('#ra-view'), 'no speed figure is ever printed: none was given').not.toContainText(/rpm|turns a minute/i);
@@ -236,6 +277,26 @@ test.describe('blend time', () => {
     await page.locator(`[data-end="${b.oil}"]`).click();
     await expect(page.locator('.toast', { hasText: 'It goes to QC 1' })).toBeVisible();
     expect(sql(`select (ended_at is not null) || '|' || coalesce(early_reason, '') from production.floor_blend where oil_batch_id='${b.oil}'`)).toBe('true|');
+    // QC 1: the blended batch is put on its rack, one step a screen (scan the batch, then the rack)
+    const rack = `RK-${uniq('K', info)}`;
+    sql(`insert into location.rack_master (rack_id, rack_code, rack_name, status) values ('${randomUUID()}', '${rack}', 'QC 1 rack', 'ACTIVE')`);
+    // the rack takes only a batch QC 1 approved (the server's rule, proven in c25d-blend-rack.test.ts): this walk is
+    // about the two rack screens, so the approval is put on file directly
+    sql(`insert into quality.batch_qc_round (oil_batch_id, round_no, qc_checkpoint_set_id, inspector_id, results, decision, reasons, policy_version, stage)
+         values ('${b.oil}', 1, '${randomUUID()}', 'walk', '[]', 'APPROVE', '[]', 1, 'QC1')`);
+    await signIn(page, 'factory', 'qc'); await openNav(page, 'QC rack');
+    await expect(page.locator('#fl-rk-batch')).toBeVisible();
+    await expect(page.locator('.kx-house')).toHaveAttribute('data-room', 'qc');
+    await kioskView(page);
+    await expect(page.locator('#fl-rk-batch')).toBeVisible();
+    await kioskShot(page, 'qc-1-batch');
+    await wedge(page, '#fl-rk-batch', b.no);
+    await expect(page.locator('#fl-rk-loc')).toBeVisible();
+    await expect(page.locator('#fl-rk-b')).toHaveText(b.no);
+    await kioskShot(page, 'qc-2-rack');
+    await wedge(page, '#fl-rk-loc', rack);
+    await expect(page.locator('#kx-good')).toBeVisible();
+    await expect(page.locator('.toast', { hasText: `on rack ${rack}` })).toBeVisible();
   });
 
   test('a machine with its own minutes on Devices offers them instead of 15; the slow-down follows the rule on the Rules screen', async ({ page }, info) => {

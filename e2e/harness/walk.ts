@@ -109,7 +109,13 @@ export async function openNav(page: Page, label: string) {
   if (kiosk) {
     await expect(page.locator('#ra-dock-toggle'), 'a kiosk has no dock').toBeHidden();
     const tile = page.locator(`[data-kx-nav][data-kx-label="${label}"]`).first();
-    if (!(await tile.isVisible())) { const menu = page.locator('#kx-menu, #kx-menu-top'); await ((await menu.count()) ? menu.first() : page.locator('#kx-help')).click(); }
+    if (!(await tile.isVisible())) {
+      // A step carries the other screens in Help; a screen that is not a step (the floor queue) has a slim row
+      // with Menu. That row also shows for a moment while a first step loads, so the screen is let settle.
+      await page.locator('#ra-view .kx.ks, #kx-menu-top').first().waitFor();
+      await page.waitForTimeout(450);
+      await ((await page.locator('#ra-view .kx.ks').count()) ? page.locator('#kx-help') : page.locator('#kx-menu-top')).click();
+    }
     await tile.click();
     await expect(page.locator('#ra-title')).toHaveText(label);
     return;

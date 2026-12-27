@@ -110,7 +110,7 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await expect(page.getByText(`on shelf ${shelf}`).first()).toBeVisible();
 
   await openNav(page, 'Logistics station');
-  await page.locator('tr', { hasText: soNo }).getByRole('button', { name: 'Work on it' }).click();
+  await page.locator('#fo-lg-list [data-lg]', { hasText: soNo }).click();
   await expect(page.getByText(`on shelf ${shelf}`).first()).toBeVisible(); // C28: Logistics shows where it stands
   await noSideScroll(page);
   const carton = sql(`select carton_code from sales.shipment_carton c join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);

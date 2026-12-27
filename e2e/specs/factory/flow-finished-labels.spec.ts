@@ -10,6 +10,7 @@ import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { must, signTypedOnScreen, typedThenSigned } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
+import { inMore, kioskShot, kioskView } from '../../harness/kiosk';
 import { jobDecodes, labelWindows, printedJob, readLabelOnScreen, reprintWithReason, wedge, windowDecodes } from '../../harness/labels';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
@@ -58,6 +59,7 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   // F2 Picker: the bin and lot labels are scanned (Code 128 and QR), the tote too; PICKED carries the tote.
   await signIn(page, 'factory', 'picker');
   await openNav(page, 'Pick');
+  await kioskShot(page, 'pick-0-jobs');
   await page.locator(`[data-job="${j.floorJobId}"]`).click();
   await page.locator('#fl-pick-go').click(); // FLOOR-KIOSK: the big colour button, tapped at the rack, opens the scan step
   await wedge(page, '#fl-bin', j.bin, ']C0', 'Tab');
@@ -74,10 +76,17 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   // F3 Verifier: the PICKED label is scanned (QR); VERIFIED carries the tote; PICKED reprints with a reason.
   await signIn(page, 'factory', 'verifier');
   await openNav(page, 'Verify');
+  await kioskShot(page, 'verify-0-list');
   await wedge(page, '#fl-tote', tote, ']Q1', 'Enter');
+  await expect(page.locator('#fl-ho-code')).toBeVisible();
+  await kioskShot(page, 'verify-1-scan-label');
   await readLabelOnScreen(page, tote, ']Q1');
-  await expect(page.locator('#ra-view')).toContainText('target 125.50 g');
+  // the weight to reach, and what the server will take either side of it
+  await expect(page.locator('#fl-vfig')).toHaveText('125.5 g');
+  await expect(page.locator('#fl-vtarget')).toHaveText('OK from 124.25 g to 126.75 g');
+  await kioskShot(page, 'verify-2-weigh');
   n = windows.length;
+  await page.locator('#kx-more-b').click(); // a reprint is the rare thing: it sits behind "More", off the weighing screen
   await page.locator('#fl-rp').click();
   await page.locator('[data-ask="reason"]').fill('PICKED label torn');
   await page.getByRole('button', { name: 'Reprint', exact: true }).last().click();
@@ -92,6 +101,8 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   // waited for here, before the VERIFIED label is counted.
   await expect.poll(() => windows.some((w) => w.includes('<title>PORTION</title>') && w.includes(`${j.jobNo}-L1`))).toBe(true);
   n = windows.length;
+  await expect(page.locator('#fl-vdone')).toBeVisible();
+  await kioskShot(page, 'verify-3-finish');
   await page.locator('#fl-vdone').click();
   const verified = await lastWindow(n);
   expect(verified).toContain('VERIFIED');
@@ -100,10 +111,17 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   // F4 Mixer: the VERIFIED label is scanned (Code 128); MIXED carries the new batch number.
   await signIn(page, 'factory', 'mixer');
   await openNav(page, 'Mix');
+  await kioskShot(page, 'mix-0-list');
   await wedge(page, '#fl-tote', tote, ']C0', 'Enter');
+  await expect(page.locator('#fl-ho-code')).toBeVisible();
+  await kioskShot(page, 'mix-1-scan-label');
   await readLabelOnScreen(page, tote);
+  await expect(page.locator('[data-step="1"]')).toBeVisible();
+  await kioskShot(page, 'mix-2-step');
   await page.locator('[data-step="1"]').click();
   await page.locator('[data-step="2"]').click();
+  await expect(page.locator('#fl-mdone')).toBeVisible();
+  await kioskShot(page, 'mix-3-finish');
   n = windows.length;
   await page.locator('#fl-mdone').click();
   // the batch is weighed off the mixer before the MIXED label prints
@@ -178,21 +196,34 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   // F8 packing: the unit label (customer) is scanned into its carton; carton labels and the packing list print.
   await signIn(page, 'factory', 'owner');
   await openNav(page, 'Packing station');
+  await expect(page.locator('#fo-pk-so')).toBeVisible();
+  await kioskView(page); // the owner, at the packing tablet
+  await expect(page.locator('#fo-pk-so')).toBeVisible();
+  await kioskShot(page, 'pack-0-list');
   await page.locator('#fo-pk-so').selectOption({ label: soNo });
   await page.getByRole('checkbox', { name: new RegExp(fgNo) }).check();
   await page.getByRole('button', { name: 'Start packing' }).click();
+  await expect(page.locator('#fo-u-t')).toBeVisible();
+  await kioskShot(page, 'pack-1-unit');
   await page.locator('#fo-u-t').fill('10'); await page.locator('#fo-u-tol').fill('0.1'); await page.locator('#fo-u-w').fill('10.05'); await page.locator('#fo-u-seal').check();
   await typedThenSigned(page, 'Record unit + print label', 'fo-u-w', 10050);
-  await expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'not in a carton' })).toBeVisible());
   const unit = sql(`select unit_code from sales.shipment_unit u join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await jobDecodes(page, (await printedJob('customer', unit)).template, unit);
+  await kioskShot(page, 'pack-2-open-carton');
   await page.getByRole('button', { name: 'Open next carton' }).click();
+  await expect(page.locator('#fo-scan-u')).toBeVisible();
+  await kioskShot(page, 'pack-3-scan-unit');
   await wedge(page, '#fo-scan-u', unit, ']Q1', 'Enter');
-  await expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible();
+  await inMore(page, () => expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible());
+  await kioskShot(page, 'pack-4-close-carton');
   await page.locator('#fo-c-w').fill('60');
   await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000);
+  await expect(page.getByRole('button', { name: /Finish packing/ })).toBeVisible();
+  await kioskShot(page, 'pack-5-finish');
   await page.getByRole('button', { name: /Finish packing/ }).click();
-  await expect(page.locator('.chip', { hasText: 'Packed' })).toBeVisible();
+  await expect(page.locator('#fo-shelf-loc')).toBeVisible();
+  await inMore(page, () => expect(page.locator('.chip', { hasText: 'Packed' }).first()).toBeVisible());
   const ship = sql(`select shipment_no from sales.shipment where sales_order_id='${so}'`);
   const carton = sql(`select carton_code from sales.shipment_carton c join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`);
   await jobDecodes(page, (await printedJob('carton', carton)).template, carton);
@@ -200,27 +231,42 @@ test('finished flow: every step prints both codes, reprints with a reason, and i
   // C28: the packed shipment goes on the despatch shelf, the shelf's bin label scanned (Code 128)
   const shelf = `DS-${ship}`.slice(0, 40);
   sql(`insert into location.bin_master (bin_id, bin_code, status) values (gen_random_uuid(), '${shelf}', 'ACTIVE') on conflict do nothing`);
+  await expect(page.locator('#fo-shelf-loc')).toBeVisible();
+  await kioskShot(page, 'pack-6-shelf');
   await wedge(page, '#fo-shelf-loc', shelf, ']C0', 'Enter');
   await expect(page.getByText(`on shelf ${shelf}`).first()).toBeVisible();
   expect(sql(`select method from sales.despatch_shelf_put p join sales.shipment s using (shipment_id) where s.sales_order_id='${so}'`)).toBe('SCAN');
+  await kioskShot(page, 'pack-7-done');
 
   // F9 logistics: the carton label is scanned; documents print; the AWB is scanned and the courier label prints.
   await openNav(page, 'Logistics station');
-  await page.locator('tr', { hasText: ship }).getByRole('button').first().click();
+  await expect(page.locator('#fo-lg-list [data-lg]', { hasText: ship })).toBeVisible();
+  await kioskShot(page, 'ship-0-list');
+  await page.locator('#fo-lg-list [data-lg]', { hasText: ship }).click();
+  await expect(page.locator('#fo-lg-cc')).toBeVisible();
+  await kioskShot(page, 'ship-1-cartons');
   await wedge(page, '#fo-lg-cc', carton, ']C0', 'Enter');
   await expect(page.locator('#ra-view')).toContainText(/1 of 1|all cartons/i);
+  await expect(page.locator('#fo-lg-docs')).toBeVisible();
+  await kioskShot(page, 'ship-2-documents');
   await page.locator('#fo-lg-docs').click();
   // invoice, packing list and challan always; e-way bill and DG declaration only when they apply. Each carries both codes of the shipment number.
   await expect.poll(() => sql(`select count(*) from platform.print_job where label_kind='dispatch_doc' and subject_ref like '${ship}:%'`)).not.toBe('0');
   for (const doc of ['INVOICE', 'PACKING_LIST', 'DELIVERY_CHALLAN']) await jobDecodes(page, (await printedJob('dispatch_doc', `${ship}:${doc}`, { code: ship })).template, ship);
   const awb = ('AWB' + Date.now()).toUpperCase();
+  await expect(page.locator('#fo-lg-awbv')).toBeVisible();
+  await kioskShot(page, 'ship-3-awb');
   if (await page.locator('#fo-lg-cr').evaluate((e) => e.tagName === 'SELECT')) await page.locator('#fo-lg-cr').selectOption(courier);
   else await page.locator('#fo-lg-cr').fill(courier);
   await wedge(page, '#fo-lg-awbv', awb, ']C0', 'Tab');
-  await page.getByRole('button', { name: /Save AWB/ }).click();
+  // a scanner's Tab on the last field saves the step by itself, and the next step is on the screen; the button is
+  // pressed only if the read was too slow to count as a scan (it used to be pressed a second time, from "More")
+  await page.locator('#fo-lg-to').waitFor({ timeout: 5000 }).catch(() => page.getByRole('button', { name: /Save AWB/ }).click());
   await jobDecodes(page, (await printedJob('courier', awb)).template, awb);
 
   // F10 handover: SHIPPED prints with both codes of the AWB, and reprints with a reason.
+  await expect(page.locator('#fo-lg-to')).toBeVisible();
+  await kioskShot(page, 'ship-4-hand-over');
   await page.locator('#fo-lg-to').fill('Ravi (courier)');
   await page.getByRole('button', { name: 'Handed over', exact: true }).click();
   const shipped = await printedJob('shipped', awb);

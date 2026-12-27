@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { must } from '../../harness/chain';
 import { factoryCall, openNav, signIn, sql, uniq } from '../../harness/walk';
-import { pickLine } from '../../harness/kiosk';
+import { pickLine, kioskShot } from '../../harness/kiosk';
 
 const letters = () => Array.from({ length: 7 }, () => String.fromCharCode(65 + Math.floor(Math.random() * 26))).join('');
 const shot = async (page: Page, name: string) => {
@@ -64,6 +64,7 @@ test('FLOOR-LOT-STOP-1: a wrong lot stops the line; the picker cannot resume it;
   await expect(page.locator('#ra-view')).toContainText('Wrong material');
   await expect(page.locator('#ra-view')).toContainText(wrong.barcode);
   await expect(page.locator('#ra-view')).toContainText('Call a supervisor.');
+  await kioskShot(page, 'line-stopped');
   await expect(page.locator('#fl-tick')).toHaveCount(0);
   await shot(page, '01-wrong-lot-line-stopped-picker');
   // the stop is server-side: the right lot is refused too, by the route itself
