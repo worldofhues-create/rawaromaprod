@@ -129,3 +129,11 @@ html.ra-kiosk .kx .kx-col.dark{border-color:rgba(255,255,255,.7)}
 .kx-more-h{font:700 14px/1 var(--kx-font);letter-spacing:.12em;text-transform:uppercase;color:var(--kx-dim)}
 .kx-list{display:flex;flex-direction:column;gap:14px;text-align:left;font-size:16px;font-weight:400}
 .kx-list #fl-find .fld{min-height:64px!important;font-size:24px!important}
+/* A phone: Back, language, read aloud and Help on one row; where the worker is ("Item 2 of 6", the batch) on
+ * its own row under them, so a long batch number never runs under a button. */
+.kx-count{text-align:center;overflow-wrap:anywhere;max-width:100%}
+@media (max-width:700px){.kx-bar{flex-wrap:wrap}.kx-bar .kx-at{order:9;flex:1 1 100%}.kx-bar #kx-lang{margin-left:auto}.kx-bar .kx-b:first-child#kx-lang{margin-left:auto}}
+/* The time choices sit on one row (two rows on a phone), never one orphan under three. */
+.kx #fl-bl-picks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.kx #fl-bl-picks > *{min-width:0;padding-left:4px;padding-right:4px}
+@media (max-width:420px){.kx-bar{gap:8px}.kx-bar #kx-back span{display:none}.kx #fl-bl-picks{grid-template-columns:repeat(2,minmax(0,1fr))}}

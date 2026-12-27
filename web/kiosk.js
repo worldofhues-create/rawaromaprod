@@ -291,7 +291,7 @@
     if (o.dots && o.dots.n > 1) { for (var i = 0; i < o.dots.n; i++) dots += '<i class="' + (i < o.dots.at ? 'done' : i === o.dots.at ? 'on' : '') + '"></i>'; dots = '<div class="kx-dots" aria-hidden="true">' + dots + '</div>'; }
     V.innerHTML = '<div class="kx" lang="' + lang + '" data-kx-lang="' + lang + '">' +
       '<div class="kx-bar">' +
-        (o.back ? '<button type="button" class="kx-b" id="kx-back">' + ICON.back + '<span>' + esc(t('back')) + '</span></button>' : '') +
+        (o.back ? '<button type="button" class="kx-b" id="kx-back" aria-label="' + esc(t('back')) + '">' + ICON.back + '<span>' + esc(t('back')) + '</span></button>' : '') +
         '<div class="kx-at">' + (o.count ? '<div class="kx-count" id="kx-count">' + esc(o.count) + '</div>' : '') + dots + '</div>' +
         '<button type="button" class="kx-b" id="kx-lang" lang="' + (lang === 'hi' ? 'en' : 'hi') + '">' + esc(t('lang')) + '</button>' +
         (canSpeak() ? '<button type="button" class="kx-b" id="kx-speak" aria-label="' + esc(t('speak')) + '">' + ICON.speak + '</button>' : '') +
