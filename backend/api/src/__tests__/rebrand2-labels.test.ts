@@ -146,7 +146,7 @@ test('A4 documents: logo top left, name and number top right, one Lab Silver lin
   assert.ok(text.includes('CTN-16')); assert.ok(text.includes('Lots without COA')); assert.ok(!text.some((s: string) => s.endsWith('…')));
   assert.equal(el(t, 'logo').x, 14); assert.equal(el(t, 'logo').v, 'ripple');
   assert.equal(t.elements.filter((e: any) => e.t === 'line').map((e: any) => e.c).join(), '#C9CCD1');
-  assert.ok(text.includes('Page 1 of 1') && text.includes('Research-led Aroma Works · 2, Shrinagar Main, Indore, Madhya Pradesh 452018') && text.includes('+91 86299 12883 · hello@rawaromaworks.com · rawaromaworks.com'));
+  assert.ok(text.includes('Page 1 of 1') && text.includes('Research-led Aroma Works · 2, Shrinagar Main, Indore, Madhya Pradesh 452018') && text.includes('+91 88270 55872 · hello@rawaromaworks.com · rawaromaworks.com'));
   assert.equal(el(t, 'qr').d, 'SHP-SO1234'); assert.equal(el(t, 'code128').d, 'SHP-SO1234');
   for (const e of t.elements) assert.ok(e.x + e.w <= 210.01 && e.y + e.h <= 297.01);
 });

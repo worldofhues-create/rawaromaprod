@@ -61,7 +61,7 @@ test('other document types keep the plain record under the letterhead', () => {
 });
 
 test('the foot carries the owner\'s phone, mailbox, site and address; one active company\'s own address comes first', () => {
-  assert.match(F.render(row('COA'), null), /\+91 86299 12883/);
+  assert.match(F.render(row('COA'), null), /\+91 88270 55872/);
   const noAddr = F.render(row('COA'), null);
   for (const x of ['2, Shrinagar Main, Indore, Madhya Pradesh 452018', 'hello@rawaromaworks.com', 'rawaromaworks.com', 'Research-led Aroma Works']) assert.ok(noAddr.includes(`<div>${x}</div>`), x); // owner, 23 Dec 2026
   assert.doesNotMatch(noAddr, /rawaromachem|Shri Nagar|99810/i);

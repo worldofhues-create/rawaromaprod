@@ -20,7 +20,7 @@
     honey: '#A6692B' /* Burnt Honey: the grade number, and nothing else */ };
   var FONT = { text: 'Manrope, system-ui, sans-serif', code: 'JetBrains Mono, ui-monospace, monospace' };
   /** The company's details, settled by the owner on 22 and 23 Dec 2026. Nothing prints any other mailbox, site or address. */
-  var HOUSE = { name: 'Research-led Aroma Works', phone: '+91 86299 12883', email: 'hello@rawaromaworks.com', web: 'rawaromaworks.com',
+  var HOUSE = { name: 'Research-led Aroma Works', phone: '+91 88270 55872', email: 'hello@rawaromaworks.com', web: 'rawaromaworks.com',
     address: '2, Shrinagar Main, Indore, Madhya Pradesh 452018' };
 
   /* The narrowest logo whose AROMA WORKS line is still readable on a 203 dpi head: at 18 mm its capitals
