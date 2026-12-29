@@ -265,7 +265,30 @@ export function readImportFile(bytes: Buffer): ImportFile {
 
 /* ── xlsx out ─────────────────────────────────────────────────────────────────────────────── */
 
-export interface WorkbookSheet { readonly name: string; readonly rows: readonly (readonly string[])[] }
+export interface WorkbookSheet {
+  readonly name: string;
+  readonly rows: readonly (readonly string[])[];
+  /** Cells painted a colour. The text on them is dark or light, whichever reads, and they carry a
+   *  border, so a white family does not vanish into the page. */
+  readonly fills?: readonly WorkbookFill[];
+  /** Columns whose cells are chosen from a list held on another sheet. */
+  readonly lists?: readonly WorkbookList[];
+}
+/** One painted cell: `row` and `col` count from 0 (row 0 is the header). `hex` is "#RRGGBB". */
+export interface WorkbookFill { readonly row: number; readonly col: number; readonly hex: string }
+/**
+ * A drop-down on `rows` cells under the header of column `col`. The choices are the `count` cells under
+ * the header of column `from.col` on the sheet `from.sheet`: a RANGE, because a list written into the
+ * rule itself stops at 255 characters. A value that is not in the list is a warning a person can pass,
+ * not a wall: a bare code typed or pasted is also read on the way back in.
+ */
+export interface WorkbookList {
+  readonly col: number;
+  readonly rows: number;
+  readonly from: { readonly sheet: string; readonly col: number; readonly count: number };
+  readonly title: string;
+  readonly prompt: string;
+}
 
 /* XML 1.0 cannot carry most control characters, escaped or not; a workbook holding one does not
    open. They are dropped, tab and newline kept. */
@@ -277,7 +300,38 @@ const colName = (i: number): string => {
   while (n > 0) { const r = (n - 1) % 26; out = String.fromCharCode(65 + r) + out; n = Math.floor((n - 1) / 26); }
   return out;
 };
-function sheetXml(sheet: WorkbookSheet): string {
+const HEX = /^#[0-9A-Fa-f]{6}$/;
+/** Dark text on a light colour, light on a dark one (sRGB luminance; either side of the cut reads at 4.5:1). */
+function darkTextOn(hex: string): boolean {
+  const [r, g, b] = [1, 3, 5].map((i) => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179;
+}
+/** The colours a workbook uses, in the order they are first met: colour n is cell style n + 2. */
+function fillColours(sheets: readonly WorkbookSheet[]): string[] {
+  return [...new Set(sheets.flatMap((s) => (s.fills ?? []).map((f) => f.hex.toUpperCase())).filter((h) => HEX.test(h)))];
+}
+/* Excel's own caps on the note a drop-down shows: 32 characters of title, 255 of text. */
+function listsXml(lists: readonly WorkbookList[]): string {
+  const usable = lists.filter((l) => l.from.count > 0 && l.rows > 0);
+  if (!usable.length) return '';
+  return `<dataValidations count="${usable.length}">` + usable.map((l) => {
+    const at = colName(l.col), src = colName(l.from.col), title = xml(l.title.slice(0, 32));
+    return `<dataValidation type="list" errorStyle="warning" allowBlank="1" showInputMessage="1" showErrorMessage="1"`
+      + ` errorTitle="${title}" error="This is not in the list. Choose one from the list."`
+      + ` promptTitle="${title}" prompt="${xml(l.prompt.slice(0, 255))}" sqref="${at}2:${at}${l.rows + 1}">`
+      + `<formula1>${xml(`'${sheetName(l.from.sheet).replace(/'/g, "''")}'!$${src}$2:$${src}$${l.from.count + 1}`)}</formula1></dataValidation>`;
+  }).join('') + '</dataValidations>';
+}
+function sheetXml(sheet: WorkbookSheet, colours: readonly string[]): string {
+  const painted = new Map((sheet.fills ?? []).map((f) => [`${f.row}|${f.col}`, colours.indexOf(f.hex.toUpperCase())]));
+  const styleOf = (row: number, col: number): string => {
+    if (row === 0) return ' s="1"';
+    const colour = painted.get(`${row}|${col}`) ?? -1;
+    return colour < 0 ? '' : ` s="${colour + 2}"`;
+  };
   const width = Math.max(1, ...sheet.rows.map((r) => r.length));
   const cols = Array.from({ length: width }, (_, i) => {
     const longest = Math.max(0, ...sheet.rows.map((r) => (r[i] ?? '').length));
@@ -285,14 +339,34 @@ function sheetXml(sheet: WorkbookSheet): string {
   }).join('');
   const rows = sheet.rows.map((r, n) => {
     const cells = r.map((c, i) => (c === '' ? '' :
-      `<c r="${colName(i)}${n + 1}" t="inlineStr"${n === 0 ? ' s="1"' : ''}><is><t xml:space="preserve">${xml(guard(c))}</t></is></c>`)).join('');
+      `<c r="${colName(i)}${n + 1}" t="inlineStr"${styleOf(n, i)}><is><t xml:space="preserve">${xml(guard(c))}</t></is></c>`)).join('');
     return `<row r="${n + 1}">${cells}</row>`;
   }).join('');
   return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>`
-    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${cols}</cols><sheetData>${rows}</sheetData></worksheet>`;
+    + `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols>${cols}</cols><sheetData>${rows}</sheetData>${listsXml(sheet.lists ?? [])}</worksheet>`;
 }
 /* Sheet names: at most 31 characters and none of : \ / ? * [ ]. */
 const sheetName = (s: string): string => s.replace(/[:\\/?*[\]]/g, ' ').slice(0, 31) || 'Sheet';
+
+/** styles.xml. A workbook with no painted cell gets the two styles it always had, byte for byte. */
+function stylesXml(head: string, main: string, colours: readonly string[]): string {
+  const n = colours.length;
+  const side = (tag: string) => `<${tag} style="thin"><color rgb="FF8A8A8A"/></${tag}>`;
+  return `${head}<styleSheet xmlns="${main}"><fonts count="${n ? 4 : 2}"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font>`
+    + (n ? `<font><b/><sz val="11"/><color rgb="FF111111"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>` : '')
+    + `</fonts>`
+    + `<fills count="${2 + n}"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>`
+    + colours.map((c) => `<fill><patternFill patternType="solid"><fgColor rgb="FF${c.slice(1)}"/><bgColor indexed="64"/></patternFill></fill>`).join('')
+    + `</fills>`
+    + `<borders count="${n ? 2 : 1}"><border><left/><right/><top/><bottom/><diagonal/></border>`
+    + (n ? `<border>${side('left')}${side('right')}${side('top')}${side('bottom')}<diagonal/></border>` : '')
+    + `</borders>`
+    + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
+    + `<cellXfs count="${2 + n}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>`
+    + colours.map((c, i) => `<xf numFmtId="0" fontId="${darkTextOn(c) ? 2 : 3}" fillId="${i + 2}" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>`).join('')
+    + `</cellXfs>`
+    + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+}
 
 /** The sheets as one .xlsx. The first row of each sheet is bold. Every cell is guarded text. */
 export function writeWorkbook(sheets: readonly WorkbookSheet[]): Buffer {
@@ -300,6 +374,7 @@ export function writeWorkbook(sheets: readonly WorkbookSheet[]): Buffer {
   const main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
   const rel = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
   const pkg = 'http://schemas.openxmlformats.org/package/2006';
+  const colours = fillColours(sheets);
   const files: [string, string][] = [
     ['[Content_Types].xml', `${head}<Types xmlns="${pkg}/content-types">`
       + `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`
@@ -315,13 +390,8 @@ export function writeWorkbook(sheets: readonly WorkbookSheet[]): Buffer {
     ['xl/_rels/workbook.xml.rels', `${head}<Relationships xmlns="${pkg}/relationships">`
       + sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')
       + `<Relationship Id="rId${sheets.length + 1}" Type="${rel}/styles" Target="styles.xml"/></Relationships>`],
-    ['xl/styles.xml', `${head}<styleSheet xmlns="${main}"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>`
-      + `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>`
-      + `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>`
-      + `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>`
-      + `<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>`
-      + `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
-    ...sheets.map((s, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s)]),
+    ['xl/styles.xml', stylesXml(head, main, colours)],
+    ...sheets.map((s, i): [string, string] => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(s, colours)]),
   ];
   return zip(files);
 }

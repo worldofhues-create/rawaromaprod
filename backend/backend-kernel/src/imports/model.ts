@@ -55,6 +55,8 @@ export interface ImportKindSpec {
   /** A TRADE SECRET kind (a formula). Its rows' cells are never kept on the job, and every word the
    *  kind writes about a row must name no ingredient and no quantity (the formula rule). */
   readonly secret?: boolean;
+  /** What the panel says about the template, when it is not the plain Instructions sheet and example row. */
+  readonly templateNote?: string;
 }
 
 /** What becomes of a row. `refuse` is the only one that blocks a commit. */

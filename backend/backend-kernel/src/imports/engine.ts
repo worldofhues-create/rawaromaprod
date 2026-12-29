@@ -32,7 +32,7 @@ import {
   countImportRows, importCommitRefusal, isImportMode,
   type ImportCounts, type ImportKindSpec, type ImportMode, type ImportOutcome, type ImportRowPlan,
 } from './model.js';
-import { readImportFile } from './sheet.js';
+import { readImportFile, writeWorkbook, type WorkbookSheet } from './sheet.js';
 import { readImportTable, type ImportTableRow } from './table.js';
 import { EXAMPLE_ROW_PROBLEM, filledCsv, filledXlsx, isExampleRow, problemsCsv, problemsXlsx, templateCsv, templateXlsx } from './template.js';
 
@@ -62,6 +62,12 @@ export interface ImportKindHandler<I = unknown> {
    * that does not define this has no export at all: the formulas kind never does.
    */
   exportRows?(ctx: ImportContext): Promise<Record<string, string>[]>;
+  /**
+   * VAULT-SHEET: the Excel template built from what is on file at the moment of the download (lists to
+   * choose from, reference sheets). The FIRST sheet that is not "Instructions" is the one read back. A
+   * kind that does not define this keeps the plain template, byte for byte; a CSV is always the plain one.
+   */
+  templateSheets?(ctx: ImportContext): Promise<WorkbookSheet[]>;
 }
 
 export interface ImportJobView {
@@ -99,7 +105,7 @@ export interface ImportJobResult {
 }
 export interface ImportDownload { fileName: string; mime: string; base64: string }
 
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+export const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 const CSV_MIME = 'text/csv; charset=utf-8';
 
 /**
@@ -167,6 +173,13 @@ export class ImportEngine {
     return format === 'csv'
       ? { fileName: `${spec.kind}-template.csv`, mime: CSV_MIME, base64: templateCsv(spec).toString('base64') }
       : { fileName: `${spec.kind}-template.xlsx`, mime: XLSX_MIME, base64: templateXlsx(spec).toString('base64') };
+  }
+
+  /** The template a person downloads: the kind's live workbook when it has one, else `template` above. */
+  async templateFor(kind: string, format: string, ctx: ImportContext): Promise<ImportDownload> {
+    const h = this.handler(kind, ctx.principal);
+    if (format === 'csv' || !h.templateSheets) return this.template(kind, format, ctx.principal);
+    return { fileName: `${h.spec.kind}-template.xlsx`, mime: XLSX_MIME, base64: writeWorkbook(await h.templateSheets(ctx)).toString('base64') };
   }
 
   /** The kind's own sheet filled with what is on file. Same permission as the kind; every cell guarded. */
