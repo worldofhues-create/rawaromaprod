@@ -157,6 +157,7 @@ test('Pick -> Verify -> Mix by three people: FEFO and wrong-scan refusals, toler
   await page.locator('#fl-wtick').click();
   // STK-27: a typed weight waits for a second person; the admin signs it (Devices, Typed weights), then the verifier presses again.
   await expect(page.locator('#fl-wsrc')).toContainText('waiting for a verifier or supervisor to sign it');
+  await kioskShot(page, 'verify-3-waiting'); // FLOOR-FAULTS: that line is on the screen whole, not behind Save weight
   await signTypedOnScreen(127000);
   await page.locator('#fl-wtick').click();
   await expect(page.locator('#fl-err')).toContainText('127 g: OK from 124.25 g to 126.75 g. Outside tolerance.');

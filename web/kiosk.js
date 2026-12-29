@@ -49,7 +49,7 @@
       hPickBottle: 'Point the scanner at the label on the bottle. Take only the bottle from this rack.',
       hPickTote: 'Put every bottle in one tote. Scan the label on the tote.',
       verifyWeigh: 'Put it on the scale', readScale: 'Read the scale', saveWeight: 'Save weight', weight: 'Weight', verifyDone: 'All weighed. Finish.', verifyFinish: 'Finish',
-      leftover: 'Leftover back to stock', hVerify: 'Put only this item on the scale. Tap Read the scale. Then tap Save weight.',
+      leftover: 'Leftover back to stock', hVerify: 'Put only this item on the scale. Tap Read the scale. Then tap Save weight. If you type the weight, a verifier or supervisor who did not type it signs it on Floor devices, under Typed weights.',
       mixDo: 'Do this step', mixDone: 'All steps done', mixFinish: 'Weigh the batch', showName: 'Show the name', hMix: 'Do what the step says. Then tap Done.', step: 'Step {a} of {b}',
       scanPrev: 'Scan the label', hPrev: 'Scan the label on the tote that came to you.',
       blendBatch: 'Scan the batch label', blendMachine: 'Scan the machine', blendClean: 'Is the machine clean?', blendTime: 'How much time?',
@@ -60,7 +60,7 @@
       hBlendTime: 'Choose the minutes. Tap plus or minus to change. Then tap Start.', hBlendRun: 'Turn the machine to the speed on the screen. The screen tells you when to slow it and when to stop.',
       lineStop: 'LINE STOPPED', lineNeeds: 'The line needs', stoppedBy: 'Stopped by', putBack: 'Put it back. Call the supervisor.',
       rackPut: 'Put the batch on the rack', scanBatch: 'Scan the batch', scanRack: 'Scan the rack',
-      srcTyped: 'typed', srcScale: 'from scale · stable', srcWait: 'typed · waiting for a verifier or supervisor to sign it (Floor devices, Typed weights)',
+      srcTyped: 'typed', srcScale: 'from scale · stable', srcWait: 'typed · waiting for a verifier or supervisor to sign it',
       askSign: 'Ask a verifier or supervisor who did not type it to sign this weight. Then tap Save weight again.',
       noScale: 'No stable reading from the scale in the last minute.', typeNumber: 'Type the weight as a number, like 125.5.',
       labelOk: 'Label checked', inMachine: 'In {x}', illustration: 'Illustration', more: 'More', reprint: 'Reprint', weighed: 'Weighed', open: 'Open', later: 'Later', heldSup: 'held for a supervisor',
@@ -81,7 +81,7 @@
       hPickBottle: 'स्कैनर बोतल के लेबल पर रखो। इसी रैक की बोतल लो।',
       hPickTote: 'सारी बोतलें एक टोट में रखो। टोट का लेबल स्कैन करो।',
       verifyWeigh: 'इसे तराज़ू पर रखो', readScale: 'वज़न पढ़ो', saveWeight: 'वज़न सेव करो', weight: 'वज़न', verifyDone: 'सब तौल लिया। पूरा करो।', verifyFinish: 'पूरा करो',
-      leftover: 'बचा हुआ माल वापस रखो', hVerify: 'सिर्फ़ यही सामान तराज़ू पर रखो। वज़न पढ़ो दबाओ। फिर वज़न सेव करो दबाओ।',
+      leftover: 'बचा हुआ माल वापस रखो', hVerify: 'सिर्फ़ यही सामान तराज़ू पर रखो। वज़न पढ़ो दबाओ। फिर वज़न सेव करो दबाओ। हाथ से लिखा वज़न दूसरा आदमी साइन करेगा: Floor devices में, Typed weights के नीचे।',
       mixDo: 'यह काम करो', mixDone: 'सब काम हो गए', mixFinish: 'बैच तौलो', showName: 'नाम दिखाओ', hMix: 'जो लिखा है वह करो। फिर हो गया दबाओ।', step: 'काम {b} में से {a}',
       scanPrev: 'लेबल स्कैन करो', hPrev: 'जो टोट आपके पास आया, उसका लेबल स्कैन करो।',
       blendBatch: 'बैच का लेबल स्कैन करो', blendMachine: 'मशीन स्कैन करो', blendClean: 'मशीन साफ़ है?', blendTime: 'कितना समय?',
@@ -200,7 +200,7 @@
     // the older station screens (Packing, Dispatch): their buttons, labels and what they say back
     'Sealed / capped / tamper seal': 'सील और ढक्कन लग गया', 'Order without a number': 'बिना नंबर का ऑर्डर',
     'Start packing': 'पैकिंग शुरू करो', 'Record unit + print label': 'यूनिट दर्ज करो, लेबल छापो', 'Add to carton': 'कार्टन में डालो', 'Weigh + close carton': 'कार्टन तौलो और बंद करो',
-    'Open next carton': 'अगला कार्टन खोलो', 'Finish packing: print carton labels + packing list': 'पैकिंग पूरी करो: कार्टन के लेबल और सूची छापो',
+    'Open next carton': 'अगला कार्टन खोलो', 'Finish packing': 'पैकिंग पूरी करो', 'Prints the carton labels and the packing list.': 'कार्टन के लेबल और पैकिंग सूची छपेगी।',
     'Put on the despatch shelf': 'डिस्पैच शेल्फ़ पर रखो', 'Move on the shelf': 'शेल्फ़ पर जगह बदलो', 'Check carton': 'कार्टन जाँचो', 'Generate + print documents': 'काग़ज़ बनाओ और छापो',
     'Save AWB + print courier label': 'पर्ची नंबर सेव करो, कूरियर लेबल छापो', 'Handed over': 'सौंप दिया', 'Work on it': 'इस पर काम करो', 'Open': 'खोलो', 'Read scale': 'वज़न पढ़ो',
     'Courier did not come': 'कूरियर नहीं आया', 'Carton damaged': 'कार्टन टूटा है', 'Address does not match': 'पता नहीं मिलता', 'Release hold': 'रोक हटाओ',
@@ -600,7 +600,7 @@
   function frame(V, o) {
     // Every step is the one step (stage, below): the old strip-and-cards frame is gone. `dots` are the small
     // steps inside an item, drawn as the top line's progress; the main button is found in the body (auto).
-    return stage(V, { room: o.room, tint: o.tint, foot: o.foot, photo: o.photo, count: o.count, progress: o.dots && o.dots.n > 1 ? { a: o.dots.at + 1, b: o.dots.n } : null, say: o.say, sub: o.sub, body: o.body,
+    return stage(V, { room: o.room, tint: o.tint, foot: o.foot, photo: o.photo, count: o.count, code: o.code, progress: o.dots && o.dots.n > 1 ? { a: o.dots.at + 1, b: o.dots.n } : null, say: o.say, sub: o.sub, body: o.body,
       help: o.help, more: o.more, back: o.back, redraw: o.redraw, spoken: o.spoken, alarm: o.alarm, list: o.list });
   }
 

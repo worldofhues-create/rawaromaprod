@@ -2612,13 +2612,13 @@
       var active = v.sortKey === c; var arrow = active ? (v.sortDir === 'asc' ? ' ▲' : ' ▼') : '';
       return '<th data-sort="' + c + '" title="Sort by ' + label(c) + '"' + (active ? ' class="on"' : '') + '>' + label(c) + arrow + '</th>';
     }).join('') +
-      (hasActions ? '<th class="r">Actions</th>' : '');
+      (hasActions ? '<th class="r ra-actc">Actions</th>' : '');
     // Row click drills into an inline row-expansion, not a modal (PORTING_GUIDE.md "Drawer / inline
     // detail" — the tr itself is the trigger, kept keyboard-operable with tabindex + Enter/Space
     // since it's not a native button; aria-expanded reflects open/closed state for AT).
     var clickable = !!DETAIL[item[3]];
     var body = shown.map(function (r) { var k = clickable ? ('rd' + (_actSeq++)) : ''; if (clickable) _acts[k] = { detail: true, r: r }; var rid = guessId(r), rref = window.RaRoutes ? RaRoutes.refOf(r) : ''; return '<tr' + (rid ? ' data-rid="' + escHtml(rid) + '"' : '') + (rref ? ' data-ref="' + escHtml(rref) + '"' : '') + (clickable ? ' id="' + k + '" data-k="' + k + '" class="ra-drow" style="cursor:pointer" tabindex="0" aria-expanded="false"' : '') + '>' + cols.map(function (c) { return '<td>' + fmt(c, r[c], r) + '</td>'; }).join('') +
-      (hasActions ? '<td class="r">' + rowActionsCell(item[3], r) + '</td>' : '') + '</tr>'; }).join('');
+      (hasActions ? '<td class="r ra-actc"><div class="ra-acts">' + rowActionsCell(item[3], r) + '</div></td>' : '') + '</tr>'; }).join('');
     // WS1: "Load more" pages past the first 100 rows (cursor lives on the view). Hidden while a
     // search term is active — search runs its own whole-table server pass (searchServer).
     var more = (v.cursor && !q) ? '<div class="tfoot" style="justify-content:center"><button id="ra-more" class="btn sm">Load more</button></div>' : '';

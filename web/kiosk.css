@@ -257,7 +257,9 @@ html.kx-on body > .toast.kx-old{display:none!important}
 .kx.ks .ks-i:focus-visible,.kx.ks .ks-go:focus-visible,.kx.ks .ks-quiet:focus-visible{outline:3px solid var(--ks-ink);outline-offset:3px}
 .kx.ks .ks-go:focus-visible{outline-color:var(--ks-silver);outline-offset:-7px}
 .ks-prog{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:8px;padding:0 10px;color:var(--ks-grey)}
-.kx.ks .kx-count,.kx.ks .ks-code{font:500 var(--ks-m)/1.2 var(--kx-font);color:var(--ks-grey);letter-spacing:0;text-transform:none;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kx.ks .kx-count,.kx.ks .ks-code{font:500 var(--ks-m)/1.2 var(--kx-font);color:var(--ks-grey);letter-spacing:0;text-transform:none;text-align:left;overflow-wrap:anywhere}
+/* FLOOR-FAULTS: a number at the top (a job, a shipment, its order) is what the paper is checked against, so it is never cut
+ * to "ORDER-…": a long one takes a second line. */
 .kx.ks .ks-code{font-family:var(--rl-font-mono,"JetBrains Mono",ui-monospace,monospace)}
 .ks-bar{display:block;height:4px;background:var(--ks-mist);max-width:260px}
 .ks-bar b{display:block;height:100%;background:var(--ks-ink)}
@@ -336,8 +338,8 @@ html.kx-on body > .toast.kx-old{display:none!important}
 .kx.ks.tall .ks-pane{padding-top:4px}
 .kx.ks.tall .ks-top{min-height:64px;margin-bottom:6px;gap:0;flex-wrap:wrap;justify-content:space-between}
 /* a phone has no room for the progress beside five buttons: it takes a line of its own, so it is never cut */
-.kx.ks.tall .ks-prog{order:9;flex:1 0 100%;padding:0 18px;flex-direction:row;align-items:center;gap:12px}
-.kx.ks.tall .ks-prog .ks-bar{flex:1 1 auto}
+.kx.ks.tall .ks-prog{order:9;flex:1 0 100%;padding:0 18px;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.kx.ks.tall .ks-prog .ks-bar{flex:1 1 40px}
 .kx.ks.tall .ks-top > .ks-i:first-child{margin-right:auto}
 .kx.ks.tall .ks-logo{left:16px;top:14px;width:56px}
 .kx.ks.tall .kx-main{margin-top:10px;gap:8px}
@@ -479,7 +481,7 @@ html.ra-kx.kx2 #app,html.ra-kx.kx2 .main,html.ra-kx.kx2 .content,html.ra-kx.kx2 
 .kx.ks.tall:has(.kx-cells){grid-template-rows:24% minmax(0,1fr)}
 /* on the red screen every word is white (who stopped the line, and when, was dark red on red) */
 .kx.ks .kx-bad .kx-sub,.kx.ks .kx-bad .ks-onred,.kx.ks .kx-bad .ks-onred b{color:#fff}
-/* the bottom button: its words centred, and wrapped when they are long (Finish packing: print carton labels + packing list) */
+/* the bottom button: its words centred, and wrapped when they are long (a carton to scan, a label to print) */
 .kx.ks .ks-foot .ks-go{display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;line-height:1.15;height:auto;min-height:96px!important;padding:10px 24px}
 .kx.ks .ks-foot .ks-go.btn{width:100%!important}
 /* a tile: its code, and under it what is known about it */
@@ -517,3 +519,13 @@ html.kx2 .ra-sel .ra-sel-o[aria-selected="true"]{color:#000B1A;font-weight:800}
 .kx.ks .kx-col.pale{box-shadow:inset 0 0 0 3px #8A94A3}
 /* the language button is a word, not an icon: as wide as its word, so "English" keeps inside the margin */
 .kx.ks #kx-lang{width:auto;min-width:64px;padding:0 18px;border-radius:32px}
+/* FLOOR-FAULTS: a typed weight that waits for a signature says so under the figure, and says what to do next. Those two
+ * lines were pushed behind Save weight, so the worker saw a button that did nothing. While they are there the two big
+ * figures give up the room; they are still the largest thing on the screen. */
+.kx.ks .kx-main:has(#fl-wsrc:not(:empty)) .ks-fig,.kx.ks .kx-main:has(#fl-err:not(:empty)) .ks-fig,
+.kx.ks .kx-main:has(#fl-wsrc:not(:empty)) .ks-entry input.kx-in,.kx.ks .kx-main:has(#fl-err:not(:empty)) .ks-entry input.kx-in{font-size:clamp(40px,4.4vw,64px)!important}
+/* On a phone the room gives up height for them as well, and the level steps aside (the word and the red figure say it).
+ * On a phone smaller still, the step scrolls to them: the only time a step may, rather than hide them. */
+.kx.ks.tall:has(#fl-wsrc:not(:empty)),.kx.ks.tall:has(#fl-err:not(:empty)){grid-template-rows:19% minmax(0,1fr)}
+.kx.ks.tall .kx-main:has(#fl-wsrc:not(:empty)) .ks-level,.kx.ks.tall .kx-main:has(#fl-err:not(:empty)) .ks-level{display:none}
+.kx.ks.tall .kx-main:has(#fl-wsrc:not(:empty)),.kx.ks.tall .kx-main:has(#fl-err:not(:empty)){overflow-y:auto}

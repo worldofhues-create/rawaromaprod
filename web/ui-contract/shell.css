@@ -111,6 +111,13 @@
 .stat .l .ic,.stat .l svg{width:12px;height:12px}
 thead th[data-sort]{cursor:pointer;user-select:none}
 #ra-results tbody td{white-space:nowrap}
+/* FLOOR-FAULTS: what a person can do with a row is never past the right edge. On a desk or a laptop the actions stand still at
+   the right and the figures scroll under them; a row with many actions takes a second line instead of more width. A phone is
+   too narrow to keep them beside the row's number, so there the list still scrolls sideways. */
+@media (min-width:900px){
+  #ra-results .ra-actc{position:sticky;right:0;z-index:1;background:color-mix(in srgb,var(--panel) 85%,var(--bg));box-shadow:-10px 0 12px -12px rgba(20,20,19,.35)}
+  #ra-results .ra-acts{display:flex;flex-wrap:wrap;justify-content:flex-end;width:max-content;max-width:330px;margin-left:auto}
+}
 thead th.on{color:var(--ink)}
 .fld::placeholder{color:var(--ink-3)}
 .chip .dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:0 0 auto}

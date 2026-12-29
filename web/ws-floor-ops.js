@@ -541,7 +541,7 @@
     var scanForm = !(packing && open) ? '' : '<form id="fo-scan">' + fld('fo-scan-u', T('Scan unit label') + ' · ' + open.cartonCode, 'data-scan autocomplete="off"') + btn('', escHtml(T('Add to carton')), main('scan'), ' type="submit" data-net') + '</form>';
     var closeForm = !(packing && open) ? '' : '<form id="fo-close">' + weightField('fo-c-w', 'Carton gross weight') + btn('', escHtml(T('Weigh + close carton')), main('close'), ' type="submit" data-net') + '</form>';
     var openBtn = !(packing && !open) ? '' : btn('fo-open', escHtml(T('Open next carton')), main('open'), ' data-net');
-    var finishBtn = !packing ? '' : btn('fo-finish', escHtml(T('Finish packing: print carton labels + packing list')), main('finish'), ' data-net');
+    var finishBtn = !packing ? '' : btn('fo-finish', escHtml(T('Finish packing')), main('finish'), ' data-net');
     // C28: packed -> the ready-for-despatch shelf. Logistics picks it up from there and checks no carton until it is.
     var shelfForm = !shelfable ? '' : '<form id="fo-shelf">' + fld('fo-shelf-loc', T(s.shelf ? 'Moved it? Scan the new shelf location' : 'Scan the shelf location label'), 'data-scan autocomplete="off"') +
       '<label id="fo-shelf-why-l" hidden><span class="t-cap">' + escHtml(T('The label could not be scanned: why?')) + '</span><input id="fo-shelf-why" class="fld"></label>' + btn('', escHtml(T(s.shelf ? 'Move on the shelf' : 'Put on the despatch shelf')), 'p', ' type="submit" data-net') + '</form>';
@@ -552,8 +552,8 @@
     var ORDER = ['unit', 'open', 'scan', 'close', 'finish', 'shelf'];
     var rest = ['unit', 'open', 'scan', 'close', 'finish'].filter(function (k) { return k !== step && parts[k]; }).map(function (k) { return '<div class="card kx-form">' + parts[k] + '</div>'; }).join('');
     var draw = function () { viewShipment(item, V); };
-    K.frame(V, { room: 'pack', count: s.shipmentNo + ' · ' + (s.soNumber || 'Order without a number'), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(step === 'done' ? 'shelf' : step)) },
-      say: step === 'done' ? T(shipWord(s.status)) : K.t(SAY[step]), sub: step === 'shelf' || step === 'done' ? (s.shelf ? T('on shelf ' + s.shelf.location) : '') : step === 'scan' ? T('scan units into ' + open.cartonCode) : '',
+    K.frame(V, { room: 'pack', count: s.shipmentNo, code: s.soNumber || T('Order without a number'), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(step === 'done' ? 'shelf' : step)) },
+      say: step === 'done' ? T(shipWord(s.status)) : K.t(SAY[step]), sub: step === 'shelf' || step === 'done' ? (s.shelf ? T('on shelf ' + s.shelf.location) : '') : step === 'scan' ? T('scan units into ' + open.cartonCode) : step === 'finish' ? T('Prints the carton labels and the packing list.') : '',
       help: K.t(HELP[step]), back: function () { FV.shipmentId = null; FV.pkStep = null; viewPacking(item, V); }, redraw: draw,
       body: '<div class="kx-form" id="fo-step" data-step="' + step + '">' + parts[step] + (step === 'unit' ? '' : another) + '</div>',
       more: '<div class="card" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center"><b class="mono">' + escHtml(s.shipmentNo) + '</b> ' + chip(packing ? 'warn' : 'ok', T(shipWord(s.status))) + ' <span class="t-cap">' + escHtml(T('Order')) + ' ' + escHtml(s.soNumber || 'Order without a number') + '</span></div>' +
@@ -651,7 +651,7 @@
     var where = (cur.shelf ? T('on shelf ' + cur.shelf) : K.t('lgNoShelf')) + ' · ' + T(cur.cartonsChecked + ' of ' + total + ' cartons scanned');
     var SAY = { cartons: 'lgCartons', docs: 'lgDocs', awb: 'lgAwb', hand: 'lgHand', held: 'lgHeld' }, HELP = { cartons: 'hLgCartons', docs: 'hLgDocs', awb: 'hLgAwb', hand: 'hLgHand', held: 'hLgChoose' };
     var ORDER = ['cartons', 'docs', 'awb', 'hand'];
-    K.frame(V, { room: 'ship', count: cur.shipmentNo + ' · ' + (cur.soNumber || ''), dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(step)) }, say: K.t(SAY[step]), sub: step === 'held' ? (cur.holdReason || '') : where, alarm: step === 'held',
+    K.frame(V, { room: 'ship', count: cur.shipmentNo, code: cur.soNumber || '', dots: { n: ORDER.length, at: Math.max(0, ORDER.indexOf(step)) }, say: K.t(SAY[step]), sub: step === 'held' ? (cur.holdReason || '') : where, alarm: step === 'held',
       help: K.t(HELP[step]), back: function () { FV.lgId = null; viewLogistics(item, V); }, redraw: draw,
       body: '<div class="kx-form" id="fo-step" data-step="' + step + '">' + (step === 'held' ? release : parts[step]) + '</div>',
       more: ORDER.filter(function (k) { return k !== step; }).map(function (k) { return '<div class="card kx-form">' + parts[k] + '</div>'; }).join('') + docsOn + compHtml + exc + shipped + waiting + stationRow('fo-lg-st', 'logistics', 'Logistics 1') });

@@ -80,10 +80,11 @@ export async function signTypedOnScreen(mg: number): Promise<void> {
  * result, which is not what the screen asks of a person. Both halves: the packer answers the question, the
  * admin signs the pending weight (Floor devices, Typed weights, Sign), and the packer presses again.
  */
-export async function typedThenSigned(page: import('@playwright/test').Page, button: string, field: string, mg: number): Promise<void> {
+export async function typedThenSigned(page: import('@playwright/test').Page, button: string, field: string, mg: number, look?: () => Promise<void>): Promise<void> {
   await page.getByRole('button', { name: button }).click();
   await page.getByRole('button', { name: 'Ask for a sign-off', exact: true }).click();
   await page.locator(`#${field}-src`).filter({ hasText: 'waiting for a second person to sign' }).waitFor({ timeout: 15_000 });
+  if (look) await look(); // the step as it stands while it waits
   await signTypedOnScreen(mg);
   await page.getByRole('button', { name: button }).click();
 }

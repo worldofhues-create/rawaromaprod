@@ -11,7 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { URLS } from '../../harness/config.mjs';
 import { typedThenSigned } from '../../harness/chain';
 import { openNav, signIn, sql, uniq } from '../../harness/walk';
-import { inMore, kioskView } from '../../harness/kiosk';
+import { inMore, kioskShot, kioskView, KIOSK_SIZES } from '../../harness/kiosk';
 
 async function noSideScroll(page: Page) {
   const over = await page.evaluate(() => document.scrollingElement!.scrollWidth - window.innerWidth);
@@ -98,9 +98,14 @@ test('Packing then Logistics: unit, carton, finish, carton check, documents, AWB
   await expect(page.locator('#fo-c-w')).toBeVisible(); // the carton step is on screen before More is opened
   await inMore(page, () => expect(page.locator('tr', { hasText: 'in carton 1' })).toBeVisible()); // the shipment's tables are behind "More"
   await page.locator('#fo-c-w').fill('60');
-  await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000);
+  await typedThenSigned(page, 'Weigh + close carton', 'fo-c-w', 60000, () => kioskShot(page, 'pack-4-waiting'));
   await expect(page.getByRole('button', { name: /Finish packing/ })).toBeVisible(); // the finish step is on screen before More is opened
   await inMore(page, () => expect(page.locator('tr', { hasText: 'Closed' })).toBeVisible()); // the shipment's tables are behind "More"
+  await kioskShot(page, 'pack-5-finish'); // FLOOR-FAULTS: the shipment's number whole, at the three sizes
+  for (const vp of [...KIOSK_SIZES, { width: 1440, height: 900 }]) { // and the button says what it does on one line
+    await page.setViewportSize(vp);
+    expect(await page.locator('#fo-finish').evaluate((b) => { const r = document.createRange(); r.selectNodeContents(b); return new Set([...r.getClientRects()].filter((x) => x.width > 1).map((x) => Math.round(x.top))).size; }), `lines of the finish button at ${vp.width}`).toBe(1);
+  }
   await page.getByRole('button', { name: /Finish packing/ }).click();
   await expect(page.locator('#fo-shelf-loc')).toBeVisible();
   await inMore(page, () => expect(page.locator('.chip', { hasText: 'Packed' }).first()).toBeVisible());

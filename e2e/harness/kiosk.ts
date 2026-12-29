@@ -100,14 +100,16 @@ function stepFaults(): string[] {
   const sheet = [...k.querySelectorAll<HTMLElement>('.ks-sheet')].find((s) => !s.hidden) || null;
   if (pane.scrollHeight > pane.clientHeight + 1) out.push(`the pane overflows: ${pane.scrollHeight} in ${pane.clientHeight}`);
   if (!list && main.scrollHeight > main.clientHeight + 1) out.push(`the one thing is cut: ${main.scrollHeight} in ${main.clientHeight}`);
+  // FLOOR-FAULTS: the job or shipment number at the top is what the worker checks the paper against: whole, never "ORDER-…"
+  for (const e of k.querySelectorAll<HTMLElement>('.ks-prog .kx-count, .ks-prog .ks-code')) if (e.scrollWidth > e.clientWidth + 1) out.push(`the number at the top is cut: ${e.textContent} needs ${e.scrollWidth}, has ${e.clientWidth}`);
   const shown = (e: HTMLElement) => { const r = e.getBoundingClientRect(), cs = getComputedStyle(e); return r.width > 1 && r.height > 1 && cs.visibility !== 'hidden' && !e.closest('[hidden]') && !e.closest('.ks-vh'); };
-  const all = [...(sheet || k).querySelectorAll<HTMLElement>('button, input:not([type=hidden]), select, textarea, a[href], [role=button], [role=combobox], #fl-bl-clock, #kx-say')].filter(shown);
+  const all = [...(sheet || k).querySelectorAll<HTMLElement>('button, input:not([type=hidden]), select, textarea, a[href], [role=button], [role=combobox], #fl-bl-clock, #kx-say, #fl-wsrc:not(:empty)')].filter(shown);
   for (const e of all) {
     const r = e.getBoundingClientRect(), name = e.id ? '#' + e.id : (e.textContent || '').trim().slice(0, 24) || e.tagName;
     // a list scrolls in its own box (so does an open sheet): what is further down it is reached by scrolling there
     const box = sheet ? sheet.getBoundingClientRect() : list && main.contains(e) ? main.getBoundingClientRect() : null;
     if (box && (r.bottom > box.bottom + 1 || r.top < box.top - 1)) continue;
-    const words = e.matches('#fl-bl-clock, #kx-say'), tick = e.matches('input[type=checkbox], input[type=radio]');
+    const words = e.matches('#fl-bl-clock, #kx-say, #fl-wsrc'), tick = e.matches('input[type=checkbox], input[type=radio]');
     if (!words && !tick && (r.height < 63.5 || (e.tagName === 'BUTTON' && r.width < 63.5))) out.push(`${name} is ${Math.round(r.width)}x${Math.round(r.height)}: under 64 px`);
     const round = parseFloat(getComputedStyle(e).borderTopLeftRadius) >= Math.min(r.width, r.height) / 2 - 1;
     const i = round ? Math.min(r.width, r.height) * 0.3 : Math.min(12, r.width / 4, r.height / 4);
