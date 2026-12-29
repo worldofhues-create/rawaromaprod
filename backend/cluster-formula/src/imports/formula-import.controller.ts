@@ -5,7 +5,7 @@
  *
  *   GET  /v1/imports/kinds                the formulas kind and its columns
  *   GET  /v1/imports/history              who uploaded, when, the counts. Never a line of a recipe
- *   GET  /v1/imports/:kind/template       the empty template
+ *   GET  /v1/imports/:kind/template       the empty template; in Excel, with the products and ingredients to choose from
  *   POST /v1/imports/:kind/preview        { fileName, fileBase64 }: judged; the job keeps no cell
  *   GET  /v1/imports/jobs/:id             the uploader's own job: row numbers, outcomes, problems
  *   POST /v1/imports/jobs/:id/commit      { fileBase64, mode }: sealed through the recipe import
@@ -69,7 +69,7 @@ export class FormulaImportController {
   @Permissions(PERMISSION)
   @Get('v1/imports/:kind/template')
   template(@Param('kind') kind: string, @Query('format') format: string | undefined, @CurrentUser() p: AuthPrincipal) {
-    return this.imports.engine.template(kind, s(format), p);
+    return this.imports.engine.templateFor(kind, s(format), contextOf(p));
   }
 
   @Permissions(PERMISSION)

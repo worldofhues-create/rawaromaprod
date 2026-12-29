@@ -3,11 +3,12 @@
  * `formula.import_job`, with one kind, `formulas` (formula-import.kind.ts, which states the formula
  * rule). The mechanism is the same ImportEngine the factory box uses.
  */
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional, ServiceUnavailableException } from '@nestjs/common';
 import type { Sql } from 'postgres';
 import { DomainError, IMPORT_MAX_BYTES, ImportEngine, type AuthPrincipal, type ImportContext, indiaDay } from '@core/backend-kernel';
 import { FORMULA_PG_CLIENT } from '../formula.tokens.js';
 import { FormulaSetupService } from '../setup/formula-setup.service.js';
+import { MaterialCatalogue } from '../facts-bridge/material-catalogue.js';
 import { formulasKind } from './formula-import.kind.js';
 
 /** The uploaded file out of a JSON body (the console's channel carries JSON only). The cap is checked
@@ -24,7 +25,13 @@ export const contextOf = (principal: AuthPrincipal): ImportContext =>
 @Injectable()
 export class FormulaImportService {
   readonly engine: ImportEngine;
-  constructor(@Inject(FORMULA_PG_CLIENT) sql: Sql, setup: FormulaSetupService) {
-    this.engine = new ImportEngine(sql, 'formula', [formulasKind(sql, setup)] as never);
+  /** The catalogue is the Vault box's own copy of the ingredient list (codes and names); it is
+   *  registered only there, as this import's routes are. */
+  constructor(@Inject(FORMULA_PG_CLIENT) sql: Sql, setup: FormulaSetupService, @Optional() @Inject(MaterialCatalogue) catalogue?: MaterialCatalogue) {
+    const ingredients = () => {
+      try { return catalogue?.all() ?? []; }
+      catch { throw new ServiceUnavailableException('The ingredient list has not reached the Vault from the factory yet. Try again in a minute.'); }
+    };
+    this.engine = new ImportEngine(sql, 'formula', [formulasKind(sql, setup, ingredients)] as never);
   }
 }

@@ -85,6 +85,7 @@ export {
 export {
   FormulaSetupService,
   shellFormulaCode,
+  versionToSeal,
   type ShellResult,
   type ShellState,
   type ShellView,
@@ -92,6 +93,8 @@ export {
   type ReviewItem,
   type BatchApprovalResult,
 } from './setup/formula-setup.service.js';
+// VAULT-SHEET: the recipe workbook, which the factory builds with its floor codes and colours.
+export { recipeSheets, type SheetIngredient, type SheetProduct } from './imports/recipe-sheet.js';
 export { parseRecipeFile, parsePercent, detectDelimiter, totalPercent, isHundred, type RecipeLine } from './setup/recipe-csv.js';
 export { SHELL_KINDS, type ShellKind, type FormulaShellsBody } from './formula.dtos.js';
 // STOCK-FIX-RP (STK-17): the same CSV reader for the raw-material import on the main box.

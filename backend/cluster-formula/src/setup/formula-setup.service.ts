@@ -155,6 +155,16 @@ export interface BatchApprovalResult {
 }
 
 const PRE_DECISION = new Set(['VERSIONED', 'REVIEW']);
+/**
+ * The version a recipe for a formula is sealed into, from its latest version: an open draft takes it, a
+ * version waiting for a decision holds its place (the upload is refused), otherwise the next number. One
+ * rule for the import and for the "Next version" the recipe sheet prints (VAULT-SHEET).
+ */
+export function versionToSeal(latest: { versionNumber: number | null; status: string | null } | null): { versionNumber: number; create: boolean; waiting: boolean } {
+  const waiting = !!latest && PRE_DECISION.has(latest.status ?? '');
+  if (latest && (waiting || latest.status === 'DRAFT')) return { versionNumber: latest.versionNumber ?? 1, create: false, waiting };
+  return { versionNumber: (latest?.versionNumber ?? 0) + 1, create: true, waiting: false };
+}
 const iso = (v: unknown): string | null => (v instanceof Date ? v.toISOString() : v == null ? null : String(v));
 
 function pgCode(err: unknown): { code?: string; constraint?: string } {
@@ -423,19 +433,15 @@ export class FormulaSetupService {
 
       const mine = facts.filter((f) => f.formula_id === formulaId);
       const latest = mine[0] ?? null;
-      const nextNumber = (mine.reduce((m, f) => Math.max(m, f.version_number ?? 0), 0) || 0) + 1;
-      let version: ImportRecipe['version'];
+      const target = versionToSeal(latest ? { versionNumber: latest.version_number, status: latest.status } : null);
+      const version: ImportRecipe['version'] = { versionNumber: target.versionNumber, create: target.create, formulaVersionId: target.create ? null : latest!.formula_version_id };
       if (latest && latest.status === 'DRAFT') {
         const staged = stagesByVersion.get(latest.formula_version_id) ?? 0;
         if (latest.sealed > 0 || staged > 0) {
           errors.push(`v${latest.version_number} already has sealed ingredients — sealed lines cannot be replaced; create a new version first`);
         }
-        version = { versionNumber: latest.version_number ?? 1, create: false, formulaVersionId: latest.formula_version_id };
-      } else if (latest && PRE_DECISION.has(latest.status ?? '')) {
+      } else if (latest && target.waiting) {
         errors.push(`v${latest.version_number} is waiting for a decision — reject it (or wait for it to be approved) before uploading a new recipe`);
-        version = { versionNumber: latest.version_number ?? 1, create: false, formulaVersionId: latest.formula_version_id };
-      } else {
-        version = { versionNumber: nextNumber, create: true, formulaVersionId: null };
       }
       recipes.push({
         formulaId,

@@ -26,10 +26,16 @@
  * 1,000 or another power of ten (otherwise a missing or mistyped line cannot be ruled out, which is
  * what the 100 percent rule is for), and every share must be exact at the six decimals the Vault
  * holds. Nothing is rounded and nothing is normalised.
+ *
+ * VAULT-SHEET. The Excel template is a live workbook (recipe-sheet.ts): the person chooses a final
+ * product and an ingredient from lists instead of remembering a formula code and a material code. Each
+ * cell is read back to the one formula and the one material it names before anything else judges it; a
+ * cell that names none is left to the recipe check's own refusal, and one that names two is refused.
  */
 import type { Sql } from 'postgres';
 import { cellWhole, parseDecimal, type ImportContext, type ImportKindHandler, type ImportKindSpec, type ImportRowPlan, type ImportTableRow } from '@core/backend-kernel';
-import type { FormulaSetupService, ImportResult } from '../setup/formula-setup.service.js';
+import { versionToSeal, type FormulaSetupService, type ImportResult, type ShellView } from '../setup/formula-setup.service.js';
+import { codesInProductCell, ingredientResolver, productResolver, recipeSheets, type SheetIngredient, type SheetProduct } from './recipe-sheet.js';
 import { codeTwins, sameTarget, targetKey } from '../setup/recipe-target.js'; // RP-J
 
 export const FORMULAS: ImportKindSpec = {
@@ -38,12 +44,13 @@ export const FORMULAS: ImportKindSpec = {
   secret: true,
   exampleKey: 'formula',
   columns: [
-    { key: 'formula', header: 'Formula code', aliases: ['Formula'], required: true, help: 'The formula\'s code in the Vault. The formula must already exist (New formula, or a shell drafted from the factory).', example: 'EXAMPLE-FORMULA' },
+    { key: 'formula', header: 'Formula code', aliases: ['Formula', 'Product', 'Product code'], required: true, help: 'The formula\'s code in the Vault. The formula must already exist (New formula, or a shell drafted from the factory).', example: 'EXAMPLE-FORMULA' },
     { key: 'version', header: 'Version', aliases: ['Version number'], required: true, help: 'The version this recipe is. A version on file is never changed: a change is the next version number.', example: '1' },
     { key: 'line', header: 'Line number', aliases: ['Line', 'Line no', 'Sequence'], required: true, help: 'The order of the line in the recipe: 1, 2, 3 ...', example: '1' },
     { key: 'ingredient', header: 'Ingredient code', aliases: ['Material code', 'Ingredient'], required: true, help: 'The ingredient\'s code, exactly as in the factory\'s material list.', example: 'RM-00001' },
     { key: 'parts', header: 'Parts by weight', aliases: ['Parts', 'Grams', 'Percent', 'Percentage'], required: true, help: 'This line\'s share by weight: grams of a trial batch, or percent. The lines of one version must add up to 100 or 1,000 (or another power of ten).', example: '100' },
   ],
+  templateNote: 'The Excel sheet lists your final products and your ingredients: choose them in its Recipe sheet. The CSV is the plain five columns, without the lists. For the same Excel sheet with floor codes and colours, use Formula setup on the factory.',
   instructions: [
     'One row for each line of a recipe. All the rows of one formula version are accepted or refused together.',
     'This file is a recipe. It is read on the Vault only, its lines are not kept with the import, and nothing in it is written to a log. Keep the file itself as carefully as the recipe.',
@@ -61,9 +68,9 @@ export interface FormulaLineInput { formula: string; version: number; line: numb
 /* What kind of refusal a message from the recipe service is. The message itself is never passed on:
    it may name a material or a total. */
 const KIND_OF: Array<[RegExp, string]> = [
-  [/^no formula with code|^no formula shell/i, 'There is no formula with this code in the Vault. Create the formula first.'],
+  [/^no formula with code|^no formula shell/i, 'There is no formula with this code in the Vault. Choose the product again from the list in the sheet, or create its formula first.'],
   [/^more than one formula/i, 'More than one formula in the Vault has this code.'],
-  [/^no material with/i, 'The ingredient code on this row is not in the material list the Vault holds.'],
+  [/^no material with/i, 'The ingredient code on this row is not in the material list the Vault holds. Choose the ingredient again from the list in the sheet.'],
   [/matches \d+ materials/i, 'The ingredient code on this row matches more than one material.'],
   [/repeats the material/i, 'An ingredient is repeated in this formula version.'],
   [/add up to/i, 'The parts of this formula version do not come to exactly 100 percent.'],
@@ -93,23 +100,53 @@ export function recipeCsv(lines: readonly FormulaLineInput[]): string {
 
 interface Parsed { row: ImportTableRow; plan: ImportRowPlan<FormulaLineInput>; formula: string; version: number | null; line: number | null; ingredient: string; parts: { digits: bigint; scale: number } | null }
 
-export function formulasKind(sql: Sql, setup: FormulaSetupService): ImportKindHandler<FormulaLineInput> {
+/** A product's formula as the recipe sheet lists it: codes, the version number and whether it is free. */
+export function sheetProduct(v: Pick<ShellView, 'productCode' | 'productName' | 'formulaCode' | 'latestVersion'>): SheetProduct {
+  const next = versionToSeal(v.latestVersion);
+  const sealedDraft = v.latestVersion?.status === 'DRAFT' && v.latestVersion.sealedCount > 0;
+  return { productCode: v.productCode, productName: v.productName, formulaCode: v.formulaCode!, nextVersion: next.versionNumber, takes: next.waiting ? 'waiting' : sealedDraft ? 'sealed_draft' : 'yes' };
+}
+
+/** `ingredients` is the ingredient list this box holds; without it an ingredient is its material code only. */
+export function formulasKind(sql: Sql, setup: FormulaSetupService, ingredients: () => readonly SheetIngredient[] = () => []): ImportKindHandler<FormulaLineInput> {
+  const products = async (): Promise<SheetProduct[]> => (await setup.recipes()).filter((v) => v.formulaCode).map(sheetProduct);
   return {
     spec: FORMULAS,
 
+    /** Products, version numbers and the ingredient list. Never a line of a recipe (recipe-sheet.ts). */
+    async templateSheets() {
+      const goods = await products(), sold = new Set(goods.map((p) => targetKey(p.productCode)));
+      // This box is not told which materials the shop's catalogue filed; one with a product's code is one.
+      return recipeSheets(goods, ingredients().map((m) => (m.materialCode && sold.has(targetKey(m.materialCode)) ? { ...m, shopProduct: true } : m)));
+    },
+
     async plan(rows, ctx: ImportContext) {
+      const typed = [...new Set(rows.map((r) => (r.values.formula ?? '').trim()).filter(Boolean))];
+      const twins = [...new Set(typed.flatMap(codesInProductCell).flatMap(codeTwins).map((c) => c.toUpperCase()))]; // RP-J
+      const held = twins.length ? (await sql<{ code: string }[]>`select formula_code as code from formula.formula_master where upper(formula_code) = any(${twins})`).map((x) => x.code) : [];
+      const goods = typed.length ? await products() : [];
+      const formulaOf = productResolver(goods, held), targets = new Map(typed.map((t) => [t, formulaOf(t)]));
+      const materialOf = ingredientResolver(ingredients());
       const parsed: Parsed[] = rows.map((r) => {
-        const formula = (r.values.formula ?? '').trim(), ingredient = (r.values.ingredient ?? '').trim();
+        const cell = (r.values.formula ?? '').trim(), target = targets.get(cell) ?? 'none';
+        const typedIngredient = (r.values.ingredient ?? '').trim(), material = materialOf(typedIngredient);
+        const formula = typeof target === 'object' ? target.code : cell;
+        const ingredient = typeof material === 'object' ? material.code : typedIngredient;
+        // A Product cell that names nothing here is shown back only when it can be a code: a choice from
+        // the other list pasted into this column is an ingredient's name, and this file never says one.
+        const shown = typeof target === 'object' || (cell.length <= 50 && !/ · |\)$/.test(cell) && materialOf(cell) === 'none') ? formula : 'Product not found';
         const v = cellWhole(r.values.version ?? '', 'Version'), l = cellWhole(r.values.line ?? '', 'Line number');
         const version = v.ok ? v.value : null, line = l.ok ? l.value : null;
-        const key = `${formula.toUpperCase()} v${version ?? '?'}`;
-        const plan: ImportRowPlan<FormulaLineInput> = { row: r.row, outcome: 'create', naturalKey: key, label: `${formula} version ${version ?? '?'}`, problems: [], notes: [], input: null, cells: {} };
+        const key = `${shown.toUpperCase()} v${version ?? '?'}`;
+        const plan: ImportRowPlan<FormulaLineInput> = { row: r.row, outcome: 'create', naturalKey: key, label: `${shown} version ${version ?? '?'}`, problems: [], notes: [], input: null, cells: {} };
         // Fixed phrases only: no cell is echoed (see the header).
-        if (!formula) plan.problems.push('"Formula code" is empty.');
-        if (formula.length > 50) plan.problems.push('The formula code is longer than 50 characters.');
+        if (!formula) plan.problems.push('The product is empty. Choose it from the list in the sheet, or write its formula code.');
+        if (target === 'many') plan.problems.push('The product on this row matches more than one formula. Choose it from the list in the sheet.');
+        else if (formula.length > 50) plan.problems.push('The product on this row is not in the Vault. Choose it again from the list in a sheet you download now.');
         if (version === null) plan.problems.push('"Version" must be a whole number, 1 or more.');
         if (line === null) plan.problems.push('"Line number" must be a whole number, 1 or more.');
         if (!ingredient) plan.problems.push('"Ingredient code" is empty.');
+        if (material === 'many') plan.problems.push('The ingredient on this row matches more than one material. Choose it from the list in the sheet.');
         const d = parseDecimal(r.values.parts ?? '', 9);
         if ((r.values.parts ?? '').trim() === '') plan.problems.push('"Parts by weight" is empty.');
         else if (!d) plan.problems.push('"Parts by weight" is not a plain number.');

@@ -122,6 +122,11 @@ export class MaterialCatalogue implements MasterdataLookup {
     return this.rows;
   }
 
+  /** Every row held, in code order: the recipe sheet's ingredient list (imports/recipe-sheet.ts). */
+  all(): readonly MaterialCatalogueEntry[] {
+    return this.held();
+  }
+
   async findMaterial(materialId: string): Promise<MaterialRef | null> {
     this.held();
     const row = this.byId.get(materialId.trim().toLowerCase());
