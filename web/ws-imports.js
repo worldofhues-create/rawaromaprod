@@ -3,7 +3,8 @@
  *
  * Mounts the shared import panel (import-panel.js) where each list's single-record screen lives:
  *
- *   Materials        ingredients, dilutions, material purchase prices (+ "Record a purchase price")
+ *   Materials        ingredients, dilutions, material purchase prices (+ "Record a purchase price"
+ *                    and "Download codes and colours", for the people who may import ingredients)
  *   Suppliers        suppliers
  *   Goods receipt    supplier lots (they land in quarantine; QC releases them)
  *   Batches          opening raw stock (lands in quarantine)
@@ -86,16 +87,26 @@
       var b = document.createElement('button');
       b.type = 'button'; b.id = 'ra-import'; b.className = 'btn'; b.textContent = 'Import from a sheet';
       b.onclick = function () { RaImportPanel.open({ api: api, kinds: mine, title: screen.title, onCommitted: function () { if (st.nav === nav) loadView(); } }); };
-      var price = null;
+      var extra = [];
+      // The same people hold this and the ingredients import (they file the codes); the server checks again.
+      if (mine.indexOf('ingredients') >= 0) {
+        var codes = document.createElement('button');
+        codes.type = 'button'; codes.id = 'ra-codes'; codes.className = 'btn'; codes.textContent = 'Download codes and colours';
+        codes.onclick = function () {
+          codes.disabled = true;
+          api('/v1/floor/code-list').then(RaImportPanel.save).catch(function (e) { toast(e.message, 'bad'); }).then(function () { codes.disabled = false; });
+        };
+        extra.push(codes);
+      }
       if (mine.indexOf('material-purchase-prices') >= 0) {
-        price = document.createElement('button');
+        var price = document.createElement('button');
         price.type = 'button'; price.id = 'ra-price'; price.className = 'btn'; price.textContent = 'Record a purchase price';
         price.onclick = openPrice;
+        extra.push(price);
       }
       var before = host.querySelector('#ra-new');
-      if (host.classList.contains('empty')) { var row = document.createElement('div'); row.style.cssText = 'margin-top:var(--s-snug);display:flex;gap:8px;justify-content:center;flex-wrap:wrap'; row.appendChild(b); if (price) row.appendChild(price); host.appendChild(row); }
-      else if (before) { host.insertBefore(b, before); if (price) host.insertBefore(price, before); }
-      else { host.appendChild(b); if (price) host.appendChild(price); }
+      if (host.classList.contains('empty')) { var row = document.createElement('div'); row.style.cssText = 'margin-top:var(--s-snug);display:flex;gap:8px;justify-content:center;flex-wrap:wrap'; [b].concat(extra).forEach(function (x) { row.appendChild(x); }); host.appendChild(row); }
+      else [b].concat(extra).forEach(function (x) { host.insertBefore(x, before); });
     });
   }
 

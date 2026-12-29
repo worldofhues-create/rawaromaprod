@@ -6,6 +6,7 @@
  *   RaImportPanel.kinds(api)                      -> Promise of the kinds THIS person may run (the server's list)
  *   RaImportPanel.card({ api, kinds, title, onCommitted })   -> a .card element (empty when none is allowed)
  *   RaImportPanel.open({ api, kinds, title, onCommitted })   -> the same panel in a dialog (.xp-scrim/.xp-sheet)
+ *   RaImportPanel.save({ fileName, mime, base64 })           -> hands the person a file the server built
  *
  * `api(path, opts)` is the console's own call: it resolves to the answer's `data` and rejects with an
  * Error whose message is the server's sentence. Nothing here calls fetch(): every byte goes through
@@ -146,7 +147,7 @@
         ]),
         el('p', { class: 'card-note', style: 'margin:0;color:var(--ink-2)' }, [s.exportable
           ? 'The export is this sheet with every record already in it: fill in the empty cells and upload it back. ' + s.rule
-          : 'The template has an Instructions sheet and one example row. ' + s.rule]),
+          : (s.templateNote || 'The template has an Instructions sheet and one example row.') + ' ' + s.rule]),
       ]));
       // 2. the file
       var input = el('input', { type: 'file', class: 'fld', accept: '.xlsx,.csv,text/csv', 'aria-label': 'Choose the filled-in sheet', 'data-act': 'file', onchange: function (e) { pick(e.target.files && e.target.files[0]); } });
@@ -268,5 +269,5 @@
     return close;
   }
 
-  window.RaImportPanel = { kinds: kinds, card: card, open: open, MAX_FILE_BYTES: MAX_FILE_BYTES };
+  window.RaImportPanel = { kinds: kinds, card: card, open: open, save: save, MAX_FILE_BYTES: MAX_FILE_BYTES };
 })();

@@ -20,8 +20,9 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import type { Sql, TransactionSql } from 'postgres';
-import { indiaDay, PG_CLIENT, type AuthPrincipal } from '@core/backend-kernel';
+import { indiaDay, PG_CLIENT, writeWorkbook, XLSX_MIME, type AuthPrincipal, type ImportDownload } from '@core/backend-kernel';
 import { massFactorMg } from '@core/data-kernel';
+import { codeListSheets, codeText, type CodeListRow, type FamilyRow } from './code-list.js';
 import { scanCode } from './scan-code.js';
 import { receiptReasonsOf } from '../prodfloor/receipt-reasons.js';
 
@@ -63,9 +64,7 @@ export function qtyToMg(qty: string | number | null, uomCode: string | null): nu
   return Number(m[1] === '-' ? -mg : mg);
 }
 
-export function codeText(colourName: string, n: number): string {
-  return `${colourName.toUpperCase().replace(/[^A-Z]/g, '')}-${String(n).padStart(4, '0')}`;
-}
+export { codeText };
 
 @Injectable()
 export class FloorCodeService {
@@ -85,6 +84,25 @@ export class FloorCodeService {
              f.initial, f.updated_by as "updatedBy", f.updated_dt::text as "updatedDt",
              (select count(*)::int from masterdata.floor_code c where c.family_code = f.family_code) as "codes"
         from masterdata.floor_family_colour f order by f.family_code`;
+  }
+
+  /** Every material on file with its floor code and colour, and whether the shop's catalogue filed it. */
+  async codeRows(): Promise<CodeListRow[]> {
+    return this.sql<CodeListRow[]>`
+      select m.material_code as "materialCode", m.material_name as "materialName", u.uom_code as unit, m.status,
+             f.family_name as "familyName", f.colour_name as "colourName", f.colour_hex as "colourHex", c.number,
+             exists (select 1 from bridge.catalogue_item i where i.material_id = m.material_id and i.material_owned) as "shopProduct"
+        from masterdata.material m
+        left join platform.uom_master u on u.uom_id = m.uom_id
+        left join masterdata.floor_code c on c.material_id = m.material_id
+        left join masterdata.floor_family_colour f on f.family_code = c.family_code`;
+  }
+
+  /** The codes and the colour table, as a workbook. */
+  async codeList(): Promise<ImportDownload> {
+    const rows = await this.codeRows();
+    const families = (await this.families()) as unknown as FamilyRow[];
+    return { fileName: 'ingredient-codes-and-colours.xlsx', mime: XLSX_MIME, base64: writeWorkbook(codeListSheets(rows, families)).toString('base64') };
   }
 
   async setFamily(input: FamilyInput, principal: AuthPrincipal) {

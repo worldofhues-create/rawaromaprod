@@ -520,6 +520,7 @@
       ]));
       body.appendChild(howToSection('Recipes', [
         'Recipes needed lists every factory product\'s formula. Ruh (automation) drafted each one; single chemicals are already sealed at 100 % and only need approving.',
+        'Import from a sheet gives you an Excel file with your products and ingredients to choose from. Fill in the recipes, upload it, read the preview, then import.',
         'A formulator enters a blend\'s recipe, or uploads many at once as CSV (product_code, material_code or material_name, percentage, optional stage and sequence). The file is read here in the Vault — nothing leaves it.',
         'Check shows every line: unmatched materials are named, a total that is not 100 % is a warning, a percentage of 0 or less stops the upload. Seal writes every recipe or none.',
       ]));
@@ -892,6 +893,25 @@
     });
   }
   /* ── formulas list ──────────────────────────────────────────────────────────────────── */
+  /** VAULT-SHEET: "Import from a sheet", the button the factory's lists have. It takes the person to the
+   *  import card on Recipes needed: one panel, one place. It stays hidden until the Vault says this person
+   *  may import recipes, and the Vault checks every call again. */
+  var importWanted = false;
+  function showImport() {
+    var card = document.querySelector('.ra-imp-card');
+    if (card) { importWanted = false; card.scrollIntoView({ block: 'start' }); }
+  }
+  function importButton() {
+    var b = h('button', { type: 'button', class: 'btn', id: 'recipe-import', style: 'display:none', onclick: function () {
+      importWanted = true;
+      if (currentRoute().view === 'recipes') showImport(); else location.hash = '#/recipes';
+    } }, ['Import from a sheet']);
+    api('/v1/imports/kinds').then(function (kinds) {
+      if (pageItems(kinds).some(function (k) { return k.kind === 'formulas'; })) b.style.display = '';
+    }).catch(function () { /* not theirs: the button stays hidden */ });
+    return b;
+  }
+
   async function screenFormulas() {
     var content = h('div', {}, [skeletonCard()]);
     renderShell('formulas', content);
@@ -910,7 +930,7 @@
         ? h('table', {}, [h('thead', {}, [h('tr', {}, [h('th', {}, ['Code']), h('th', {}, ['Name']), h('th', {}, ['Status'])])]), h('tbody', {}, rows)])
         : h('div', { class: 'empty' }, [h('h3', {}, ['No formulas yet']), h('p', {}, [canCreate ? 'Create one to get started.' : 'A formulator can create one.'])]);
       var card = h('div', { class: 'card' }, [
-        h('div', { class: 'card-hd' }, [h('h2', {}, ['Formulas']), h('span', { class: 'n' }, [pageItems(page).length + ' shown']), h('span', { class: 'spacer' }),
+        h('div', { class: 'card-hd' }, [h('h2', {}, ['Formulas']), h('span', { class: 'n' }, [pageItems(page).length + ' shown']), h('span', { class: 'spacer' }), importButton(),
           canCreate ? h('button', { class: 'btn p', onclick: newFormulaDialog }, [icon(ICONS.plus, 14), 'New formula']) : null]),
         table,
       ]);
@@ -1677,17 +1697,18 @@
       });
       content.innerHTML = '';
       content.appendChild(h('div', { class: 'card' }, [
-        h('div', { class: 'card-hd' }, [h('h2', {}, ['Recipes needed']), h('span', { class: 'n' }, [all.length + ' product formula(s)'])]),
+        h('div', { class: 'card-hd' }, [h('h2', {}, ['Recipes needed']), h('span', { class: 'n' }, [all.length + ' product formula(s)']), h('span', { class: 'spacer' }), importButton()]),
         h('p', { class: 'card-note' }, ['Ruh (automation) drafted one formula per factory product. Single chemicals are sealed at 100 % and wait for approval; blends need their recipe. ' +
           (canSeal ? 'Enter one here, or upload many below.' : 'A formulator enters the recipes; an approver approves them.')]),
         tabs,
         h('div', { style: 'margin-top:10px' }, [simpleTable(['Product', 'Kind', 'Formula', 'Version', 'State', ''], rows)]),
       ]));
-      if (canSeal) content.appendChild(recipeUploadCard());
-      // IMPORT-RP: the spreadsheet template for recipes (formula code, version, line, ingredient code,
-      // parts by weight). Drawn only when the Vault says this person may run it; sealed through the
-      // same recipe import as the card above, and nothing of the file is kept with the import.
+      // IMPORT-RP: the spreadsheet template for recipes (VAULT-SHEET: product and ingredient chosen from
+      // lists, version, line, parts by weight). Drawn only when the Vault says this person may run it; sealed through the
+      // same recipe import as the card below, and nothing of the file is kept with the import.
       if (window.RaImportPanel) content.appendChild(RaImportPanel.card({ api: api, kinds: ['formulas'], title: 'Upload recipes from a spreadsheet', onCommitted: function () { screenRecipes(); } }));
+      if (canSeal) content.appendChild(recipeUploadCard());
+      if (importWanted) showImport();
     } catch (e) {
       content.innerHTML = ''; content.appendChild(notBuilt('Recipes didn\'t load', e.message));
     }

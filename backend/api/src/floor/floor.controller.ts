@@ -53,6 +53,15 @@ export class FloorController {
     return this.codes.assignCode(materialId, s(b?.familyCode), p);
   }
 
+  /** VAULT-SHEET: every ingredient with its floor code and colour, as an Excel file. It says which
+   *  ingredient each code stands for, so it takes both permissions: filing codes, and real materials. */
+  @Permissions('masterdata:floor_code:write', 'masterdata:material:reveal')
+  @Header('Cache-Control', 'no-store')
+  @Get('v1/floor/code-list')
+  codeList() {
+    return this.codes.codeList();
+  }
+
   @Permissions('masterdata:floor_code:write')
   @Get('v1/floor/codes/:materialId')
   codeFor(@Param('materialId', ParseUUIDPipe) materialId: string) {

@@ -2,6 +2,8 @@
  * FormulaSetupController — the factory's formula-setup routes (lane vaultsetup).
  *
  *   GET  /v1/formula-setup/products     products + formula state + catalogue kind   packaging:product_formula_link:read
+ *   GET  /v1/formula-setup/recipe-sheet the blank recipe workbook with floor codes and colours (VAULT-SHEET):
+ *                                       that read + masterdata:floor_code:write + masterdata:material:reveal
  *   POST /v1/formula-setup/shells       draft shells as Ruh, link each product      packaging:product_formula_link:write
  *                                       (kind defaults to the catalogue's; a catalogue blend is sealed as a
  *                                       single chemical only with overrideCatalogue: true)
@@ -11,7 +13,7 @@
  * The Ruh grant's two clicks are cluster-org's routes (ServicePrincipalController + the existing
  * vault-role-grant approve route).
  */
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Header, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, Permissions, ZodValidationPipe, type AuthPrincipal } from '@core/backend-kernel';
 import { SHELL_KINDS } from '@ra/cluster-formula';
@@ -57,6 +59,14 @@ export class FormulaSetupController {
   @Get('v1/formula-setup/products')
   products(@CurrentUser() principal: AuthPrincipal) {
     return this.setup.listProducts({ reveal: (principal.permissions ?? []).includes('masterdata:material:reveal') });
+  }
+
+  /** It says which ingredient each floor code stands for, so it takes the permissions the code list takes. */
+  @Permissions('packaging:product_formula_link:read', 'masterdata:floor_code:write', 'masterdata:material:reveal')
+  @Header('Cache-Control', 'no-store')
+  @Get('v1/formula-setup/recipe-sheet')
+  recipeSheet() {
+    return this.setup.recipeSheet();
   }
 
   @Permissions('packaging:product_formula_link:write')

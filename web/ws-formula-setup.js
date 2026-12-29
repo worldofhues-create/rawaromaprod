@@ -120,8 +120,11 @@
     var draft = canWrite && counts.none ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px">' +
       '<button type="button" class="btn p" id="fs-draft">Draft formula shells</button>' +
       '<span class="t-cap">For each ticked product Ruh drafts one formula in the Vault. A single chemical is sealed at 100 % of its own material and sent for approval; a blend waits for its recipe in the Vault (“Recipes needed”).</span></div>' : '';
+    var sheet = can('masterdata:floor_code:write') && can('masterdata:material:reveal')
+      ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="btn" id="fs-sheet">Download the recipe sheet</button>' +
+        '<span class="t-cap">A blank Excel sheet with every product and every ingredient to choose from, with floor codes and colours. Fill in the recipes and upload it in the Vault, under Recipes needed.</span></div>' : '';
     return stats + '<div class="card" data-testid="formula-products"><div class="card-hd"><h2>Products and their formulas</h2><span class="chip k">Formula codes only</span>' +
-      '<span class="n">' + items.length + ' product(s)</span></div><div class="card-bd">' + note + draft +
+      '<span class="n">' + items.length + ' product(s)</span></div><div class="card-bd">' + note + draft + sheet +
       (rows ? '<div style="overflow-x:auto"><table><thead><tr><th></th><th>Product</th><th>SKUs</th><th>State</th><th>Formula</th><th>Kind</th><th>Own material</th><th class="r">Actions</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
         : '<div class="empty"><h3>No products yet</h3><p>Products arrive from the sales catalogue (or are created under Products).</p></div>') + '</div></div>';
   }
@@ -146,6 +149,15 @@
           toast('Approved — Ruh can draft formulas', 'good'); loadView();
         }).catch(function () { ap.disabled = false; toast('Can\'t connect. Try again.', 'bad'); });
       }, { title: 'Approve Ruh', confirmLabel: 'Approve', tone: 'good' });
+    };
+    var sh = $('fs-sheet');
+    if (sh) sh.onclick = function () {
+      sh.disabled = true;
+      tunnel('/v1/formula-setup/recipe-sheet').then(function (res) {
+        sh.disabled = false;
+        if (res.status >= 400) { toast(err(res, 'Could not make the sheet. Try again.'), 'bad'); return; }
+        window.RaImportPanel.save(data(res));
+      }).catch(function () { sh.disabled = false; toast('Can\'t connect. Try again.', 'bad'); });
     };
     var dr = $('fs-draft');
     if (dr) dr.onclick = function () { draftShells(V, dr); };

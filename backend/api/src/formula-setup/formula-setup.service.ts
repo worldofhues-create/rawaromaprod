@@ -36,9 +36,11 @@
  */
 import { BadRequestException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
-import { type AuthPrincipal } from '@core/backend-kernel';
-import { VaultApiClient, type FormulaDirectoryPage, type ShellKind, type ShellResult } from '@ra/cluster-formula';
+import { writeWorkbook, XLSX_MIME, type AuthPrincipal, type ImportDownload } from '@core/backend-kernel';
+import { VaultApiClient, recipeSheets, versionToSeal, type SheetProduct, type FormulaDirectoryPage, type ShellKind, type ShellResult } from '@ra/cluster-formula';
 import { ServicePrincipalService } from '@ra/cluster-org';
+import { FloorCodeService } from '../floor/floor-code.service.js';
+import { codeOf } from '../floor/code-list.js';
 import { FORMULA_SETUP_DB, PRODUCT_KIND_SOURCE, type FormulaSetupDb, type ProductClassification, type ProductKindSource } from './formula-setup.tokens.js';
 
 export interface SetupProduct {
@@ -86,6 +88,7 @@ export class FormulaSetupService {
     @Optional() @Inject(VaultApiClient)
     private readonly vault?: Pick<VaultApiClient, 'formulaLabels' | 'formulaDirectory' | 'createFormulaShellsAs'>,
     @Optional() @Inject(PRODUCT_KIND_SOURCE) private readonly kinds?: ProductKindSource,
+    @Optional() @Inject(FloorCodeService) private readonly codes?: Pick<FloorCodeService, 'codeRows'>,
   ) {}
 
   private requireVault() {
@@ -318,6 +321,40 @@ export class FormulaSetupService {
 
   async directory(limit: number, cursor?: string | null): Promise<FormulaDirectoryPage> {
     return this.requireVault().formulaDirectory(limit, cursor);
+  }
+
+  /**
+   * VAULT-SHEET: the blank recipe workbook with each ingredient's floor code and colour, for the person
+   * who fills recipes in. Built here because the Vault holds no floor codes, and uploaded there. It is
+   * products, formula codes, version numbers and the material list: this box has no recipe to put in it.
+   */
+  async recipeSheet(): Promise<ImportDownload> {
+    const formulas = new Map<string, FormulaDirectoryPage['items'][number]>();
+    try {
+      let cursor: string | null = null;
+      do {
+        const page: FormulaDirectoryPage = await this.directory(500, cursor);
+        for (const f of page.items) formulas.set(f.formulaId, f);
+        cursor = page.nextCursor;
+      } while (cursor);
+    } catch {
+      throw new ServiceUnavailableException('The Vault did not answer, so the next version of each formula is not known. Try again in a minute.');
+    }
+    const linked = (await this.db.execute(sql`
+      select product_code, product_name, formula_id::text as formula_id from packaging.product_master
+       where formula_id is not null and product_code is not null`)) as unknown as Array<{ product_code: string; product_name: string | null; formula_id: string }>;
+    const products = linked.flatMap((p): SheetProduct[] => {
+      const f = formulas.get(p.formula_id);
+      if (!f?.formulaCode) return [];
+      const next = versionToSeal(f.latestVersionNumber === null && f.latestVersionStatus === null ? null : { versionNumber: f.latestVersionNumber, status: f.latestVersionStatus });
+      return [{ productCode: p.product_code, productName: p.product_name, formulaCode: f.formulaCode, nextVersion: next.versionNumber, takes: next.waiting ? 'waiting' : 'yes' }];
+    });
+    const materials = (await this.codes!.codeRows()).map((m) => {
+      const code = codeOf(m);
+      return { materialCode: m.materialCode, materialName: m.materialName, unit: m.unit, shopProduct: m.shopProduct,
+        floor: code ? { code, family: m.familyName ?? '', colourName: m.colourName!, colourHex: m.colourHex ?? '' } : null };
+    });
+    return { fileName: 'recipe-sheet-with-codes.xlsx', mime: XLSX_MIME, base64: writeWorkbook(recipeSheets(products, materials)).toString('base64') };
   }
 
   private async auditLink(
