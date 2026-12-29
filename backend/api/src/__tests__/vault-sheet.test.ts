@@ -58,10 +58,13 @@ const FROZEN: Record<string, string> = {
   'packaging-materials': '26643f91e5bb076d5cc8ffbbf87afe6a20431334e748289a923d2e76fe3da9ae',
   'material-purchase-prices': 'ff90a925c3203b6d561e6a580306d90e5923a83c889e9f1cd1fb0134505010ca',
 };
+// FLOOR-FAULTS: "Create only." became "This only adds new rows." in six of them, on purpose. The recording is not taken again:
+// that one sentence is put back before the hash, so this still fails on any other difference.
+const asRecorded = (text: string | Buffer) => String(text).replaceAll('This only adds new rows.', 'Create only.');
 test('the other kinds\' templates are what they were', () => {
   const now = Object.fromEntries(FACTORY_IMPORT_SPECS.map((s) => {
-    const h = createHash('sha256').update(templateCsv(s));
-    for (const [name, text] of parts(templateXlsx(s))) h.update(name).update('\0').update(text);
+    const h = createHash('sha256').update(asRecorded(templateCsv(s)));
+    for (const [name, text] of parts(templateXlsx(s))) h.update(name).update('\0').update(asRecorded(text));
     return [s.kind, h.digest('hex')];
   }));
   assert.deepEqual(now, FROZEN);

@@ -117,7 +117,7 @@ test('before any click: no Ruh account, nothing to approve, and no token can be 
   assert.equal(s.account, null);
   assert.deepEqual(s.formulator, { state: 'none' });
   assert.equal(s.you.canRequest, true);
-  await assert.rejects(() => svc.mintVaultToken('test'), /Ruh is not set up yet/);
+  await assert.rejects(() => svc.mintVaultToken('test'), /Rooh is not set up yet/);
   // Only an owner/admin may set Ruh up.
   await assert.rejects(() => svc.requestFormulator(principal({ roles: ['production'] })), /Only an owner or admin/);
 });

@@ -281,7 +281,7 @@ test('VA-1: a "complete" or "not restricted" claim with no source is refused, an
   assert.match(noSource.rows[0]!.error!, /Source ref is required/);
   const oldTemplate = await compliance.importCsv('allergen', ['material_code,cas,natural_pct,synthetic_pct', `${CODES[M.m4]},,,`].join('\n'), true, regulatory)
     .catch((e: Error) => e);
-  assert.ok(oldTemplate instanceof Error && /source_ref/.test(oldTemplate.message), 'a file without the source column is refused');
+  assert.ok(oldTemplate instanceof Error && /no column for: Source ref/.test(oldTemplate.message), 'a file without the source column is refused');
   assert.equal((await compliance.materialData(M.m4)).ifraComplete, false, 'nothing was written');
 
   // The form: ticking complete with no source is refused; the placeholder the import used to write is no source.

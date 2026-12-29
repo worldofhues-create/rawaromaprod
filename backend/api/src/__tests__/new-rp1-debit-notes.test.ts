@@ -111,8 +111,8 @@ test('NEW-RP-1: purchase and finance get a Debit notes screen that lists, marks 
   assert.match(js, /finance: \[[^\]]*'debitnotes'/);
 });
 
-test('RP-DN-SEND: Mark sent says RawProd does not send the note; the person sends it and records how', () => {
+test('RP-DN-SEND: Mark sent says RAW OS does not send the note; the person sends it and records how', () => {
   const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
   const w = readFileSync(join(root, 'web/ws-floorb.js'), 'utf8');
-  assert.match(w, /intro: 'RawProd does not send debit notes to vendors\. Send it yourself/);
+  assert.match(w, /intro: 'RAW OS does not send debit notes to vendors\. Send it yourself/);
 });
