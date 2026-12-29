@@ -33,7 +33,7 @@ export const INGREDIENTS: ImportKindSpec = {
     'A row whose name is already on file is skipped, so a corrected file can be uploaded without making anything twice.',
   ],
   naturalKey: 'The name (case and spaces aside), and the code when one is given.',
-  rule: 'Create only. A material already on file is skipped and nothing on it is changed; change one material on its own screen.',
+  rule: 'This only adds new rows. A material already on file is skipped and nothing on it is changed; change one material on its own screen.',
   refuses: ['a name twice in the file', 'a sheet\'s total row', 'a code already used by another material', 'a family not on file', 'a CAS number whose check digit does not match', 'a hazard class with no source', 'a density with no source or outside 0.3 to 2.5 g per ml', 'a unit or supplier not on file'],
 };
 
@@ -52,7 +52,7 @@ export const SUPPLIERS: ImportKindSpec = {
   ],
   instructions: ['A supplier already on file (the same code, or the same name) is skipped. Bank details are not taken from a sheet: add them on the supplier\'s own screen.'],
   naturalKey: 'The supplier code when given, otherwise the name (case and spaces aside).',
-  rule: 'Create only. A supplier already on file is skipped and nothing on it is changed.',
+  rule: 'This only adds new rows. A supplier already on file is skipped and nothing on it is changed.',
   refuses: ['no name', 'a code or name twice in the file', 'a code that belongs to a supplier of another name', 'a GSTIN whose check character does not match', 'a PAN that is not 10 characters in the PAN pattern', 'an email with no @'],
 };
 
@@ -76,7 +76,7 @@ export const SUPPLIER_LOTS: ImportKindSpec = {
     'Rows of one supplier received on one day become one goods receipt with a line for each row.',
   ],
   naturalKey: 'Ingredient, supplier and supplier lot.',
-  rule: 'Create only. A supplier lot already received from that supplier for that ingredient is skipped.',
+  rule: 'This only adds new rows. A supplier lot already received from that supplier for that ingredient is skipped.',
   refuses: ['an ingredient or a supplier not on file', 'a quantity of zero or less', 'a unit not on file, or one that does not convert to the ingredient\'s own unit', 'a received date in the future', 'an expiry or a manufacture date that contradicts the received date', 'the same ingredient, supplier and lot twice in the file'],
 };
 
@@ -93,7 +93,7 @@ export const DILUTIONS: ImportKindSpec = {
   ],
   instructions: ['Add the dilution, its base and its solvent as ingredients first. This sheet records only what each dilution is made of.'],
   naturalKey: 'The dilution code.',
-  rule: 'Create only. A dilution on file with the same base, solvent and shares is skipped. A different ratio is a different material and needs its own code.',
+  rule: 'This only adds new rows. A dilution on file with the same base, solvent and shares is skipped. A different ratio is a different material and needs its own code.',
   refuses: ['a dilution, base or solvent not on file', 'a base that is also the solvent', 'shares that do not add up to exactly 100', 'a dilution already on file with another composition', 'a dilution code twice in the file'],
 };
 
@@ -114,7 +114,7 @@ export const RAW_STOCK_OPENING: ImportKindSpec = {
   ],
   instructions: ['An opening lot lands in quarantine like any raw lot. QC releases it to stock; an import never does. The reason is kept on the import\'s history.'],
   naturalKey: 'The lot number.',
-  rule: 'Create only. A lot number already on file for that ingredient is skipped.',
+  rule: 'This only adds new rows. A lot number already on file for that ingredient is skipped.',
   refuses: ['an ingredient not on file', 'a lot number already used for another ingredient', 'a quantity of zero or less', 'a unit not on file, or one that does not convert to the ingredient\'s own unit', 'no reason', 'a location not on file', 'a manufacture date in the future, or an expiry that is not after it'],
 };
 
@@ -148,7 +148,7 @@ export const PACKAGING_MATERIALS: ImportKindSpec = {
   ],
   instructions: [],
   naturalKey: 'The code.',
-  rule: 'Create only. A code already on file under the same name is skipped.',
+  rule: 'This only adds new rows. A code already on file under the same name is skipped.',
   refuses: ['a code twice in the file', 'a code on file under another name', 'a unit not on file'],
 };
 

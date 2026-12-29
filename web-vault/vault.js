@@ -521,7 +521,7 @@
       body.appendChild(howToSection('Recipes', [
         'Recipes needed lists every factory product\'s formula. Rooh (automation) drafted each one; single chemicals are already sealed at 100 % and only need approving.',
         'Import from a sheet gives you an Excel file with your products and ingredients to choose from. Fill in the recipes, upload it, read the preview, then import.',
-        'A formulator enters a blend\'s recipe, or uploads many at once as CSV (product_code, material_code or material_name, percentage, optional stage and sequence). The file is read here in the Vault — nothing leaves it.',
+        'A formulator enters a blend\'s recipe, or uploads many at once as CSV (Product code, Material code or Material name, Percentage, and if you want Stage and Sequence). The file is read here in the Vault — nothing leaves it.',
         'Check shows every line: unmatched materials are named, a total that is not 100 % is a warning, a percentage of 0 or less stops the upload. Seal writes every recipe or none.',
       ]));
       body.appendChild(howToSection('Approvals', [
@@ -1543,9 +1543,9 @@
   }
 
   var IMPORT_HELP = {
-    allergen: 'material_code,cas,natural_pct,synthetic_pct,source_ref — one row per allergen per material; a row with an empty CAS declares that material contains none of the listed allergens. source_ref names the document each row was read from (the supplier\'s allergen statement and its date): a row without one is refused. Replaces each listed material\'s allergen data.',
-    ifra: 'material_code,amendment,category,restriction_type,max_pct,source_ref — restriction_type RESTRICTED (with max_pct), PROHIBITED or SPECIFICATION; a row with an empty category declares the material not restricted. source_ref names the document each row was read from (the supplier\'s IFRA certificate and its date): a row without one is refused. Replaces each listed material\'s IFRA data.',
-    allergen_ref: 'cas,name,sort_order — the regulated allergen list certificates report against (adds or renames; never deletes).',
+    allergen: 'Columns: Material code, CAS, Natural pct, Synthetic pct, Source ref. One row for each allergen in each material. A row with an empty CAS says the material contains none of the listed allergens. Source ref is the document the row was read from (the supplier\'s allergen statement and its date): a row without one is refused. This replaces the allergen data of each material in the sheet.',
+    ifra: 'Columns: Material code, Amendment, Category, Restriction type, Max pct, Source ref. Restriction type is Restricted (then Max pct is needed), Prohibited or Specification. A row with an empty category says the material is not restricted. Source ref is the document the row was read from (the supplier\'s IFRA certificate and its date): a row without one is refused. This replaces the IFRA data of each material in the sheet.',
+    allergen_ref: 'Columns: CAS, Name, Sort order. This is the list of regulated allergens that certificates report against. It adds or renames; it never deletes.',
   };
   function importCardEl() {
     var kind = h('select', { class: 'fld' }, [
@@ -1553,7 +1553,7 @@
     var help = h('p', { class: 'card-note' }, [IMPORT_HELP.allergen]);
     kind.addEventListener('change', function () { help.textContent = IMPORT_HELP[kind.value]; });
     var file = h('input', { type: 'file', accept: '.csv,text/csv' });
-    var text = h('textarea', { class: 'fld', rows: '6', style: 'width:100%', placeholder: 'Paste CSV here, or choose a file' });
+    var text = h('textarea', { class: 'fld', rows: '6', placeholder: 'Paste CSV here, or choose a file' });
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; if (!f) return;
       var rd = new FileReader(); rd.onload = function () { text.value = String(rd.result || ''); }; rd.readAsText(f);
@@ -1794,12 +1794,13 @@
     });
   }
 
-  var RECIPE_HELP = 'Columns: product_code (or formula_code), material_code or material_name, percentage — optional stage and sequence. ' +
-    'Comma, tab (paste from a spreadsheet) or semicolon separated. A blank product cell repeats the line above. Floor codes are not accepted here.';
+  // FLOOR-FAULTS: the columns as the sheet shows them ("Product code"), never as the database names them. The reader takes both.
+  var RECIPE_HELP = 'The first row names the columns: Product code (or Formula code), Material code (or Material name) and Percentage. Stage and Sequence can be added. ' +
+    'Copy it from a spreadsheet, or use commas or semicolons between the cells. An empty product cell repeats the line above. Floor codes are not accepted here.';
 
   function recipeUploadCard() {
     var file = h('input', { type: 'file', accept: '.csv,.tsv,.txt,text/csv,text/plain' });
-    var text = h('textarea', { class: 'fld', rows: '8', style: 'width:100%;box-sizing:border-box;min-height:150px;margin-top:8px;font-family:var(--font-mono)', placeholder: 'product_code,material_code,percentage\nOUD-01,RM-001,12.5\n,RM-014,87.5' });
+    var text = h('textarea', { class: 'fld', rows: '8', style: 'min-height:150px;margin-top:8px;font-family:var(--font-mono)', placeholder: 'Product code,Material code,Percentage\nOUD-01,RM-001,12.5\n,RM-014,87.5' });
     file.addEventListener('change', function () {
       var f = file.files && file.files[0]; if (!f) return;
       var rd = new FileReader(); rd.onload = function () { text.value = String(rd.result || ''); }; rd.readAsText(f);

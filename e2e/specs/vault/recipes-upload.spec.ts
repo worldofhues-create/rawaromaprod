@@ -12,7 +12,7 @@ test('a product shell gets its recipe by CSV: checked, sealed, and read back; fi
   await signIn(page, 'vault', 'formulator');
   await vaultGo(page, '#/recipes', 'Recipes needed');
   await page.locator('#recipe-upload').click();
-  await page.getByPlaceholder(/product_code,material_code,percentage/).fill(`formula_code,material_code,percentage\n${code},CH-RM-1,100\n`);
+  await page.getByPlaceholder(/Product code,Material code,Percentage/).fill(`formula_code,material_code,percentage\n${code},CH-RM-1,100\n`);
   await page.getByRole('button', { name: 'Check', exact: true }).click();
   await page.locator('#recipe-seal').click();
   const formulaId = shell.body.formulaId;

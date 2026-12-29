@@ -17,7 +17,7 @@ test('compliance data imported by CSV reads back and Recalculate writes a status
   await card.getByRole('button', { name: 'Import', exact: true }).click();
   await expect.poll(() => sql(`select count(*) from formula.compliance_allergen_ref where name='Browser suite test allergen'`, 'vault'), { timeout: 20_000 }).toBe('1');
   await card.locator('select').first().selectOption('allergen');
-  await card.locator('textarea').fill('material_code,cas,natural_pct,synthetic_pct\nCH-RM-1,1111-11-1,0.5,0\n');
+  await card.locator('textarea').fill('Material code,CAS,Natural pct,Synthetic pct,Source ref\nCH-RM-1,1111-11-1,0.5,0,Browser suite supplier statement 1 Dec 2026\n');
   await card.getByRole('button', { name: 'Preview', exact: true }).click();
   await card.getByRole('button', { name: 'Import', exact: true }).click();
   await expect.poll(() => sql(`select count(*) from formula.rm_allergen_composition`, 'vault'), { timeout: 20_000 }).not.toBe('0');

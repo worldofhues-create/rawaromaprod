@@ -123,15 +123,15 @@ export function parseRecipeFile(text: string): ParsedRecipeFile {
   const stageCol = header.findIndex((h) => STAGE_COLUMNS.has(h));
   const seqCol = header.findIndex((h) => SEQUENCE_COLUMNS.has(h));
 
-  if (targetCols.length === 0) fileErrors.push('No product or formula column — add a "product_code" (or "formula_code") column.');
+  if (targetCols.length === 0) fileErrors.push('No product or formula column — add a "Product code" (or "Formula code") column.');
   if (materialCols.length === 0) {
     fileErrors.push(
       floorCol >= 0
-        ? 'Floor codes are not known to the Vault (they stay on the factory box). Use a "material_code" or "material_name" column instead.'
-        : 'No material column — add a "material_code" (or "material_name") column.',
+        ? 'Floor codes are not known to the Vault (they stay on the factory side). Use a "Material code" or "Material name" column instead.'
+        : 'No material column — add a "Material code" (or "Material name") column.',
     );
   }
-  if (pctCol < 0) fileErrors.push('No percentage column — add a "percentage" column.');
+  if (pctCol < 0) fileErrors.push('No percentage column — add a "Percentage" column.');
   if (table.rows.length > MAX_RECIPE_ROWS) fileErrors.push(`Too many lines (${table.rows.length}); at most ${MAX_RECIPE_ROWS} per upload.`);
   if (fileErrors.length > 0) return { delimiter, lines: [], fileErrors };
 

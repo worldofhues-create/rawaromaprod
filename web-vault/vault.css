@@ -36,6 +36,8 @@
  *    the 30px gutter; everything else a screen puts in a card sits on that same gutter. ───── */
 .card{margin-bottom:var(--gr-gap);padding-bottom:var(--pad-card-btm)}
 .card > :not(.card-hd):not(table):not(.empty){margin-left:var(--pad-card);margin-right:var(--pad-card)}
+/* FLOOR-FAULTS: a box to paste into stands inside those margins: at 100% it ran past the card's right edge by both of them. */
+.card > textarea.fld{display:block;box-sizing:border-box;width:calc(100% - 2 * var(--pad-card));min-height:120px;height:auto;padding:10px;line-height:1.5}
 .card > table{min-width:0}
 .card-hd{align-items:center}
 .card-hd .spacer{flex:1}

@@ -133,6 +133,9 @@ export interface FormulaCalcOutcome {
 
 const toNum = (v: string | number | null | undefined) => (v === null || v === undefined ? 0 : Number(v));
 
+/** A column of an import sheet, as the sheet and the help show it: "Source ref", never the name the database uses. */
+const columnWords = (c: string) => (c === 'cas' ? 'CAS' : c.charAt(0).toUpperCase() + c.slice(1).replace(/_/g, ' '));
+
 @Injectable()
 export class ComplianceService {
   private readonly logger = new Logger(ComplianceService.name);
@@ -255,7 +258,7 @@ export class ComplianceService {
       allergen_ref: ['cas', 'name'],
     };
     const missingCols = need[kind].filter((c) => !table.header.includes(c));
-    if (missingCols.length > 0) throw new BadRequestException(`CSV is missing column(s): ${missingCols.join(', ')}`);
+    if (missingCols.length > 0) throw new BadRequestException(`The sheet has no column for: ${missingCols.map(columnWords).join(', ')}.`);
 
     if (kind === 'allergen_ref') return this.importAllergenRefs(table.rows, commit, principal);
 
@@ -267,12 +270,12 @@ export class ComplianceService {
       const ref = code ? await this.materialByCode(code) : null;
       const row: ImportRowResult = { line, materialCode: code, materialName: ref?.materialName ?? null, summary: '' };
       rows.push(row);
-      if (!ref) { row.error = code ? `material code "${code}" is not in the material master` : 'material_code is required'; continue; }
+      if (!ref) { row.error = code ? `material code "${code}" is not in the material master` : 'Material code is required'; continue; }
       const entry = byMaterial.get(ref.materialId) ?? { ref, allergens: [], ifra: [], declaredNone: false, lines: [], sources: new Set<string>() };
       byMaterial.set(ref.materialId, entry);
       entry.lines.push(line);
       /* VA-1: every row names the document it was read from; an import is a declaration of completeness. */
-      if (!isSourced(cells.source_ref)) { row.error = 'source_ref is required: the document this row was read from (e.g. the supplier\'s IFRA certificate and its date)'; continue; }
+      if (!isSourced(cells.source_ref)) { row.error = 'Source ref is required: the document this row was read from (e.g. the supplier\'s IFRA certificate and its date)'; continue; }
       entry.sources.add(cells.source_ref!.trim());
       if (kind === 'allergen') {
         const cas = cells.cas ?? '';
@@ -312,7 +315,7 @@ export class ComplianceService {
     for (const entry of byMaterial.values()) {
       const lineRows = rows.filter((r) => entry.lines.includes(r.line) && !r.error);
       const fail = (msg: string) => lineRows.forEach((r) => { r.error = msg; });
-      if (entry.sources.size > 1) fail('all of a material\'s rows in one import must name the same source_ref');
+      if (entry.sources.size > 1) fail('all of a material\'s rows in one import must name the same source ref');
       if (kind === 'allergen' && entry.declaredNone && entry.allergens.length > 0) fail('this material both declares "no allergens" and lists allergens');
       if (kind === 'ifra') {
         const amendments = new Set([...entry.ifra.map((r) => r.amendment), ...(entry.noneAmendment ? [entry.noneAmendment] : [])]);

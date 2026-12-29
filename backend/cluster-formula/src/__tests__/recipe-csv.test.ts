@@ -79,12 +79,12 @@ test('missing cells and bad sequence numbers are per-line errors; the first line
 test('file-level problems: empty file, missing columns, floor codes are refused (they never reach the Vault)', () => {
   assert.deepEqual(parseRecipeFile('').fileErrors, ['The file is empty — paste a header row and at least one ingredient line.']);
   assert.deepEqual(parseRecipeFile('material_code,percentage\nM,1').fileErrors, [
-    'No product or formula column — add a "product_code" (or "formula_code") column.',
+    'No product or formula column — add a "Product code" (or "Formula code") column.',
   ]);
   assert.deepEqual(parseRecipeFile('product_code,floor_code,percentage\nA,RM-07,100').fileErrors, [
-    'Floor codes are not known to the Vault (they stay on the factory box). Use a "material_code" or "material_name" column instead.',
+    'Floor codes are not known to the Vault (they stay on the factory side). Use a "Material code" or "Material name" column instead.',
   ]);
-  assert.deepEqual(parseRecipeFile('product_code,material_code\nA,M').fileErrors, ['No percentage column — add a "percentage" column.']);
+  assert.deepEqual(parseRecipeFile('product_code,material_code\nA,M').fileErrors, ['No percentage column — add a "Percentage" column.']);
   assert.deepEqual(parseRecipeFile('product_code,material_code,percentage\n').fileErrors, ['No ingredient lines under the header.']);
 });
 

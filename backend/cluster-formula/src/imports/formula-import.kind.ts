@@ -58,7 +58,7 @@ export const FORMULAS: ImportKindSpec = {
     'Upload one version of a formula at a time.',
   ],
   naturalKey: 'The formula code and the version number.',
-  rule: 'Create only. A version already on file is skipped whole and never changed; a change is a new version.',
+  rule: 'This only adds new versions. A version already on file is skipped whole and never changed; to change a recipe, upload it as the next version.',
   refuses: ['a formula not in the Vault', 'an ingredient not in the material list', 'an ingredient or a line number twice in one version', 'parts of zero or less', 'parts that do not add up to 100, 1,000 or another power of ten, or that do not come to exact percentages', 'a version number that is not the one the Vault would seal next', 'a formula whose latest version is waiting for a decision'],
 };
 

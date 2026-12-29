@@ -278,7 +278,7 @@ test('VA-1: a "complete" or "not restricted" claim with no source is refused, an
     `${CODES[M.m4]},51,,,,`, // "not restricted", with no document behind it
   ].join('\n'), true, regulatory);
   assert.equal(noSource.committed, false);
-  assert.match(noSource.rows[0]!.error!, /source_ref is required/);
+  assert.match(noSource.rows[0]!.error!, /Source ref is required/);
   const oldTemplate = await compliance.importCsv('allergen', ['material_code,cas,natural_pct,synthetic_pct', `${CODES[M.m4]},,,`].join('\n'), true, regulatory)
     .catch((e: Error) => e);
   assert.ok(oldTemplate instanceof Error && /source_ref/.test(oldTemplate.message), 'a file without the source column is refused');
