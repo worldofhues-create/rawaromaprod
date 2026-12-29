@@ -33,8 +33,8 @@ test('RAW-NAME: no console page, title, manifest or sign-in says the old company
 
 test('RAW-NAME: the top bars, sign-in cards and welcome name Research-led Aroma Works and RAW OS', () => {
   const shell = read('web/shell.js'), plat = read('web-platform/platform.js'), vault = read('web-vault/vault.js');
-  assert.match(shell, /RawProd<i>·<\/i>Research-led Aroma Works/);
-  assert.match(plat, /'RawProd', h\('i', \{\}, \['·'\]\), 'Research-led Aroma Works'/);
+  assert.match(shell, /RAW OS<i>·<\/i>Research-led Aroma Works/);
+  assert.match(plat, /'RAW OS', h\('i', \{\}, \['·'\]\), 'Research-led Aroma Works'/);
   for (const s of [shell, plat, vault]) assert.match(s, /RAW OS sign-in/);
   assert.match(read('web/rac-preload.js'), /'Research-led Aroma Works'/);
   assert.match(read('web/brand-marks.js'), /name: 'Research-led Aroma Works'/); // REBRAND-2: doc-format.js reads it from the one brand source

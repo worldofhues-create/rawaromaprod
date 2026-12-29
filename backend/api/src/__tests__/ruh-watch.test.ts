@@ -112,7 +112,7 @@ test('a Vault override → an urgent admin note + a C3 override signal, once; no
   assert.equal(note!.severity, 'urgent');
   assert.deepEqual(note!.audience_roles, ['owner', 'admin']);
   assert.equal(note!.deep_link, '#/review');
-  assert.equal(note!.title, `${approverEmail} continued past a Ruh warning: approved many recipes at once in the Vault`);
+  assert.equal(note!.title, `${approverEmail} continued past a Rooh warning: approved many recipes at once in the Vault`);
   const [sig] = await queued(String(note!.dedupe_key));
   assert.equal(sig!.payload!.override!.actorEmail, approverEmail);
   assert.equal(sig!.payload!.override!.reason, 'quarterly release, data follows');

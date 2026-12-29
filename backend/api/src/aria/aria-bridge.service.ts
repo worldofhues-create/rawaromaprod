@@ -85,10 +85,10 @@ export type AriaAskResult =
 
 const MESSAGES: Readonly<Record<AriaUnavailableReason, string>> = {
   not_configured:
-    'Ruh answers from the sales system\'s records, and this console is not connected to the sales system yet. ' +
+    'Rooh answers from the sales system\'s records, and this console is not connected to the sales system yet. ' +
     'Ask me in the sales admin console, or ask an administrator to finish the bridge connection.',
   not_linked:
-    'Ruh answers as your sales system account, and this RawProd sign-in is not linked to one yet. ' +
+    'Rooh answers as your sales system account, and this factory sign-in is not linked to one yet. ' +
     'Use RAW OS sign-in once to link it.',
   refused: 'The sales system could not take that question.',
   rate_limited: 'Too many questions just now. Try again in a minute.',
@@ -188,7 +188,7 @@ export class AriaBridgeService {
       if (outcome === 'unknown_subject' || outcome === 'inactive' || outcome === 'no_roles'
         || outcome === 'demo_refused') {
         return unavailable('not_linked',
-          'Your linked sales system account cannot use Ruh right now (it is unknown, suspended or has no role). '
+          'Your linked sales system account cannot use Rooh right now (it is unknown, suspended or has no role). '
           + 'Ask a sales system administrator.');
       }
       this.logger.warn(`aria bridge refused by ALEMBIC: 403 ${outcome}`);

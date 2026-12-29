@@ -55,7 +55,7 @@ test('the badge is in the top bar of every console — never a dock entry', () =
   assert.ok(!/RaRuh/.test(shell.slice(shell.indexOf('function dockInnerHtml'), shell.indexOf('function togglePin'))), 'not in the Factory dock');
   for (const f of ['web-platform/platform.js', 'web-vault/vault.js']) {
     const js = read(f);
-    assert.match(js, /window\.RaRuh \? RaRuh\.badge\('gbtn'\) : null,\s*h\('button', \{ type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Ruh'/, `${f}: the badge sits beside Ask Ruh`);
+    assert.match(js, /window\.RaRuh \? RaRuh\.badge\('gbtn'\) : null,\s*h\('button', \{ type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Rooh'/, `${f}: the badge sits beside Ask Ruh`);
     // RP-NEW-UI part 3: the Vault draws no dock at all, so there is none for the badge to be in.
     if (f === 'web-vault/vault.js') { assert.doesNotMatch(js, /qdock/, `${f}: no dock`); continue; }
     const dock = js.slice(js.indexOf("var dock = h('div', { class: 'glass glass-deep qdock'"), js.indexOf("var handle = h('button'"));
@@ -135,8 +135,8 @@ test('ruh.js shows no developer text (no table, schema, file, ticket or lane nam
     || /\.(ts|sql|md)\b/.test(s)
     || /\b(RP-[A-Z0-9]+|PB-\d+|lane\b|C3|C4)/.test(s));
   assert.deepEqual(leaks, []);
-  for (const words of ['All clear. Ruh is watching and will tell you when something needs you.', 'Ruh has a warning',
-    'You can go ahead: Ruh never blocks. Type why, and your reason goes to the admins with this warning.', 'Your reason is kept and the admins are told.']) {
+  for (const words of ['All clear. Rooh is watching and will tell you when something needs you.', 'Rooh has a warning',
+    'You can go ahead: Rooh never blocks. Type why, and your reason goes to the admins with this warning.', 'Your reason is kept and the admins are told.']) {
     assert.ok(js.includes(words), words);
   }
 });

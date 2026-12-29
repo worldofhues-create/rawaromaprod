@@ -318,7 +318,7 @@
       err.textContent = 'Sign-in is not switched on here yet. Ask your administrator.';
     }
     var card = h('div', { class: 'login-card' }, [
-      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="Research-led Aroma Works"></span>'),
+      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/raw-logo-white.svg" alt="Research-led Aroma Works"></span>'),
       h('h1', { class: 'mark' }, ['Platform']),
       h('p', { class: 'sub' }, ['Research-led Aroma Works platform operations.']),
       goBtn, err,
@@ -384,7 +384,7 @@
   function raw(html) { var t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; }
   // BrandMark — the RAW logo (UX-D, release/ui/BRAND_ASSETS.md): reversed art on the ink rail.
   function brandMark(sub, onInk) {
-    return raw('<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-white.png" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-ink.png" alt=""></span>') + '<span class="bt">RawProd<small>' + sub + '</small></span></span>');
+    return raw('<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/raw-logo-white.svg" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/raw-logo-abyss.svg" alt=""></span>') + '<span class="bt">RAW OS<small>' + sub + '</small></span></span>');
   }
   // Rail state, as the reference's useRailToggle: collapsed by default (body.rail-off, the dock is
   // the navigation); on a phone the rail opens as a drawer (body.rail-open).
@@ -449,7 +449,7 @@
     if (ariaApi) ariaApi.destroy();
     ariaMode = mode; ariaMsg = s.live ? '' : s.message;
     if (s.live) { ariaApi = AlembicAria.mount({ context: ariaCtx, parent: document.body, ask: ariaAsk }); return; }
-    var msg = ariaMsg, panel = AlembicAria.mount({ context: ariaCtx, prompts: ['Where can I ask Ruh?'], parent: document.body,
+    var msg = ariaMsg, panel = AlembicAria.mount({ context: ariaCtx, prompts: ['Where can I ask Rooh?'], parent: document.body,
       ask: function () { return Promise.resolve({ ok: true, via: 'refusal', text: msg, cited: [] }); } });
     ariaApi = panel;
     var fix = function () { var p = panel.element.querySelector('.aria-empty > p'); if (p && p.textContent !== msg) p.textContent = msg; };
@@ -460,7 +460,7 @@
     if (ariaApi && ariaApi.isOpen()) { ariaApi.close(); return; }
     Promise.all([loadAria(), ariaStatus()]).then(function (v) {
       ariaMount(v[1]); ariaApi.setContext(ariaCtx); ariaApi.open();
-    }).catch(function () { toast('Ruh didn\'t load. Try again.', true); });
+    }).catch(function () { toast('Rooh didn\'t load. Try again.', true); });
   }
   // QuickDock keys: ⌘K Ask Aria (as ALEMBIC Admin/Agent), ⌘\ rail, ⌘1–8 the dock's destinations,
   // ⌘/ the go-to palette; Escape closes.
@@ -540,21 +540,21 @@
     /* Focus mode switch (focus.js), between the sound switch and Sign out. */
     if (window.RaFocus && rme) { var fo = rme.lastChild; if (RaFocus.mountToggle(rme, fo, 'rail-min', 'position:static;margin-left:' + (fo.style.marginLeft === '0px' ? '0' : 'auto'))) fo.style.marginLeft = '0'; }
     var label = (NAV.filter(function (n) { return n.id === activeView; })[0] || {}).label || 'Platform';
-    document.title = label + ' · Platform · RawProd';
+    document.title = label + ' · Platform · RAW OS';
     ariaCtx = 'Platform · ' + label; if (ariaApi) ariaApi.setContext(ariaCtx);
     var bar = h('div', { class: 'bar' }, [
-      h('span', { class: 'bar-brand' }, ['RawProd', h('i', {}, ['·']), 'Research-led Aroma Works']),
+      h('span', { class: 'bar-brand' }, ['RAW OS', h('i', {}, ['·']), 'Research-led Aroma Works']),
       h('h1', {}, [label]),
       h('span', { class: 'chip n', title: 'Only Research-led Aroma Works platform staff can open this console.' }, ['Staff only']),
       h('span', { style: 'flex:1' }),
       // Always-on Ruh: a quiet badge in the top bar (never a dock entry); the panel opens from it.
       window.RaRuh ? RaRuh.badge('gbtn') : null,
-      h('button', { type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Ruh', onclick: toggleAria }, [raw(CI.spark), ' Ask Ruh']),
+      h('button', { type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Rooh', onclick: toggleAria }, [raw(CI.spark), ' Ask Rooh']),
     ]);
     var view = h('section', { class: 'pageview' }, [HELP[activeView] ? h('p', { class: 'screen-help', style: 'margin:0 0 var(--s-snug);font:var(--w-reg) var(--t-body)/1.4 var(--font-ui);color:var(--ink-2);max-width:80ch' }, [HELP[activeView]]) : null, contentEl]);
     var main = h('div', { class: 'main' }, [ bar, h('div', { class: 'content' }, [view])]);
     var dock = h('div', { class: 'glass glass-deep qdock', role: 'toolbar', 'aria-label': 'Quick access' },
-      [h('button', { type: 'button', class: 'brandmark qd-brand', 'aria-label': 'Platform home', onclick: function () { go(visible[0].id); } }, [raw('<span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--dock" src="/logo/rac-wordmark-ink.png" alt=""></span>')]),
+      [h('button', { type: 'button', class: 'brandmark qd-brand', 'aria-label': 'Platform home', onclick: function () { go(visible[0].id); } }, [raw('<span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/raw-logo-abyss.svg" alt=""></span>')]),
        h('button', { type: 'button', id: 'pv-dock-toggle', class: 'qb dk-navtoggle hot', 'aria-label': 'All sections', 'aria-pressed': 'false', onclick: function () { setRail(!railOpen); } },
          [raw(CI.menu), h('span', { class: 'kb' }, [h('span', { class: 'kb-d' }, ['All sections']), h('span', { class: 'kb-m' }, ['More']), h('span', { class: 'kc' }, [' · ⌘\\'])])]),
        h('span', { class: 'sep' })]
@@ -563,7 +563,7 @@
         return h('button', { type: 'button', class: 'qb' + (on ? ' on' : '') + (i < RaDock.PHONE ? ' hot' : ''), 'data-dock': n.id, 'aria-label': n.label, 'aria-pressed': String(on), 'aria-current': on ? 'page' : null, onclick: function () { go(n.id); } },
           [icon(ICONS[n.icon], 17), h('span', { class: 'kb' }, [n.label, h('span', { class: 'kc' }, [' · ⌘' + (i + 1)])])]);
       }))
-      .concat([h('span', { class: 'sep' }), h('button', { type: 'button', class: 'qb hot', 'aria-label': 'Ask Ruh', onclick: toggleAria }, [raw(CI.cmd), h('span', { class: 'kb' }, ['Ask Ruh', h('span', { class: 'kc' }, [' · ⌘K'])])])]));
+      .concat([h('span', { class: 'sep' }), h('button', { type: 'button', class: 'qb hot', 'aria-label': 'Ask Rooh', onclick: toggleAria }, [raw(CI.cmd), h('span', { class: 'kb' }, ['Ask Rooh', h('span', { class: 'kc' }, [' · ⌘K'])])])]));
     var handle = h('button', { type: 'button', class: 'dock-handle', 'aria-label': 'Show quick access dock', onclick: function () { document.body.classList.remove('dock-away'); } }, [h('i')]);
     root.appendChild(h('div', { class: 'app' }, [rail, h('div', { class: 'rail-scrim', onclick: function () { setRail(false); } }), main, handle, dock]));
     applyRail();
@@ -959,7 +959,7 @@
     return h('div', { class: 'card' }, [
       h('div', { class: 'card-hd' }, [h('h2', {}, ['Connection']), h('span', { class: 'n' }, [(s.enabled ? 'On' : 'Off') + ' · secret ' + (s.hasSecret ? 'held' : 'not set')])]),
       h('div', { style: 'padding:0 var(--pad-card) var(--pad-card-btm);max-width:560px' }, [
-        h('p', { class: 't-cap' }, ['Every update between the factory and the sales system is signed with the shared secret. Set the same secret in the sales system\'s connector for RawProd.']),
+        h('p', { class: 't-cap' }, ['Every update between the factory and the sales system is signed with the shared secret. Set the same secret in the sales system\'s connector for the factory.']),
         row('Link', on), row('Sales system address (https)', url), row('Shared secret', secret), err,
         h('div', { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' }, [save]),
         h('p', { class: 't-cap', style: 'margin-top:10px' }, ['Last set up ' + fmtDt(s.configuredAt) + '. The secret is stored locked and never shown again. Every change is kept in the audit log.']),

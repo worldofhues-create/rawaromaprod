@@ -60,23 +60,23 @@
   }
 
   function ruhCard(res) {
-    if (res.status >= 400) return '<div class="card"><div class="card-hd"><h2>Let Ruh draft formulas</h2></div><div class="card-bd">' + errBox(err(res, 'Not available (' + res.status + ').')) + '</div></div>';
+    if (res.status >= 400) return '<div class="card"><div class="card-hd"><h2>Let Rooh draft formulas</h2></div><div class="card-bd">' + errBox(err(res, 'Not available (' + res.status + ').')) + '</div></div>';
     var s = data(res) || {}, f = s.formulator || { state: 'none' }, you = s.you || {};
     var state, action = '';
     if (f.state === 'active') {
-      state = chip('g', 'Ruh can draft formulas');
+      state = chip('g', 'Rooh can draft formulas');
     } else if (f.state === 'pending') {
       state = chip('a', 'Waiting for a second owner') +
         '<p style="margin:10px 0 0">Requested by <b>' + escHtml(who(f.requestedBy)) + '</b> on ' + escHtml(day(f.requestedDt)) + '; expires ' + escHtml(day(f.expiresDt)) + ' if nobody approves.</p>' +
         '<p style="margin:6px 0 0">Can approve: ' + ((f.approvers || []).length ? f.approvers.map(function (a) { return '<b>' + escHtml(who(a)) + '</b>'; }).join(', ') : muted('nobody yet — add a second, independent owner or admin')) + '</p>';
-      if (you.canApprove) action = '<button type="button" class="btn p" id="fs-ruh-approve" data-req="' + escHtml(f.requestId) + '">Approve — let Ruh draft formulas</button>';
+      if (you.canApprove) action = '<button type="button" class="btn p" id="fs-ruh-approve" data-req="' + escHtml(f.requestId) + '">Approve — let Rooh draft formulas</button>';
     } else {
       state = chip('n', 'Not set up');
-      if (you.canRequest) action = '<button type="button" class="btn p" id="fs-ruh-request">Let Ruh draft formulas</button>';
+      if (you.canRequest) action = '<button type="button" class="btn p" id="fs-ruh-request">Let Rooh draft formulas</button>';
     }
-    return '<div class="card" data-testid="ruh-card" style="margin-bottom:18px"><div class="card-hd"><h2>Let Ruh draft formulas</h2><span class="chip k">Two owners</span></div><div class="card-bd">' +
-      '<p style="margin:0 0 10px;color:var(--ink-2)">Ruh (automation) drafts a Vault formula for every product. It never signs in, never sees anything but what it drafts, and can never approve: one person approves each formula in the Vault.</p>' +
-      '<ol style="margin:0 0 12px;padding-left:20px;color:var(--ink-2)"><li><b>Owner 1</b> clicks <i>Let Ruh draft formulas</i>.</li><li><b>A different owner</b> opens this screen and clicks <i>Approve</i>.</li></ol>' +
+    return '<div class="card" data-testid="ruh-card" style="margin-bottom:18px"><div class="card-hd"><h2>Let Rooh draft formulas</h2><span class="chip k">Two owners</span></div><div class="card-bd">' +
+      '<p style="margin:0 0 10px;color:var(--ink-2)">Rooh (automation) drafts a Vault formula for every product. It never signs in, never sees anything but what it drafts, and can never approve: one person approves each formula in the Vault.</p>' +
+      '<ol style="margin:0 0 12px;padding-left:20px;color:var(--ink-2)"><li><b>Owner 1</b> clicks <i>Let Rooh draft formulas</i>.</li><li><b>A different owner</b> opens this screen and clicks <i>Approve</i>.</li></ol>' +
       state + (you.note ? '<p class="t-cap" style="margin:8px 0 0">' + escHtml(you.note) + '</p>' : '') +
       (action ? '<div style="margin-top:12px">' + action + '</div>' : '') + '</div></div>';
   }
@@ -119,7 +119,7 @@
     var note = d.vaultError ? '<p class="t-cap" style="color:var(--amber);margin:0 0 var(--s-tight)">The Vault did not answer; formula codes are hidden until it does.</p>' : '';
     var draft = canWrite && counts.none ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px">' +
       '<button type="button" class="btn p" id="fs-draft">Draft formulas</button>' +
-      '<span class="t-cap">For each ticked product Ruh drafts one formula in the Vault. A single chemical is sealed at 100 % of its own material and sent for approval; a blend waits for its recipe in the Vault (“Recipes needed”).</span></div>' : '';
+      '<span class="t-cap">For each ticked product Rooh drafts one formula in the Vault. A single chemical is sealed at 100 % of its own material and sent for approval; a blend waits for its recipe in the Vault (“Recipes needed”).</span></div>' : '';
     var sheet = can('masterdata:floor_code:write') && can('masterdata:material:reveal')
       ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="btn" id="fs-sheet">Download the recipe sheet</button>' +
         '<span class="t-cap">A blank Excel sheet with every product and every ingredient to choose from, with floor codes and colours. Fill in the recipes and upload it in the Vault, under Recipes needed.</span></div>' : '';
@@ -132,23 +132,23 @@
   function wire(V) {
     var req = $('fs-ruh-request');
     if (req) req.onclick = function () {
-      raConfirm('Ask for Ruh (automation) to get the formulator role? A different owner or admin must approve it before Ruh can draft anything.', function () {
+      raConfirm('Ask for Rooh (automation) to get the formulator role? A different owner or admin must approve it before Rooh can draft anything.', function () {
         req.disabled = true;
         tunnel('/v1/service-principals/ruh/formulator-request', { method: 'POST', body: {} }).then(function (res) {
           if (res.status >= 400) { req.disabled = false; toast(err(res, 'Could not ask. Try again.'), 'bad'); return; }
           toast('Requested — now a second owner approves it here', 'good'); loadView();
         }).catch(function () { req.disabled = false; toast('Can\'t connect. Try again.', 'bad'); });
-      }, { title: 'Let Ruh draft formulas', confirmLabel: 'Ask', tone: 'accent' });
+      }, { title: 'Let Rooh draft formulas', confirmLabel: 'Ask', tone: 'accent' });
     };
     var ap = $('fs-ruh-approve');
     if (ap) ap.onclick = function () {
-      raConfirm('Approve: Ruh (automation) may draft and seal formulas in the Vault. It can never approve one.', function () {
+      raConfirm('Approve: Rooh (automation) may draft and seal formulas in the Vault. It can never approve one.', function () {
         ap.disabled = true;
         tunnel('/v1/vault-role-grant-requests/' + ap.getAttribute('data-req') + '/approve', { method: 'POST', body: {} }).then(function (res) {
           if (res.status >= 400) { ap.disabled = false; toast(err(res, 'Could not approve. Try again.'), 'bad'); return; }
-          toast('Approved — Ruh can draft formulas', 'good'); loadView();
+          toast('Approved — Rooh can draft formulas', 'good'); loadView();
         }).catch(function () { ap.disabled = false; toast('Can\'t connect. Try again.', 'bad'); });
-      }, { title: 'Approve Ruh', confirmLabel: 'Approve', tone: 'good' });
+      }, { title: 'Approve Rooh', confirmLabel: 'Approve', tone: 'good' });
     };
     var sh = $('fs-sheet');
     if (sh) sh.onclick = function () {
@@ -200,7 +200,7 @@
     if (!picks.length) { toast('Tick at least one product.', 'bad'); return; }
     var singles = picks.filter(function (p) { return p.kind === 'single_chemical'; }).length;
     var overrides = picks.filter(function (p) { return p.overrideCatalogue; }).length;
-    raConfirm('Ruh drafts ' + picks.length + ' formula(s): ' + singles + ' single chemical(s) sealed at 100 % and sent for approval, ' + (picks.length - singles) + ' blend(s) waiting for a recipe in the Vault.' +
+    raConfirm('Rooh drafts ' + picks.length + ' formula(s): ' + singles + ' single chemical(s) sealed at 100 % and sent for approval, ' + (picks.length - singles) + ' blend(s) waiting for a recipe in the Vault.' +
       (overrides ? ' ' + overrides + ' of the single chemicals are blends in the sales catalogue — you are overriding it.' : '') +
       (picks.length > DRAFT_AT_ONCE ? ' They are drafted ' + DRAFT_AT_ONCE + ' at a time; keep this page open until it finishes.' : ''), function () {
       btn.disabled = true;

@@ -61,7 +61,7 @@ export class RuhGuardInterceptor implements NestInterceptor {
         if (!override || !reasonOk(override.reason)) {
           throw new DomainError(
             'RUH_CONFIRM_REQUIRED',
-            override ? `Type a reason of at least ${RUH_REASON_MIN} characters to continue.` : 'Ruh has a warning about this. Read it, then type why you are going ahead.',
+            override ? `Type a reason of at least ${RUH_REASON_MIN} characters to continue.` : 'Rooh has a warning about this. Read it, then type why you are going ahead.',
             409,
             { risks: ev.risks, action: guard.action, actionLabel: ev.actionLabel, severity: topSeverity(ev.risks) },
           );

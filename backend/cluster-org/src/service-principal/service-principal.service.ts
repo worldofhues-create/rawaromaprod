@@ -109,7 +109,7 @@ export class ServicePrincipalService {
     const existing = await this.findRuh();
     if (existing) {
       if (existing.accountKind !== 'SERVICE') {
-        throw DomainError.conflict(`${RUH_PRINCIPAL.email} belongs to an ordinary account — Ruh cannot be set up until it is removed.`);
+        throw DomainError.conflict(`${RUH_PRINCIPAL.email} belongs to an ordinary account — Rooh cannot be set up until it is removed.`);
       }
       return existing;
     }
@@ -128,7 +128,7 @@ export class ServicePrincipalService {
       })
       .onConflictDoNothing();
     const row = await this.findRuh();
-    if (!row || row.accountKind !== 'SERVICE') throw DomainError.conflict('The Ruh service account could not be created.');
+    if (!row || row.accountKind !== 'SERVICE') throw DomainError.conflict('The Rooh service account could not be created.');
     if (this.auditSink && row.createdBy === principal.userId) {
       await this.auditSink
         .record({
@@ -163,7 +163,7 @@ export class ServicePrincipalService {
       return {
         account: null,
         formulator: { state: 'none' },
-        you: { canRequest: isOwnerAdmin, canApprove: false, note: isOwnerAdmin ? null : 'Only an owner or admin can set Ruh up.' },
+        you: { canRequest: isOwnerAdmin, canApprove: false, note: isOwnerAdmin ? null : 'Only an owner or admin can set Rooh up.' },
       };
     }
     const account = {
@@ -202,7 +202,7 @@ export class ServicePrincipalService {
       return {
         account,
         formulator: { state: 'none' },
-        you: { canRequest: isOwnerAdmin, canApprove: false, note: isOwnerAdmin ? null : 'Only an owner or admin can ask for Ruh\'s grant.' },
+        you: { canRequest: isOwnerAdmin, canApprove: false, note: isOwnerAdmin ? null : 'Only an owner or admin can ask for Rooh\'s grant.' },
       };
     }
     const approvers = await this.security.vaultGrantApprovers(pending.vaultRoleGrantRequestId);
@@ -238,11 +238,11 @@ export class ServicePrincipalService {
   async mintVaultToken(purpose: string): Promise<{ token: string; userId: string }> {
     const ruh = await this.findRuh();
     if (!ruh || ruh.accountKind !== 'SERVICE') {
-      throw DomainError.forbidden('AUTH_FORBIDDEN', 'Ruh is not set up yet — an owner must click "Let Ruh draft formulas" and a second owner approve it.');
+      throw DomainError.forbidden('AUTH_FORBIDDEN', 'Rooh is not set up yet — an owner must click "Let Rooh draft formulas" and a second owner approve it.');
     }
     const statusUpper = ruh.status ? ruh.status.toUpperCase() : null;
     if (ruh.isActive === false || (statusUpper !== null && statusUpper !== 'ACTIVE')) {
-      throw DomainError.forbidden('AUTH_FORBIDDEN', 'The Ruh service account is switched off.');
+      throw DomainError.forbidden('AUTH_FORBIDDEN', 'The Rooh service account is switched off.');
     }
     const roles = (
       await this.db
@@ -263,14 +263,14 @@ export class ServicePrincipalService {
     );
     const decision = DECISION_PERMISSIONS.filter((p) => held.has(p));
     if (decision.length > 0) {
-      await this.audit(ruh.userId, 'security.service_token.refused', `Ruh holds a decision permission (${decision.join(', ')}) — refused`, 'refuse');
-      throw DomainError.forbidden('AUTH_FORBIDDEN', 'Ruh must never hold an approval permission; refusing to act as it.');
+      await this.audit(ruh.userId, 'security.service_token.refused', `Rooh holds a decision permission (${decision.join(', ')}) — refused`, 'refuse');
+      throw DomainError.forbidden('AUTH_FORBIDDEN', 'Rooh must never hold an approval permission; refusing to act as it.');
     }
     const missing = RUH_DRAFTING_PERMISSIONS.filter((p) => !held.has(p));
     if (missing.length > 0) {
       throw DomainError.forbidden(
         'AUTH_FORBIDDEN',
-        'Ruh is not allowed to draft formulas yet — the formulator grant needs a second owner\'s approval.',
+        'Rooh is not allowed to draft formulas yet — the formulator grant needs a second owner\'s approval.',
       );
     }
     const token = await this.jwt.signAccess({
@@ -282,7 +282,7 @@ export class ServicePrincipalService {
       sid: randomUUID(),
       authTime: Math.floor(Date.now() / 1000),
     });
-    await this.audit(ruh.userId, 'security.service_token.minted', `Ruh token for: ${purpose.slice(0, 200)}`, 'allow');
+    await this.audit(ruh.userId, 'security.service_token.minted', `Rooh token for: ${purpose.slice(0, 200)}`, 'allow');
     return { token, userId: ruh.userId };
   }
 
@@ -308,6 +308,6 @@ export class ServicePrincipalService {
 
 function assertOwnerAdmin(principal: AuthPrincipal): void {
   if (!(principal.roles ?? []).some((r) => OWNER_ADMIN.includes(r.toLowerCase()))) {
-    throw DomainError.forbidden('AUTH_FORBIDDEN', 'Only an owner or admin can set up the Ruh service account.');
+    throw DomainError.forbidden('AUTH_FORBIDDEN', 'Only an owner or admin can set up the Rooh service account.');
   }
 }

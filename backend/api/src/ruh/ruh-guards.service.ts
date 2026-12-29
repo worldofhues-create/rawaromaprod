@@ -283,7 +283,7 @@ export class RuhGuardsService {
       risks.push({
         code, severity: 'warn',
         title: `${name} is at the ${e.limit} edge of the spec`,
-        detail: `${name} ${v}${unit} is within ${round1(e.share * 100)}% of the ${e.limit} limit ${e.limit === 'lower' ? min : max}${unit} (spec ${min}–${max}${unit}; Ruh flags within ${s['guard.coaEdgeMarginPct']}%). It passes, but a re-test or a second sample is cheap insurance.`,
+        detail: `${name} ${v}${unit} is within ${round1(e.share * 100)}% of the ${e.limit} limit ${e.limit === 'lower' ? min : max}${unit} (spec ${min}–${max}${unit}; Rooh flags within ${s['guard.coaEdgeMarginPct']}%). It passes, but a re-test or a second sample is cheap insurance.`,
       });
     };
     check('Specific gravity', '', coa.sg, coa.sg_min, coa.sg_max, 'COA_SG_AT_EDGE');

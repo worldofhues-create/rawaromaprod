@@ -64,5 +64,5 @@ test('Factory setup: no developer text on screen (no table, schema, file, ticket
   // Every figure shows where it came from, in plain words.
   assert.match(js, /From a document/);
   assert.match(js, /From the catalogue/);
-  assert.match(js, /Ruh\\'s estimate/);
+  assert.match(js, /Rooh\\'s estimate/);
 });

@@ -40,7 +40,7 @@
     __fgzones__: 'Each finished-goods zone: its colour, the colour name and the initials printed on every label.',
     __shelfdisplay__: 'A live board for the floor: what to put away and what to pick, bin by bin.',
     __packinglists__: 'Which bottle, cap, label and carton each pack takes. A pack with no list cannot be packed.',
-    __factorysetup__: 'The checklist that gets the factory ready. Approve Ruh\'s drafts one row at a time or together.',
+    __factorysetup__: 'The checklist that gets the factory ready. Approve Rooh\'s drafts one row at a time or together.',
     __formulasetup__: 'Which formula each product is made from. The recipe itself stays in the Vault.',
     __recvaudit__: 'Check each PO line as it comes off the truck. The rule for short and extra is shown before you start.',
     __payrelease__: 'Ask for, approve and release supplier payments. The person who raised the PO cannot pay it.',

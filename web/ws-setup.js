@@ -26,7 +26,7 @@
   function muted(v) { return '<span style="color:var(--ink-3)">' + escHtml(v) + '</span>'; }
   function btn(attrs, label, cls) { return '<button type="button" class="btn ' + (cls || 'sm') + '" ' + attrs + '>' + label + '</button>'; }
   function stale() { return st.nav !== 'factorysetup'; }
-  var SOURCE = { document: ['g', 'From a document'], 'catalogue fact': ['b', 'From the catalogue'], estimate: ['a', 'Ruh\'s estimate'] };
+  var SOURCE = { document: ['g', 'From a document'], 'catalogue fact': ['b', 'From the catalogue'], estimate: ['a', 'Rooh\'s estimate'] };
   function sourceChip(s) { var x = SOURCE[s] || ['n', s]; return chip(x[0], x[1]); }
   var LIGHT = { off: 'Off', simulator: 'On-screen (lit bins on the Shelf display)', http: 'Hardware controller', unset: 'Not set yet' };
   var canRackWrite = function () { return can('location:rack_master:write') && can('location:shelf_master:write') && can('location:bin_master:write'); };
@@ -65,19 +65,19 @@
         cat.products > 0 ? escHtml(cat.products + ' products received — ' + cat.singleChemicals + ' single chemicals, ' + cat.blends + ' blends') + (cat.lastSyncedAt ? ' · last update ' + escHtml(new Date(cat.lastSyncedAt).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })) : '')
           : 'Nothing received yet. In the sales admin console, open Produce &amp; dispatch → Factory setup and press “Set up factory catalogue”.'),
       step(packs.needsDensity === 0, 'Pack sizes',
-        escHtml(packs.ok + ' pack sizes have a weight') + (packs.needsDensity ? ' · ' + escHtml(packs.needsDensity + ' sold by volume need a density (' + packs.productsNeedingDensity + ' products)') + ' — Ruh drafts them and an admin approves them in the sales admin console.' : '.')),
+        escHtml(packs.ok + ' pack sizes have a weight') + (packs.needsDensity ? ' · ' + escHtml(packs.needsDensity + ' sold by volume need a density (' + packs.productsNeedingDensity + ' products)') + ' — Rooh drafts them and an admin approves them in the sales admin console.' : '.')),
       step(qc.products > 0 && qc.missing === 0 && qc.proposed === 0, 'QC specs',
         escHtml(qc.approved + ' approved · ' + qc.proposed + ' drafted, waiting for approval · ' + qc.missing + ' missing') + '. A product with no approved spec cannot get a certificate of analysis, a label or a shelf.',
-        canQc && qc.missing > 0 ? btn('id="sv-draft-qc"', 'Ask Ruh to draft QC specs', 'sm p') : ''),
+        canQc && qc.missing > 0 ? btn('id="sv-draft-qc"', 'Ask Rooh to draft QC specs', 'sm p') : ''),
       step(racks.bins > 0, 'Racks',
-        escHtml(racks.zones + ' zones · ' + racks.racks + ' racks · ' + racks.bins + ' bins') + (racks.proposed ? ' · a layout from Ruh is waiting below.' : '.'),
-        canRack && !racks.proposed && cat.products > 0 ? btn('id="sv-draft-racks"', 'Ask Ruh for a rack layout', 'sm' + (racks.bins ? '' : ' p')) : ''),
+        escHtml(racks.zones + ' zones · ' + racks.racks + ' racks · ' + racks.bins + ' bins') + (racks.proposed ? ' · a layout from Rooh is waiting below.' : '.'),
+        canRack && !racks.proposed && cat.products > 0 ? btn('id="sv-draft-racks"', 'Ask Rooh for a rack layout', 'sm' + (racks.bins ? '' : ' p')) : ''),
       step(mode !== 'off' && mode !== 'unset', 'Pick-to-light', escHtml(LIGHT[mode] || mode) + (mode === 'simulator' ? '. A hardware controller can be connected later in Platform → Pick-to-light.' : '.')),
       step(true, 'Label printer', 'Nothing to set up: labels print from the browser — 100×50 mm, 100×150 mm, 62 mm continuous or an A4 sheet.'),
       step(fx.products > 0 && fx.linked === fx.products && fx.approved === fx.products, 'Formulas linked',
         escHtml(fx.linked + ' of ' + fx.products + ' products have a formula') +
           (fx.approved == null ? (fx.linked ? ' · the Vault did not say how many are approved' : '') : escHtml(' · ' + fx.approved + ' approved')) +
-          '. Ruh drafts one formula per product from the catalogue\'s single chemical / blend; formulas are approved in the Vault.',
+          '. Rooh drafts one formula per product from the catalogue\'s single chemical / blend; formulas are approved in the Vault.',
         canFormulas && fx.linked < fx.products ? btn('id="sv-open-formulas"', 'Open Formula setup', 'sm') : ''),
       step(!(bl.unknownSku || bl.noFormulaLink || bl.noApprovedFormula || bl.qtyNotInKg), 'Sales requirements blocked',
         escHtml((bl.unknownSku || 0) + ' unknown product · ' + (bl.noFormulaLink || 0) + ' no formula linked · ' + (bl.noApprovedFormula || 0) + ' no approved formula · ' + (bl.qtyNotInKg || 0) + ' quantity not in kg'))
@@ -98,9 +98,9 @@
   }
 
   function draftQc(b) {
-    b.disabled = true; b.textContent = 'Ruh is drafting…';
+    b.disabled = true; b.textContent = 'Rooh is drafting…';
     tunnel('/v1/factory-setup/qc-proposals/draft', { method: 'POST', body: {} }).then(function (res) {
-      if (res.status >= 400) { toast(err(res, 'Ruh could not draft. Try again.'), 'bad'); b.disabled = false; b.textContent = 'Ask Ruh to draft QC specs'; return; }
+      if (res.status >= 400) { toast(err(res, 'Rooh could not draft. Try again.'), 'bad'); b.disabled = false; b.textContent = 'Ask Rooh to draft QC specs'; return; }
       var d = data(res) || {};
       var not = (d.notDrafted || []).length;
       toast(d.message || ((d.drafted || 0) + ' QC specs drafted' + (not ? ' · ' + not + ' could not be drafted' : '') + ' — they wait for approval below.'), not && !d.drafted ? 'bad' : 'good');
@@ -111,8 +111,8 @@
   function draftRacks(b) {
     b.disabled = true;
     tunnel('/v1/factory-setup/rack-proposals/draft', { method: 'POST', body: {} }).then(function (res) {
-      if (res.status >= 400) { toast(err(res, 'Ruh could not draft a layout. Try again.'), 'bad'); b.disabled = false; return; }
-      toast('Ruh drafted a rack layout — check the counts below, then accept it.', 'good'); loadView();
+      if (res.status >= 400) { toast(err(res, 'Rooh could not draft a layout. Try again.'), 'bad'); b.disabled = false; return; }
+      toast('Rooh drafted a rack layout — check the counts below, then accept it.', 'good'); loadView();
     }).catch(function () { toast('Can\'t connect. Try again.', 'bad'); b.disabled = false; });
   }
 
@@ -139,11 +139,11 @@
         '<details style="margin-top:4px"><summary class="t-cap" style="cursor:pointer">Why</summary><p class="t-cap" style="max-width:360px;white-space:normal">' + escHtml(p.evidence) + '</p></details></td>' +
         cells + (canDecide ? '<td class="r" style="white-space:nowrap">' + btn('data-approve="' + p.setupProposalId + '"', 'Approve', 'sm p') + ' ' + btn('data-reject="' + p.setupProposalId + '"', 'Reject') + '</td>' : '') + '</tr>';
     }).join('');
-    host.innerHTML = '<div class="card"><div class="card-hd"><h2>QC specs drafted by Ruh</h2><span class="n">' + rows.length + ' waiting · nothing reaches a certificate or a label until it is approved</span>' +
+    host.innerHTML = '<div class="card"><div class="card-hd"><h2>QC specs drafted by Rooh</h2><span class="n">' + rows.length + ' waiting · nothing reaches a certificate or a label until it is approved</span>' +
       (canDecide && rows.length ? '<span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">' + btn('id="sv-qc-all"', 'Select all') + btn('id="sv-qc-approve"', 'Approve selected', 'sm p') + btn('id="sv-qc-reject"', 'Reject selected') + '</span>' : '') + '</div>' +
       '<div class="card-bd">' + (rows.length ? '<div style="overflow-x:auto"><table><thead><tr>' + (canDecide ? '<th></th>' : '') + '<th>Product</th>' +
         QC_FIELDS.map(function (f) { return '<th>' + f[1] + '</th>'; }).join('') + (canDecide ? '<th class="r">Decide</th>' : '') + '</tr></thead><tbody>' + body + '</tbody></table></div>'
-        : '<div class="empty"><h3>No drafts waiting</h3><p>Ask Ruh to draft QC specs for the products that have none.</p></div>') + '</div></div>';
+        : '<div class="empty"><h3>No drafts waiting</h3><p>Ask Rooh to draft QC specs for the products that have none.</p></div>') + '</div></div>';
     [].forEach.call(host.querySelectorAll('[data-approve]'), function (b) { b.onclick = function () { decideQc([b.getAttribute('data-approve')], 'approve'); }; });
     [].forEach.call(host.querySelectorAll('[data-reject]'), function (b) { b.onclick = function () { decideQc([b.getAttribute('data-reject')], 'reject'); }; });
     var picked = function () { return [].map.call(host.querySelectorAll('[data-pick]:checked'), function (x) { return x.getAttribute('data-pick'); }); };
@@ -176,7 +176,7 @@
       return '<tr><td>' + mono(z.zone) + '</td><td>' + escHtml(z.label) + '</td><td>' + escHtml(z.products) + '</td><td>' + escHtml(z.onHandKg) + ' kg</td>' +
         '<td>' + num(z, 'racks', i, 99) + '</td><td>' + num(z, 'shelvesPerRack', i, 30) + '</td><td>' + num(z, 'binsPerShelf', i, 50) + '</td><td data-bins="' + i + '">' + (z.racks * z.shelvesPerRack * z.binsPerShelf) + '</td></tr>';
     }).join('');
-    host.innerHTML = '<div class="card"><div class="card-hd"><h2>Rack layout drafted by Ruh</h2>' + sourceChip(p.source) +
+    host.innerHTML = '<div class="card"><div class="card-hd"><h2>Rack layout drafted by Rooh</h2>' + sourceChip(p.source) +
       '<span class="n">change the counts if the floor differs, then accept — the bins are built and can be labelled at once</span></div><div class="card-bd">' +
       '<p class="t-cap" style="margin:0 0 10px">' + escHtml(p.evidence) + '</p>' +
       '<div style="overflow-x:auto"><table><thead><tr><th>Zone</th><th>Family</th><th>Products</th><th>Held</th><th>Racks</th><th>Shelves / rack</th><th>Bins / shelf</th><th>Bins</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
@@ -204,7 +204,7 @@
     if (rej) rej.onclick = function () {
       tunnel('/v1/factory-setup/rack-proposals/' + p.setupProposalId + '/decide', { method: 'POST', body: { decision: 'reject' } }).then(function (res) {
         if (res.status >= 400) { toast(err(res, 'Not saved. Try again.'), 'bad'); return; }
-        toast('Layout rejected. Ask Ruh again, or lay racks out by hand on Rack layout.', 'good'); loadView();
+        toast('Layout rejected. Ask Rooh again, or lay racks out by hand on Rack layout.', 'good'); loadView();
       });
     };
   }

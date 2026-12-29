@@ -26,9 +26,9 @@ for (const dir of ['web', 'web-vault', 'web-platform']) {
     assert.equal(h, NEW_LOCKUP);
   });
   /* Part 2: the welcome is now RAC OS's Console Entry preloader, ported. It draws the lockup itself from the white
-     mark (`data-logo`), "RAC" and Entry's line, so no picture of any lockup line can come back through it. */
+     mark (`data-logo`: since FLOOR-FAULTS the RAW mark, which is the whole word, so no letters are typed) and Entry's line, so no picture of any lockup line can come back through it. */
   test(`${dir}: the welcome is RAC OS's Entry preloader, drawn from the white mark, with no FRAGRANCE ARCHITECTS`, () => {
-    assert.match(readFileSync(join(root, dir, 'index.html'), 'utf8'), /data-logo="\/logo\/rac-icon-shell-fluke-white\.png"/);
+    assert.match(readFileSync(join(root, dir, 'index.html'), 'utf8'), /data-logo="\/logo\/raw-logo-white\.svg"/);
     const pre = readFileSync(join(root, dir, 'rac-preload.js'), 'utf8');
     assert.equal(pre, readFileSync(join(root, 'web/rac-preload.js'), 'utf8'), 'the same welcome in all three consoles');
     assert.match(pre, /'BECAUSE EVERY GREAT FRAGRANCE', 'STARTS RAW\.'/);

@@ -131,10 +131,10 @@ interface LoginHistoryRow {
 
 const CONSOLE_LABEL: Record<string, string> = { factory: 'Factory', platform: 'Platform', vault: 'Vault' };
 
-/** "ALEMBIC SSO · Factory", "Vault step-up", "Password" — the words the consoles show in "How". */
+/** "RAW OS sign-in · Factory", "Vault step-up", "Password" — the words the consoles show in "How". */
 export function signInMethodLabel(method: string, console: string | null): string {
   if (method === 'VAULT_STEP_UP') return 'Vault step-up';
   if (method === 'PASSWORD') return 'Password';
   const where = console ? CONSOLE_LABEL[console] ?? console : null;
-  return where ? `ALEMBIC SSO · ${where}` : 'ALEMBIC SSO';
+  return where ? `RAW OS sign-in · ${where}` : 'RAW OS sign-in';
 }

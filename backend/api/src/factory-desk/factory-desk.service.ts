@@ -24,7 +24,7 @@ import { codeText, qtyToMg } from '../floor/floor-code.service.js';
 type Row = Record<string, unknown>;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TZ = 'Asia/Kolkata';
-export const COVER_NOT_HELD = 'Cover in days needs a planned daily use; RawProd does not hold one, so cover is not computed.';
+export const COVER_NOT_HELD = 'Cover in days needs a planned daily use; the factory does not hold one, so cover is not computed.';
 
 export function page(limitRaw: unknown, cursorRaw: unknown, cap = 100): { limit: number; offset: number } {
   const n = Number(limitRaw ?? 50);

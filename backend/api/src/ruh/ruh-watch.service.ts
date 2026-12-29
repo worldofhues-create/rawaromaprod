@@ -160,7 +160,7 @@ export class RuhWatchService implements OnModuleDestroy {
         await this.insights.recordOverride({
           principal,
           guard: o.action,
-          actionLabel: VAULT_ACTION_LABELS[o.action] ?? 'went ahead in the Vault despite a Ruh warning',
+          actionLabel: VAULT_ACTION_LABELS[o.action] ?? 'went ahead in the Vault despite a Rooh warning',
           reason: o.reason,
           risks: o.risks,
           console: 'vault',

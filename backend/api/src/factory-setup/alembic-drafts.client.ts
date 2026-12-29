@@ -45,7 +45,7 @@ export class AlembicDraftsClient {
     let url: string | null = null;
     try { url = cfg?.webhookUrl ? `${new URL(cfg.webhookUrl).origin}${ALEMBIC_QC_DRAFTS_PATH}` : null; } catch { url = null; }
     if (!tenantId || !cfg?.enabled || !secret || !url) {
-      return { ok: false, reason: 'not_configured', message: 'This factory is not connected to the sales system yet, so Ruh cannot draft. Finish the sales system bridge connection first.' };
+      return { ok: false, reason: 'not_configured', message: 'This factory is not connected to the sales system yet, so Rooh cannot draft. Finish the sales system bridge connection first.' };
     }
     const body = JSON.stringify({ tenantId, subject, skuCodes });
     let res: Response;

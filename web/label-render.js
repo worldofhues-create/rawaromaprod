@@ -354,7 +354,7 @@
     var cut = false;
     rows.forEach(function (r) {
       for (var i = 0; i < Math.max(r[0].length, r[1].length); i++, y += fh * 1.35) {
-        if (y + fh * 2.7 > codesTop - 4) { if (!cut) T(M, y, right - M, fh, 'More on the record in RawProd: it does not fit on this page.', { b: true }); cut = true; return; }
+        if (y + fh * 2.7 > codesTop - 4) { if (!cut) T(M, y, right - M, fh, 'More on the record in RAW OS: it does not fit on this page.', { b: true }); cut = true; return; }
         if (r[0][i]) T(M, y, kw, fh, r[0][i], { c: C.gunmetal });
         if (r[1][i]) T(M + kw + 4, y, vw, fh, r[1][i], { b: true, mono: RAC_CODE_RE.test(r[1][i]) || undefined });
       }

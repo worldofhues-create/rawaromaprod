@@ -54,7 +54,7 @@ test('login-history: newest first, with who/how/result in plain words and the ac
   assert.deepEqual(top.map((r) => [r.who, r.how, r.result]), [
     ['Unknown', 'Password', 'Refused: Password sign-in is retired. Sign in via ALEMBIC.'],
     [email, 'Vault step-up', 'Refused: Account inactive'],
-    [email, 'ALEMBIC SSO · Factory', 'Success'],
+    [email, 'RAW OS sign-in · Factory', 'Success'],
   ]);
   assert.equal(top[2]!.email, email, 'no recorded email falls back to the account email');
   assert.equal(top[1]!.ip, '198.51.100.2');
@@ -72,8 +72,8 @@ test('login-history: pages with an opaque cursor, bounded limit', async () => {
 });
 
 test('signInMethodLabel: the words every console shows under "How"', () => {
-  assert.equal(signInMethodLabel('ALEMBIC_SSO', 'platform'), 'ALEMBIC SSO · Platform');
-  assert.equal(signInMethodLabel('ALEMBIC_SSO', null), 'ALEMBIC SSO');
+  assert.equal(signInMethodLabel('ALEMBIC_SSO', 'platform'), 'RAW OS sign-in · Platform');
+  assert.equal(signInMethodLabel('ALEMBIC_SSO', null), 'RAW OS sign-in');
   assert.equal(signInMethodLabel('VAULT_STEP_UP', 'vault'), 'Vault step-up');
   assert.equal(signInMethodLabel('PASSWORD', null), 'Password');
 });

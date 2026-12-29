@@ -41,7 +41,7 @@ html,body{background:var(--rl-mist);color:var(--rl-ink);font-family:var(--rl-fon
   box-shadow:1px 0 0 var(--rl-edge);transition:width var(--rl-t-enter) var(--rl-spr)}
 .vx-brand{height:64px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px 0 20px}
 .vx-home{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0;border:0;background:none;color:var(--rl-ink);cursor:pointer;text-align:left;white-space:nowrap}
-.vx-mark{width:28px;height:20px;flex:none;object-fit:contain}
+.vx-mark{width:62px;height:25px;flex:none;object-fit:contain}
 .vx-brand-t{font:400 15px/1 var(--rl-font-ui);letter-spacing:-.02em;color:var(--rl-graphite)}
 .vx-brand-t b{font-weight:700;color:var(--rl-ink)}
 .vx-brand-site{padding-left:10px;box-shadow:inset 1px 0 0 var(--rl-kit-rule);font:400 9px/20px var(--rl-font-mono);letter-spacing:.14em;color:var(--rl-steel)}

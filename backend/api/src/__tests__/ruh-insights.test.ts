@@ -196,7 +196,7 @@ test('override: an urgent note for the admins, an audit row, and a C3 signal car
   assert.equal(row!.severity, 'urgent');
   assert.equal(row!.source, 'override');
   assert.deepEqual(row!.audience_roles, ['owner', 'admin']);
-  assert.match(String(row!.title), /^prod-.*@rawaroma\.test continued past a Ruh warning: plan SO-9 ahead of higher-ranked orders$/);
+  assert.match(String(row!.title), /^prod-.*@rawaroma\.test continued past a Rooh warning: plan SO-9 ahead of higher-ranked orders$/);
   const [audit] = await testClient()`select action, entity_type, entity_id::text, after from platform.audit_events where action = 'ruh.override' and entity_id = ${subject.id}::uuid`;
   assert.equal((audit!.after as Record<string, unknown>).reason, 'customer collecting today');
   const [sig] = await queued(r.dedupeKey);
@@ -217,7 +217,7 @@ test('settings: defaults, validated changes, audited; an unknown key or bad valu
   assert.equal(d.find((x) => x.key === 'watch.intervalSeconds')!.value, RUH_DEFAULTS['watch.intervalSeconds']);
   await settings.update({ 'watch.intervalSeconds': 0, 'guard.coaEdgeMarginPct': 10 }, owner);
   assert.equal((await settings.get())['watch.intervalSeconds'], 0, '0 turns the engine off');
-  await assert.rejects(settings.update({ 'nope.key': 1 }, owner), /no Ruh setting/);
+  await assert.rejects(settings.update({ 'nope.key': 1 }, owner), /no Rooh setting/);
   await assert.rejects(settings.update({ 'guard.coaEdgeMarginPct': 500, 'watch.intervalSeconds': 60 }, owner), /coaEdgeMarginPct/);
   assert.equal((await settings.get())['watch.intervalSeconds'], 0, 'a refused change changes nothing');
   await assert.rejects(settings.update({ 'links.vaultUrl': 'http://insecure.example' }, owner), /https/);

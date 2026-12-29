@@ -119,7 +119,7 @@ test('a REFUSED sign-in is recorded: unknown account — the email it named, the
   const [row] = await rowsFor(c.userAgent);
   assert.equal(row!.outcome, 'REFUSED');
   assert.equal(row!.reason_code, 'AUTH_UNKNOWN_USER');
-  assert.match(row!.reason!, /No RawProd account is provisioned/);
+  assert.match(row!.reason!, /There is no RAW OS factory account/);
   assert.equal(row!.email, email);
   assert.equal(row!.user_id, null);
   assert.equal(row!.session_id, null);

@@ -99,7 +99,7 @@ export class FactorySetupService {
     for (const t of todo) {
       const a = answer.items.find((x) => x.sku_code === t.sku_code);
       const draft = a ? readQcDraft(a.draft) : null;
-      if (!draft) { notDrafted.push({ sku: t.sku_code, reason: a?.reason ?? 'Ruh had nothing to propose' }); continue; }
+      if (!draft) { notDrafted.push({ sku: t.sku_code, reason: a?.reason ?? 'Rooh had nothing to propose' }); continue; }
       const evidence = [...new Set(Object.values(draft).map((f) => (f as { evidence: string }).evidence))].join(' · ').slice(0, 4000);
       const inserted = await this.sql`
         insert into production.setup_proposal (kind, product_id, subject_label, payload, source, evidence, proposer, proposed_by)

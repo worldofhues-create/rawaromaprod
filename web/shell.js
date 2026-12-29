@@ -554,8 +554,8 @@
   function brandMark(sub, onInk, compact) {
     // UX-D (release/ui/BRAND_ASSETS.md): the RAW logo, not a letter tile — reversed art on the ink
     // rail, colour art on light glass; logo/brand.css fixes the height per context.
-    return '<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (compact ? '<span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--dock" src="/logo/rac-wordmark-ink.png" alt=""></span>' : (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-white.png" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--rail" src="/logo/rac-wordmark-ink.png" alt=""></span>')) +
-      (compact ? '' : '<span class="bt">RawProd' + (sub ? '<small>' + sub + '</small>' : '') + '</span>') + '</span>';
+    return '<span class="brandmark' + (onInk ? ' on-ink' : '') + '">' + (compact ? '<span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/raw-logo-abyss.svg" alt=""></span>' : (onInk ? '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/raw-logo-white.svg" alt=""></span>' : '<span class="brand-lockup brand-lockup--rail"><img class="brand-logo brand-logo--rail" src="/logo/raw-logo-abyss.svg" alt=""></span>')) +
+      (compact ? '' : '<span class="bt">RAW OS' + (sub ? '<small>' + sub + '</small>' : '') + '</span>') + '</span>';
   }
   // GCard — one card shell so every panel is the same shape: glass, lift, title + caption, the
   // top-right expand affordance, body, optional foot. `span`/`rows` are the 12-col grid classes.
@@ -766,7 +766,7 @@
     var msg = _ariaMsg;
     _aria = AlembicAria.mount({
       context: ariaContext(),
-      prompts: ['Where can I ask Ruh?'],
+      prompts: ['Where can I ask Rooh?'],
       ask: function () { return Promise.resolve({ ok: true, via: 'refusal', text: msg, cited: [] }); },
       parent: document.body,
     });
@@ -781,7 +781,7 @@
   function toggleAria() {
     if (_aria && _aria.isOpen()) { _aria.close(); return; }
     Promise.all([loadAria(), ariaStatus()]).then(function (v) { var a = ariaPanel(v[1]); a.setContext(ariaContext()); a.open(); })
-      .catch(function () { toast('Ruh didn\'t load. Try again.', 'bad'); });
+      .catch(function () { toast('Rooh didn\'t load. Try again.', 'bad'); });
   }
 
   /* ---------------- render: shell + data view ---------------- */
@@ -844,7 +844,7 @@
   }
   function dockInnerHtml() {
     var items = dockNav();
-    return '<button type="button" class="brandmark qd-brand" id="ra-dock-home" aria-label="Dashboard"><span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/rac-icon-shell-fluke-ink.png" alt=""><img class="brand-wordmark brand-wordmark--dock" src="/logo/rac-wordmark-ink.png" alt=""></span></button>' +
+    return '<button type="button" class="brandmark qd-brand" id="ra-dock-home" aria-label="Dashboard"><span class="brand-lockup brand-lockup--dock"><img class="brand-logo brand-logo--dock" src="/logo/raw-logo-abyss.svg" alt=""></span></button>' +
       '<button type="button" id="ra-dock-toggle" class="qb dk-navtoggle hot" aria-label="All sections" aria-pressed="false">' + CI.menu +
         '<span class="kb"><span class="kb-d">All sections</span><span class="kb-m">More</span><span class="kc"> · ⌘\\</span></span></button>' +
       '<span class="sep"></span>' +
@@ -855,7 +855,7 @@
           icon(n[2], 17) + '<span class="kb">' + n[1] + '<span class="kc"> · ⌘' + (i + 1) + '</span></span></button>';
       }).join('') +
       '<span class="sep"></span>' +
-      '<button type="button" class="qb hot" id="ra-aria-dock" aria-label="Ask Ruh">' + CI.cmd + '<span class="kb">Ask Ruh<span class="kc"> · ⌘K</span></span></button>';
+      '<button type="button" class="qb hot" id="ra-aria-dock" aria-label="Ask Rooh">' + CI.cmd + '<span class="kb">Ask Rooh<span class="kc"> · ⌘K</span></span></button>';
   }
   // Pin / unpin from the sections sheet: repaint the rail rows and the dock only (the page stays).
   function togglePin(k) {
@@ -908,13 +908,13 @@
       '<div class="main">' +
         '<div id="ra-net-banner" class="net-banner"><span class="dot"></span><span>Offline. Showing the last data loaded; changes won\'t save until you reconnect.</span></div>' +
         '<div class="bar">' +
-          '<span class="bar-brand">RawProd<i>·</i>Research-led Aroma Works</span>' +
+          '<span class="bar-brand">RAW OS<i>·</i>Research-led Aroma Works</span>' +
           '<h1 id="ra-title">' + R.label + '</h1>' +
           '<span style="flex:1"></span>' +
           switcher +
           vaultLaunchHtml() +
           '<span id="ra-ruh-slot"></span>' +
-          '<button type="button" class="gbtn acc" id="ra-aria" aria-label="Ask Ruh">' + CI.spark + ' Ask Ruh</button>' +
+          '<button type="button" class="gbtn acc" id="ra-aria" aria-label="Ask Rooh">' + CI.spark + ' Ask Rooh</button>' +
           '<div style="position:relative">' +
             '<button type="button" id="ra-bell" class="gbtn" title="Alerts" aria-label="Alerts">' + CI.bell +
               '<span id="ra-bell-badge" class="t-num" style="display:none"></span></button>' +
@@ -2881,7 +2881,7 @@
     $('app').className = '';
     $('app').innerHTML =
       '<div class="login-wrap"><div class="login-card">' +
-        '<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="Research-led Aroma Works"></span>' +
+        '<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/raw-logo-white.svg" alt="Research-led Aroma Works"></span>' +
         '<h1 class="mark">Factory</h1>' +
         '<p class="sub">Research-led Aroma Works production.</p>' +
         '<a id="lb" href="' + (alembicSignInUrl('factory') || '#') + '" class="btn p"' + (ALEMBIC_CONSOLE_URL ? '' : ' aria-disabled="true"') + '>RAW OS sign-in &rarr;</a>' +

@@ -60,7 +60,7 @@ for (const [name, url] of [['factory', URLS.factory], ['platform', URLS.platform
     await expect(page.locator('#rac-pl')).toBeHidden({ timeout: 20_000 });
     await shot(page, `signin-${name}`);
     await expect(wrap).toHaveCSS('background-color', INK);
-    await expect(page.locator('.login-card .brand-logo--login')).toHaveAttribute('src', /rac-icon-shell-fluke-white\.png$/);
+    await expect(page.locator('.login-card .brand-logo--login')).toHaveAttribute('src', /raw-logo-white\.svg$/);
     await expect(page.locator('.login-card')).toHaveCSS('font-family', /Manrope/);
     await noStickyFooter(page);
   });

@@ -80,7 +80,7 @@ export class FormulaSetupController {
     const reason = body.ruhOverride?.reason?.trim() ?? '';
     if (risks.length > 0 && reason.length < RUH_REASON_MIN) {
       throw new DomainError('RUH_CONFIRM_REQUIRED',
-        reason ? `Type a reason of at least ${RUH_REASON_MIN} characters to continue.` : 'Ruh has a warning about this approval. Read it, then type why you are going ahead.',
+        reason ? `Type a reason of at least ${RUH_REASON_MIN} characters to continue.` : 'Rooh has a warning about this approval. Read it, then type why you are going ahead.',
         409, { risks, action: RUH_VAULT_BULK_ACTION, actionLabel: `approve ${body.versionIds.length} recipes at once` });
     }
     const results = await this.setup.approveMany(body.versionIds, body.remarks, principal);

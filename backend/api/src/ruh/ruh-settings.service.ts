@@ -104,7 +104,7 @@ export class RuhSettingsService {
     if (entries.length === 0) throw new BadRequestException('Name at least one setting to change.');
     const parsed: Array<[RuhSettingKey, unknown]> = [];
     for (const [key, raw] of entries) {
-      if (!(RUH_SETTING_KEYS as string[]).includes(key)) throw new BadRequestException(`There is no Ruh setting called "${key}".`);
+      if (!(RUH_SETTING_KEYS as string[]).includes(key)) throw new BadRequestException(`There is no Rooh setting called "${key}".`);
       const schema = (RUH_SETTINGS.shape as Record<string, z.ZodTypeAny>)[key]!;
       const value = raw === '' ? null : raw;
       const r = schema.safeParse(value);

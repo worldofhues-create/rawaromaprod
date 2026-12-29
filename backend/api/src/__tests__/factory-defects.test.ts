@@ -86,9 +86,9 @@ test('printed heading and wording read Research-led Aroma Works, never an old na
     assert.doesNotMatch(text, /Raw Aromachem|RawAromaChem|RAW AROMA CHEM|Raw Aroma Chem/, f);
     assert.doesNotMatch(text, /bar-brand">Alembic|class="bt">Alembic|'Alembic', h\('i'/, f);
   }
-  assert.match(read('web/shell.js'), /<span class="bar-brand">RawProd<i>·<\/i>Research-led Aroma Works<\/span>/);
-  assert.match(read('web-platform/platform.js'), /class: 'bar-brand' \}, \['RawProd', h\('i', \{\}, \['·'\]\), 'Research-led Aroma Works'\]/);
-  assert.match(read('web/index.html'), /<title>Factory · RawProd<\/title>/);
+  assert.match(read('web/shell.js'), /<span class="bar-brand">RAW OS<i>·<\/i>Research-led Aroma Works<\/span>/);
+  assert.match(read('web-platform/platform.js'), /class: 'bar-brand' \}, \['RAW OS', h\('i', \{\}, \['·'\]\), 'Research-led Aroma Works'\]/);
+  assert.match(read('web/index.html'), /<title>Factory · RAW OS<\/title>/);
 });
 
 test('the phone keeps the Exit focus mode pill off the top of the screen', () => {

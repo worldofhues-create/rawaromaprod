@@ -135,7 +135,7 @@ const BLOCK_FIX: Record<string, { title: (n: number) => string; fix: string; rol
   },
   NO_FORMULA_LINK: {
     title: (n) => `${plural(n, 'order')} waiting: the product has no formula linked`,
-    fix: 'Link the product to its Vault formula on Formula setup (or let Ruh draft a shell for it), then a formulator seals and approves the recipe.',
+    fix: 'Link the product to its Vault formula on Formula setup (or let Rooh draft a shell for it), then a formulator seals and approves the recipe.',
     roles: ['production'], link: () => '#/go/formulasetup',
   },
   NO_APPROVED_FORMULA: {
@@ -296,7 +296,7 @@ export function detectQc(f: QcFacts, s: RuhSettings): InsightDraft[] {
       kind: 'qc.no_spec', severity: p.pendingBatches > 0 ? 'warn' : 'suggest', audienceRoles: ['qc'], console: 'factory',
       subject: { type: 'product', id: p.productId, code: p.productCode },
       title: `No QC spec for ${p.productCode ?? 'a product'} in production`,
-      body: `${p.pendingBatches ? `${plural(p.pendingBatches, 'batch', 'batches')} of it ${p.pendingBatches === 1 ? 'needs' : 'need'} COA results, ` : ''}${p.openRequirements ? `${plural(p.openRequirements, 'open order')}, ` : ''}and a COA cannot be recorded without the spec. Enter it on QC specs (COA), or approve Ruh's draft on Factory setup.`,
+      body: `${p.pendingBatches ? `${plural(p.pendingBatches, 'batch', 'batches')} of it ${p.pendingBatches === 1 ? 'needs' : 'need'} COA results, ` : ''}${p.openRequirements ? `${plural(p.openRequirements, 'open order')}, ` : ''}and a COA cannot be recorded without the spec. Enter it on QC specs (COA), or approve Rooh's draft on Factory setup.`,
       deepLink: `#/go/coaspec/${p.productId}`, prediction: null, dedupeKey: `qc.no_spec:${p.productId}`, mirror: false,
     });
   }
@@ -304,7 +304,7 @@ export function detectQc(f: QcFacts, s: RuhSettings): InsightDraft[] {
     out.push({
       kind: 'qc.proposals_waiting', severity: 'suggest', audienceRoles: ['qc'], console: 'factory',
       subject: { type: 'setup_proposal' },
-      title: `Ruh drafted ${plural(f.proposals.qcSpec, 'QC spec')} for you to check`,
+      title: `Rooh drafted ${plural(f.proposals.qcSpec, 'QC spec')} for you to check`,
       body: 'Each draft shows where its figures came from. Approve or reject them on Factory setup; nothing is used until a person approves it.',
       deepLink: '#/go/factorysetup', prediction: null, dedupeKey: 'qc.proposals_waiting', mirror: false,
     });
@@ -313,7 +313,7 @@ export function detectQc(f: QcFacts, s: RuhSettings): InsightDraft[] {
     out.push({
       kind: 'shelf.rack_proposal_waiting', severity: 'suggest', audienceRoles: ['warehouse'], console: 'factory',
       subject: { type: 'setup_proposal' },
-      title: 'Ruh drafted a rack layout for you to check',
+      title: 'Rooh drafted a rack layout for you to check',
       body: 'Adjust the counts if the shelves differ, then approve it on Factory setup to create the racks, shelves and bins.',
       deepLink: '#/go/factorysetup', prediction: null, dedupeKey: 'shelf.rack_proposal_waiting', mirror: false,
     });
@@ -381,8 +381,8 @@ export function detectVault(f: VaultFacts): InsightDraft[] {
   if (f.ruhGrantPending) {
     out.push({
       kind: 'vault.ruh_grant_pending', severity: 'suggest', audienceRoles: ['owner', 'admin'], console: 'factory', subject: { type: 'vault' },
-      title: 'Letting Ruh draft formulas is waiting for a second owner',
-      body: 'One owner asked; a different owner or admin approves it on Formula setup. Ruh only drafts shells; people seal and approve recipes.',
+      title: 'Letting Rooh draft formulas is waiting for a second owner',
+      body: 'One owner asked; a different owner or admin approves it on Formula setup. Rooh only drafts shells; people seal and approve recipes.',
       deepLink: '#/go/formulasetup', prediction: null, dedupeKey: 'vault.ruh_grant_pending', mirror: true,
     });
   }
@@ -499,7 +499,7 @@ export function detectBridge(f: BridgeFacts, s: RuhSettings, now: Date): Insight
     out.push({
       kind: 'bridge.not_connected', severity: 'warn', audienceRoles: PLATFORM_ROLES, console: 'platform', subject: { type: 'bridge' },
       title: 'The factory is not connected to the sales system',
-      body: 'Orders, QC releases and Ruh\'s notes cannot reach the sales system until an administrator enters the bridge address and secret.',
+      body: 'Orders, QC releases and Rooh\'s notes cannot reach the sales system until an administrator enters the bridge address and secret.',
       deepLink: '#/bridge', prediction: null, dedupeKey: 'bridge.not_connected', mirror: false,
     });
   } else {
@@ -540,7 +540,7 @@ export function detectBridge(f: BridgeFacts, s: RuhSettings, now: Date): Insight
   if (f.ruhQueue.parked > 0 || (f.ruhQueue.waiting > 0 && ruhMin >= staleMin)) {
     out.push({
       kind: 'ruh.signals_stuck', severity: 'warn', audienceRoles: PLATFORM_ROLES, console: 'platform', subject: { type: 'bridge' },
-      title: 'Ruh\'s notes to the sales system are queued',
+      title: 'Rooh\'s notes to the sales system are queued',
       body: `${plural(f.ruhQueue.waiting, 'note')} waiting${ruhMin >= 1 ? ` (oldest ${Math.round(ruhMin)} min)` : ''}${f.ruhQueue.parked ? `, ${f.ruhQueue.parked} refused by the sales system` : ''}. They are kept and sent as soon as the sales system answers; admins in the sales system will not see them until then.`,
       deepLink: '#/bridge', prediction: null, dedupeKey: 'ruh.signals_stuck', mirror: false,
     });

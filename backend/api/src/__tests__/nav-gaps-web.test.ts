@@ -46,7 +46,7 @@ test('staff wording: the display text changed, the identifiers did not', () => {
     assert.ok(js.includes('RAW OS sign-in'), f); // RAW-NAME (owner, 20 Dec 2026): RAC OS is now RAW OS
     assert.ok(!js.includes('RAC OS sign-in'), f);
     assert.doesNotMatch(js, /Sign in via ALEMBIC [^*]*['<]|'Sign in via ALEMBIC/, f);
-    assert.match(js, /Ask Ruh/, f);
+    assert.match(js, /Ask Rooh/, f);
     assert.match(js, /ALEMBIC_CONSOLE_URL/, `${f}: the config name stays`);
   }
   assert.match(read('web/screen-guide.js'), /'\/v1\/bridge\/requirements': 'Sales requirements'/);

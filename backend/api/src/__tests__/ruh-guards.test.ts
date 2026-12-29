@@ -181,7 +181,7 @@ test('COA release at the edge of the spec → warn (it still passes); comfortabl
   await assertQuiet('POST', '/v1/batch-coas/:id/release', { id: edge.batchCoaId! }, {}, 'qc.release_at_spec_edge');
   await testClient()`update production.batch_coa set flash_point_result_c = 119.8 where batch_coa_id = ${edge.batchCoaId!}::uuid`;
   const risks = await assertWarnsThenProceeds('POST', '/v1/batch-coas/:id/release', { id: edge.batchCoaId! }, {}, 'qc.release_at_spec_edge', 'COA_FLASH_POINT_AT_EDGE');
-  assert.match(risks[0]!.detail, /Flash point 119\.8 °C is within 2% of the upper limit 120 °C \(spec 110–120 °C; Ruh flags within 5%\)/);
+  assert.match(risks[0]!.detail, /Flash point 119\.8 °C is within 2% of the upper limit 120 °C \(spec 110–120 °C; Rooh flags within 5%\)/);
   await settings.update({ 'guard.coaEdgeMarginPct': 10 }, actor);
   const r2 = await call('POST', '/v1/batch-coas/:id/release', { id: edge.batchCoaId! }, {});
   assert.ok((r2.error!.details as { risks: Risk[] }).risks.some((x) => x.code === 'COA_SG_AT_EDGE'), 'SG at 8 % is an edge once the margin is 10 %');

@@ -115,7 +115,7 @@ test('QC: COA missing / release waiting past the hour thresholds; NO_SPEC for pr
   assert.equal(by['qc.release_waiting']!.severity, 'urgent', '40 h ≥ 3 × 12 h');
   assert.equal(by['qc.release_waiting']!.deepLink, '#/go/coa/c1');
   assert.ok(by['qc.no_spec:p1'] && !by['qc.no_spec:p2'], 'only products with work waiting');
-  assert.match(by['qc.proposals_waiting']!.title, /Ruh drafted 3 QC specs/);
+  assert.match(by['qc.proposals_waiting']!.title, /Rooh drafted 3 QC specs/);
   assert.equal(by['shelf.rack_proposal_waiting']!.audienceRoles[0], 'warehouse');
 });
 

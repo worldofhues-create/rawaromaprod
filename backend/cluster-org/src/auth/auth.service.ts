@@ -451,7 +451,7 @@ export class AuthService {
       if (!byEmail) {
         throw new DomainError(
           'AUTH_UNKNOWN_USER',
-          `No RawProd account is provisioned for ${email}. Ask an administrator to create one before opening this console.`,
+          `There is no RAW OS factory account for ${email}. Ask an administrator to create one before opening this console.`,
           401,
         );
       }

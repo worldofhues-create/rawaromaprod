@@ -228,7 +228,7 @@ const vault = (method: string, path: string, who: { token: string }, body?: unkn
 test('1. two owners grant Ruh formulator — the requester cannot approve their own request, a second owner can', async () => {
   const before = await main('POST', '/v1/formula-setup/shells', people.production, { products: [{ productId: BLEND.productId, kind: 'blend' }] });
   assert.equal(before.status, 403, 'no shells before Ruh is granted');
-  assert.match(before.json.error.message, /Ruh is not set up yet/);
+  assert.match(before.json.error.message, /Rooh is not set up yet/);
 
   const req = await main('POST', '/v1/service-principals/ruh/formulator-request', people.ownerA, {});
   assert.equal(req.status, 201, JSON.stringify(req.json));

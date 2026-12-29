@@ -125,7 +125,7 @@
       var dr = null; try { dr = await tunnel('/v1/factory-setup/qc-proposals'); } catch (e) { dr = null; }
       var draft = dr && dr.status < 400 && (data(dr) || []).filter(function (d) { return d.productId === row.productId; })[0];
       if (draft && hasScreen('factorysetup')) {
-        var m = openSheet({ title: 'Quality spec', meta: escHtml(row.productCode || ''), body: '<p>Ruh has drafted this spec and it waits for a decision.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' + btn('id="qs-draft"', 'See the draft', 'p') + btn('id="qs-own"', 'Enter it myself', '') + '</div>' });
+        var m = openSheet({ title: 'Quality spec', meta: escHtml(row.productCode || ''), body: '<p>Rooh has drafted this spec and it waits for a decision.</p><div style="display:flex;gap:8px;flex-wrap:wrap">' + btn('id="qs-draft"', 'See the draft', 'p') + btn('id="qs-own"', 'Enter it myself', '') + '</div>' });
         $('qs-draft').onclick = function () { m.close(); navTo('factorysetup', draft.setupProposalId); };
         $('qs-own').onclick = function () { m.close(); openCoaSpec(row); };
         return;
@@ -148,7 +148,7 @@
   function productSteps(p) {
     return p.missing.map(function (k) {
       var s = PRODUCT[k]; if (!s) return '';
-      return '<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span style="flex:1;min-width:150px">' + escHtml(s[0]) + (k === 'packing_list' && p.packs ? ' (' + p.packsListed + ' of ' + p.packs + ' done)' : k === 'spec' && p.drafted ? ' (Ruh\'s draft waits)' : '') + '</span>' +
+      return '<li style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:6px 0"><span style="flex:1;min-width:150px">' + escHtml(s[0]) + (k === 'packing_list' && p.packs ? ' (' + p.packsListed + ' of ' + p.packs + ' done)' : k === 'spec' && p.drafted ? ' (Rooh\'s draft waits)' : '') + '</span>' +
         (mayDo(k) ? btn('data-step="' + k + '" data-pid="' + escHtml(p.productId) + '"', escHtml(s[1])) : '<span class="t-cap">' + escHtml(WHO[k]) + '</span>') + '</li>';
     }).join('');
   }

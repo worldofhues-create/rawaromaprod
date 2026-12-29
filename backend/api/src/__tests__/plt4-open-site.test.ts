@@ -25,6 +25,7 @@ import { META_PERMISSIONS } from '../../../backend-kernel/src/decorators/metadat
 import { SiteSetupService, SETUP_STATUS, type CheckItem } from '../platform-ops/site-setup.service.js';
 import { PlatformOpsController } from '../platform-ops/platform-ops.controller.js';
 import { ROLES, PLATFORM_OPS_ROLES } from '../../../../scripts/ra-roles.js';
+import { assertCacheAtLeast } from './sw-cache.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 const sql = () => testClient();
@@ -144,5 +145,7 @@ test('PLT-4: the console opens a site through the wizard only for those who may,
   assert.match(js, /not_per_site: 'Not per site yet'/);
   assert.match(js, /Step 1 of 3\./);
   assert.match(js, /Step 3 of 3\./);
-  assert.match(readFileSync(join(ROOT, 'web-platform/sw.js'), 'utf8'), /const CACHE = 'platform-shell-v36'; \/\/ v36: PLT-4/);
+  const sw = readFileSync(join(ROOT, 'web-platform/sw.js'), 'utf8');
+  assertCacheAtLeast(sw, 'platform-shell', 36); // shipped in v36: any later bump keeps the old copy evicted
+  assert.match(sw, /v36: PLT-4/);
 });

@@ -298,7 +298,7 @@ export class SecurityService {
           entityType: 'user_master',
           entityId: userId,
           reason: `email changed from "${target.email ?? ''}" to "${email}"`
-            + (target.alembicSubject ? ' — alembic_subject cleared, re-bind required on next ALEMBIC sign-in' : ''),
+            + (target.alembicSubject ? '. The link to their RAW OS account is cleared: their next RAW OS sign-in makes it again' : ''),
           result: 'allow',
         })
         .catch(() => {});

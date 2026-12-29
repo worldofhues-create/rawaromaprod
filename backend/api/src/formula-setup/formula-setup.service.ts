@@ -243,7 +243,7 @@ export class FormulaSetupService {
         `)) as unknown as unknown[];
         out.set(r.productId, updated.length > 0);
         if (updated.length > 0) {
-          await this.auditLink(tx, principal, r.productId, null, r.formulaId, `formula shell drafted by Ruh (${input?.kind ?? r.kind ?? 'unknown'}${kindSource.has(r.productId) ? `, ${kindSource.get(r.productId)}` : ''})`);
+          await this.auditLink(tx, principal, r.productId, null, r.formulaId, `formula shell drafted by Rooh (${input?.kind ?? r.kind ?? 'unknown'}${kindSource.has(r.productId) ? `, ${kindSource.get(r.productId)}` : ''})`);
         }
       }
       return out;

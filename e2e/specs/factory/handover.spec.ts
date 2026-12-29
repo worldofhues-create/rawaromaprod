@@ -33,7 +33,7 @@ test('a forged signature and an unknown person are refused', async ({ page }) =>
   await expect(page.locator('#ra-side')).toHaveCount(0);
   const stranger = await page.context().newPage();
   await stranger.goto(`${URLS.factory}/#assertion=${encodeURIComponent(mintAssertion('nobody@rawaroma.local', 'factory'))}`);
-  await expect(stranger.locator('#lerr')).toContainText('No RawProd account');
+  await expect(stranger.locator('#lerr')).toContainText('no RAW OS factory account');
 });
 
 test('filling cannot read the sign-in history', async ({ page }) => {

@@ -134,10 +134,10 @@
   }
   function act(item, action, body) {
     return cfg.call('POST', '/v1/ruh/insights/' + item.id + '/' + action, body || {}).then(function (r) {
-      if (r.status >= 400) { say((r.json && r.json.error && r.json.error.message) || 'Ruh could not save that. Try again.', true); return; }
-      say(action === 'snooze' ? 'Snoozed. Ruh will bring it back.' : action === 'done' ? 'Marked done.' : 'Dismissed.');
+      if (r.status >= 400) { say((r.json && r.json.error && r.json.error.message) || 'Rooh could not save that. Try again.', true); return; }
+      say(action === 'snooze' ? 'Snoozed. Rooh will bring it back.' : action === 'done' ? 'Marked done.' : 'Dismissed.');
       return refresh(true);
-    }).catch(function () { say('Ruh could not save that. Try again.', true); });
+    }).catch(function () { say('Rooh could not save that. Try again.', true); });
   }
   function say(msg, bad) { if (cfg && cfg.toast) cfg.toast(msg, !!bad); }
 
@@ -146,7 +146,7 @@
   function paintBadge(b) {
     var n = openCount();
     b.setAttribute('data-top', state.top || 'none');
-    var label = n ? 'Ruh: ' + n + ' open' + (state.counts.urgent ? ', ' + state.counts.urgent + ' urgent' : '') : 'Ruh: nothing needs you';
+    var label = n ? 'Rooh: ' + n + ' open' + (state.counts.urgent ? ', ' + state.counts.urgent + ' urgent' : '') : 'Rooh: nothing needs you';
     b.setAttribute('aria-label', label); b.title = label;
     var c = b.querySelector('.ruh-n'); if (c) { c.textContent = n > 99 ? '99+' : String(n); c.style.display = n ? '' : 'none'; }
   }
@@ -154,7 +154,7 @@
   /** A badge button for the console's top bar. `cls` matches the bar's own buttons. */
   function badge(cls) {
     var b = el('button', { type: 'button', class: (cls || 'gbtn') + ' ruh-badge', 'data-ruh-badge': true, onclick: function (e) { e.stopPropagation(); toggle(); } },
-      [svg(GLYPH, 15), el('span', { class: 'ruh-l', text: 'Ruh' }), el('span', { class: 'ruh-n', text: '0', style: 'display:none' })]);
+      [svg(GLYPH, 15), el('span', { class: 'ruh-l', text: 'Rooh' }), el('span', { class: 'ruh-n', text: '0', style: 'display:none' })]);
     badges.push(b); paintBadge(b);
     return b;
   }
@@ -166,20 +166,20 @@
     function paintMute() {
       var on = ruhSoundOn();
       mute.setAttribute('aria-pressed', on ? 'true' : 'false');
-      mute.setAttribute('aria-label', on ? 'Mute Ruh’s urgent sound' : 'Unmute Ruh’s urgent sound');
+      mute.setAttribute('aria-label', on ? 'Mute Rooh’s urgent sound' : 'Unmute Rooh’s urgent sound');
       mute.title = on ? 'Urgent sound on' : 'Urgent sound muted';
       mute.innerHTML = '';
       mute.appendChild(svg(on ? 'M4 9.5h3l4.5-3.6v12.2L7 14.5H4zM15.6 9a4.2 4.2 0 0 1 0 6M18.2 6.6a7.6 7.6 0 0 1 0 10.8' : 'M4 9.5h3l4.5-3.6v12.2L7 14.5H4zM16 9.6l4.4 4.8M20.4 9.6 16 14.4', 15));
     }
     mute.addEventListener('click', function () { setRuhSound(!ruhSoundOn()); paintMute(); });
     paintMute();
-    var tabs = el('div', { class: 'ruh-tabs', role: 'tablist', 'aria-label': 'Ruh' });
-    panel = el('aside', { class: 'ruh-panel', id: 'ra-ruh-panel', role: 'complementary', 'aria-label': 'Ruh', 'aria-hidden': 'true', inert: true }, [
+    var tabs = el('div', { class: 'ruh-tabs', role: 'tablist', 'aria-label': 'Rooh' });
+    panel = el('aside', { class: 'ruh-panel', id: 'ra-ruh-panel', role: 'complementary', 'aria-label': 'Rooh', 'aria-hidden': 'true', inert: true }, [
       el('div', { class: 'ruh-hd' }, [
         svg(GLYPH, 18),
-        el('div', {}, [el('h2', { text: 'Ruh' }), el('small', { text: 'Watching ' + (cfg.console === 'vault' ? 'the Vault' : cfg.console === 'platform' ? 'the platform' : 'the factory') + ' for you' })]),
+        el('div', {}, [el('h2', { text: 'Rooh' }), el('small', { text: 'Watching ' + (cfg.console === 'vault' ? 'the Vault' : cfg.console === 'platform' ? 'the platform' : 'the factory') + ' for you' })]),
         el('span', { class: 'sp' }), mute,
-        el('button', { type: 'button', class: 'ruh-ib', 'aria-label': 'Close Ruh', onclick: close }, [svg('m6 6 12 12M18 6 6 18', 15)]),
+        el('button', { type: 'button', class: 'ruh-ib', 'aria-label': 'Close Rooh', onclick: close }, [svg('m6 6 12 12M18 6 6 18', 15)]),
       ]),
       tabs,
       el('div', { class: 'ruh-bd', id: 'ra-ruh-body' }),
@@ -256,7 +256,7 @@
     var body = panel && panel.querySelector('#ra-ruh-body'); if (!body) return;
     body.innerHTML = '';
     if (!state.items.length) {
-      body.appendChild(el('div', { class: 'ruh-empty' }, ['All clear. Ruh is watching and will tell you when something needs you.']));
+      body.appendChild(el('div', { class: 'ruh-empty' }, ['All clear. Rooh is watching and will tell you when something needs you.']));
       return;
     }
     var order = state.items.slice().sort(function (a, b) {
@@ -268,7 +268,7 @@
 
   /* ── settings (owner / platform admin) ───────────────────────────────────────────────── */
   var SETTING_LABELS = [
-    ['watch.intervalSeconds', 'How often Ruh checks (seconds; 0 turns it off)', 'number'],
+    ['watch.intervalSeconds', 'How often Rooh checks (seconds; 0 turns it off)', 'number'],
     ['qc.coaWaitHours', 'Batch waiting for COA results (hours)', 'number'],
     ['qc.releaseWaitHours', 'Passed QC but not released (hours)', 'number'],
     ['receiving.coaOwedHours', 'Raw lot still owed its supplier CoA (hours)', 'number'],
@@ -285,7 +285,7 @@
     ['guard.coaEdgeMarginPct', 'COA result "at the edge" within (% of the spec range)', 'number'],
     ['guard.bulkApproveMinVersions', 'Ask for a reason when approving at least (recipes at once)', 'number'],
     ['guard.pickLightProductionOnly', 'Pick-to-light warning only in the live factory', 'checkbox'],
-    ['signals.enabled', 'Send Ruh’s notes to the sales system', 'checkbox'],
+    ['signals.enabled', 'Send Rooh’s notes to the sales system', 'checkbox'],
     ['links.factoryUrl', 'Factory console address', 'url'],
     ['links.platformUrl', 'Platform console address', 'url'],
     ['links.vaultUrl', 'Vault console address', 'url']
@@ -297,7 +297,7 @@
     cfg.call('GET', '/v1/ruh/settings').then(function (r) {
       var rows = r && r.status < 400 && r.json ? r.json.data : null;
       body.innerHTML = '';
-      if (!rows) { body.appendChild(el('div', { class: 'ruh-empty', text: 'Ruh’s settings are for the owner and platform admins.' })); return; }
+      if (!rows) { body.appendChild(el('div', { class: 'ruh-empty', text: 'Rooh’s settings are for the owner and platform admins.' })); return; }
       var byKey = {}; rows.forEach(function (x) { byKey[x.key] = x; });
       var grid = el('div', { class: 'ruh-set' });
       var inputs = {};
@@ -324,19 +324,19 @@
         if (!Object.keys(change).length) { say('Nothing changed.'); return; }
         cfg.call('PUT', '/v1/ruh/settings', change).then(function (res) {
           if (res.status >= 400) { say((res.json && res.json.error && res.json.error.message) || 'Not saved.', true); return; }
-          say('Ruh’s settings are saved.'); paintSettings();
+          say('Rooh’s settings are saved.'); paintSettings();
         });
       });
       check.addEventListener('click', function () {
         check.disabled = true;
         cfg.call('POST', '/v1/ruh/watch/run', {}).then(function (res) {
           check.disabled = false;
-          if (res.status >= 400) { say('Ruh could not check just now.', true); return; }
-          say('Ruh checked everything.'); state.tab = 'now'; paintTabs(); refresh(true).then(paintList);
+          if (res.status >= 400) { say('Rooh could not check just now.', true); return; }
+          say('Rooh checked everything.'); state.tab = 'now'; paintTabs(); refresh(true).then(paintList);
         });
       });
       body.appendChild(grid);
-      body.appendChild(el('div', { class: 'ruh-row' }, [el('span', { class: 'sp', text: 'Changes apply from Ruh’s next check.' }), check, save]));
+      body.appendChild(el('div', { class: 'ruh-row' }, [el('span', { class: 'sp', text: 'Changes apply from Rooh’s next check.' }), check, save]));
     }).catch(function () { body.innerHTML = ''; body.appendChild(el('div', { class: 'ruh-empty', text: 'Can’t connect. Try again.' })); });
   }
 
@@ -376,7 +376,7 @@
   function popUrgent(list, firstLoad) {
     var i = list[0];
     var t = el('div', { class: 'ruh-toast', role: 'alert' }, [
-      el('strong', { text: list.length > 1 ? (firstLoad ? list.length + ' urgent notes from Ruh' : list.length + ' new urgent notes from Ruh') : 'Urgent: ' + i.title }),
+      el('strong', { text: list.length > 1 ? (firstLoad ? list.length + ' urgent notes from Rooh' : list.length + ' new urgent notes from Rooh') : 'Urgent: ' + i.title }),
       el('span', { text: list.length > 1 ? i.title : i.body }),
       el('div', { class: 'ruh-acts' }, [
         el('button', { type: 'button', class: 'btn sm p', text: list.length > 1 ? 'Show' : 'Open', onclick: function () { t.remove(); if (list.length > 1) open(); else openInsight(i); } }),
@@ -413,15 +413,15 @@
       var wrap = el('div', { class: 'ruh-modal', id: 'ra-ruh-confirm' }, [
         el('div', { class: 'ruh-scrim', onclick: function () { done(null); } }),
         el('div', { class: 'ruh-dlg', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ra-ruh-confirm-t' }, [
-          el('h2', { id: 'ra-ruh-confirm-t', text: 'Ruh has a warning' }),
-          el('p', { text: details.actionLabel ? 'You are about to ' + details.actionLabel + '. Ruh found:' : 'Before you go ahead, Ruh found:' }),
+          el('h2', { id: 'ra-ruh-confirm-t', text: 'Rooh has a warning' }),
+          el('p', { text: details.actionLabel ? 'You are about to ' + details.actionLabel + '. Rooh found:' : 'Before you go ahead, Rooh found:' }),
           el('div', {}, risks.map(function (r) {
             return el('div', { class: 'ruh-risk' }, [
               el('div', { class: 'ruh-meta' }, [el('span', { class: 'chip ' + ({ urgent: 'r', warn: 'a', suggest: 'b', info: 'n' }[r.severity] || 'a'), text: SEV_LABEL[r.severity] || 'Warning' })]),
               el('strong', { text: r.title }), el('span', { text: r.detail }),
             ]);
           })),
-          el('p', { text: 'You can go ahead: Ruh never blocks. Type why, and your reason goes to the admins with this warning.' }),
+          el('p', { text: 'You can go ahead: Rooh never blocks. Type why, and your reason goes to the admins with this warning.' }),
           reason,
           el('div', { class: 'ruh-row' }, [left, cancel, go]),
         ]),

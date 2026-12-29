@@ -519,7 +519,7 @@
         'You are responsible for any screenshot or copy of revealed content.',
       ]));
       body.appendChild(howToSection('Recipes', [
-        'Recipes needed lists every factory product\'s formula. Ruh (automation) drafted each one; single chemicals are already sealed at 100 % and only need approving.',
+        'Recipes needed lists every factory product\'s formula. Rooh (automation) drafted each one; single chemicals are already sealed at 100 % and only need approving.',
         'Import from a sheet gives you an Excel file with your products and ingredients to choose from. Fill in the recipes, upload it, read the preview, then import.',
         'A formulator enters a blend\'s recipe, or uploads many at once as CSV (product_code, material_code or material_name, percentage, optional stage and sequence). The file is read here in the Vault — nothing leaves it.',
         'Check shows every line: unmatched materials are named, a total that is not 100 % is a warning, a percentage of 0 or less stops the upload. Seal writes every recipe or none.',
@@ -568,7 +568,7 @@
     var ended = sessionEndedNote ? h('p', { class: 'sub', role: 'status', id: 'vault-ended' }, ['Your session ended for security; sign in again.']) : null;
     sessionEndedNote = false;
     var card = h('div', { class: 'login-card' }, [
-      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/rac-icon-shell-fluke-white.png" alt=""><img class="brand-wordmark brand-wordmark--login" src="/logo/rac-wordmark-white.png" alt="Research-led Aroma Works"></span>'),
+      raw('<span class="brand-lockup brand-lockup--login"><img class="brand-logo brand-logo--login" src="/logo/raw-logo-white.svg" alt="Research-led Aroma Works"></span>'),
       h('h1', { class: 'mark' }, ['Vault']),
       h('p', { class: 'sub' }, ['Research-led Aroma Works formula access.']),
       ended,
@@ -685,7 +685,7 @@
     if (ariaApi) ariaApi.destroy();
     ariaMode = mode; ariaMsg = s.live ? '' : s.message;
     if (s.live) { ariaApi = AlembicAria.mount({ context: ariaCtx, parent: document.body, ask: ariaAsk }); return; }
-    var msg = ariaMsg, panel = AlembicAria.mount({ context: ariaCtx, prompts: ['Where can I ask Ruh?'], parent: document.body,
+    var msg = ariaMsg, panel = AlembicAria.mount({ context: ariaCtx, prompts: ['Where can I ask Rooh?'], parent: document.body,
       ask: function () { return Promise.resolve({ ok: true, via: 'refusal', text: msg, cited: [] }); } });
     ariaApi = panel;
     var fix = function () { var p = panel.element.querySelector('.aria-empty > p'); if (p && p.textContent !== msg) p.textContent = msg; };
@@ -696,7 +696,7 @@
     if (ariaApi && ariaApi.isOpen()) { ariaApi.close(); return; }
     Promise.all([loadAria(), ariaStatus()]).then(function (v) {
       ariaMount(v[1]); ariaApi.setContext(ariaCtx); ariaApi.open();
-    }).catch(function () { toast('Ruh didn\'t load. Try again.', true); });
+    }).catch(function () { toast('Rooh didn\'t load. Try again.', true); });
   }
   // QuickDock keys: ⌘K Ask Aria (as ALEMBIC Admin/Agent), ⌘\ rail, ⌘1–8 dock destinations, ⌘/ the
   // go-to palette; Escape closes.
@@ -776,7 +776,7 @@
     el.appendChild(h('nav', { 'aria-label': 'You are here' }, [ol]));
     var last = steps[steps.length - 1]; var t = document.getElementById('vault-title'); if (t && last) t.textContent = last.label;
     var hd = document.getElementById('vault-headline'); if (hd && last) hd.textContent = last.label;
-    document.title = (last ? last.label + ' · ' : '') + 'Vault · RawProd';
+    document.title = (last ? last.label + ' · ' : '') + 'Vault · RAW OS';
   }
   function renderShell(activeView, contentEl, trail) {
     root.innerHTML = '';
@@ -807,8 +807,8 @@
     var rail = h('nav', { class: 'vx-nav', id: 'pv-rail', 'aria-label': 'Vault navigation' }, [
       h('div', { class: 'vx-brand' }, [
         h('button', { type: 'button', class: 'vx-home', 'aria-label': 'Vault home', onclick: function () { go(visible[0].id); } }, [
-          raw('<img class="vx-mark" src="/logo/rac-icon-shell-fluke-ink.png" alt="">'),
-          h('span', { class: 'vx-brand-t' }, [h('b', {}, ['RAC']), ' Vault']),
+          raw('<img class="vx-mark" src="/logo/raw-logo-abyss.svg" alt="RAW">'),
+          h('span', { class: 'vx-brand-t' }, ['Vault']),
           h('span', { class: 'vx-brand-site' }, ['INDORE']),
         ]),
         h('button', { type: 'button', class: 'vx-tool vx-close', 'aria-label': 'Close the menu', onclick: function () { setRail(false); } }, [raw(CI.x)]),
@@ -823,7 +823,7 @@
       ]),
     ]);
     var label = (NAV.filter(function (n) { return n.id === activeView; })[0] || {}).label || 'Vault';
-    document.title = label + ' · Vault · RawProd';
+    document.title = label + ' · Vault · RAW OS';
     ariaCtx = 'Vault · ' + label; if (ariaApi) ariaApi.setContext(ariaCtx);
     var bar = h('header', { class: 'vx-top' }, [
       h('button', { type: 'button', id: 'pv-nav-toggle', class: 'vx-menu', 'aria-label': 'Open the menu', 'aria-expanded': 'false', 'aria-controls': 'pv-rail', onclick: function () { setRail(!railOpen); } }, [raw(CI.menu)]),
@@ -832,7 +832,7 @@
       // Always-on Ruh: a quiet badge in the top bar. In the Vault it shows
       // the Vault's own notes only — counts, never formula content.
       window.RaRuh ? RaRuh.badge('gbtn') : null,
-      h('button', { type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Ruh', onclick: toggleAria }, [h('span', { class: 'vx-orb', 'aria-hidden': 'true' }), h('span', { class: 'nm' }, ['Ask Ruh'])]),
+      h('button', { type: 'button', class: 'gbtn acc', 'aria-label': 'Ask Rooh', onclick: toggleAria }, [h('span', { class: 'vx-orb', 'aria-hidden': 'true' }), h('span', { class: 'nm' }, ['Ask Rooh'])]),
       h('button', { type: 'button', class: 'gbtn vx-round', 'aria-label': 'Go to a screen', title: 'Go to a screen · ⌘/', onclick: openPalette }, [raw(CI.search)]),
     ]);
     // The page head: the section in the code face, the screen's name as the headline, what it is for.
@@ -1704,7 +1704,7 @@
       content.innerHTML = '';
       content.appendChild(h('div', { class: 'card' }, [
         h('div', { class: 'card-hd' }, [h('h2', {}, ['Recipes needed']), h('span', { class: 'n' }, [all.length + ' product formula(s)']), h('span', { class: 'spacer' }), importButton()]),
-        h('p', { class: 'card-note' }, ['Ruh (automation) drafted one formula per factory product. Single chemicals are sealed at 100 % and wait for approval; blends need their recipe. ' +
+        h('p', { class: 'card-note' }, ['Rooh (automation) drafted one formula per factory product. Single chemicals are sealed at 100 % and wait for approval; blends need their recipe. ' +
           (canSeal ? 'Enter one here, or upload many below.' : 'A formulator enters the recipes; an approver approves them.')]),
         tabs,
         h('div', { style: 'margin-top:10px' }, [simpleTable(['Product', 'Kind', 'Formula', 'Version', 'State', ''], rows)]),

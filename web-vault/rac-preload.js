@@ -4,7 +4,7 @@
  * from RAC Console Entry.dc.html), so a person crossing from RAC OS into the Factory, Vault or Platform
  * sees the same welcome on the same Ink, not the old grey one with its old lockup line:
  *   First visit  the Ink atmosphere → "Raw Aroma Chem" → nine hellos with their languages → the mark's two
- *                halves meet, "RAC" rises, "BECAUSE EVERY GREAT FRAGRANCE / STARTS RAW." → the line
+ *                halves meet (the drawn RAW mark), "BECAUSE EVERY GREAT FRAGRANCE / STARTS RAW." → the line
  *                "Because every great fragrance starts RAW." with its sheen and blue rule → the curtain.
  *   Returning    the lockup and the line, quicker (sessionStorage 'rac.preload.seen').
  * The timings are Entry's (first visit: lockup at 4.9 s, curtain at 9.8 s; returning: 0.1 s and 2.9 s),
@@ -20,7 +20,7 @@
  *   - Fonts are same-origin (`data-fonts`), declared only where the page has not declared them.
  *
  * Usage, first element in <body>:
- *   <script src="/rac-preload.js" data-mount="#app" data-logo="/logo/rac-icon-shell-fluke-white.png"
+ *   <script src="/rac-preload.js" data-mount="#app" data-logo="/logo/raw-logo-white.svg"
  *           data-fonts="/fonts/" data-wait="1" data-surfaces="/store /admin"></script>
  * `data-logo` is the white mark the lockup draws. `data-surfaces` limits it to those path prefixes.
  * API: racPreload.ready() · racPreload.replay({full}).
@@ -29,7 +29,7 @@
   var W = window, D = document;
   var script = D.currentScript || {};
   var d = script.dataset || {};
-  var DEF = { mount: d.mount || '.stage', logo: d.logo || '/logo/rac-icon-shell-fluke-white.png' };
+  var DEF = { mount: d.mount || '.stage', logo: d.logo || '/logo/raw-logo-white.svg' };
   var FONTS = d.fonts == null ? '/fonts/' : d.fonts;
   var SEEN = 'rac.preload.seen';
   var appReady = d.wait !== '1';
@@ -113,14 +113,13 @@
       // Returning, or still: the name is said once, for a screen reader and for a person who never saw the first visit.
       A.push(el({ position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }, 'Research-led Aroma Works'));
     }
-    var mh = Wd < 560 ? (ret ? 22 : 28) : red ? 34 : ret ? 30 : 44, mw = Math.round(mh * 392 / 284), ws = mh, cw = Math.round(30 * mh * 0.246),
-      tw = mw + 12 + ws * 2.05 + 14 + cw, lx = Wd / 2 - tw / 2, ly = Ht / 2 - mh / 2;
+    var mh = Wd < 560 ? (ret ? 22 : 28) : red ? 34 : ret ? 30 : 44, mw = Math.round(mh * 612 / 246.6), cw = Math.round(30 * mh * 0.246),
+      tw = mw + 14 + cw, lx = Wd / 2 - tw / 2, ly = Ht / 2 - mh / 2;
     var LOGO = 'url("' + logo + '") center / contain no-repeat';
     var half = function (clip, nm) { return el({ position: 'absolute', left: px(lx), top: px(ly), width: px(mw), height: px(mh), background: LOGO, clipPath: clip, opacity: red ? '1' : '0', animation: red ? 'none' : 'pl' + nm + 'A ' + (ret ? 900 : 1200) + 'ms ' + E2 + ' ' + T.lock + 'ms both, plLockOutA 500ms ' + E + ' ' + T.lockOut + 'ms forwards' }); };
     A.push(half('polygon(0 0, 71% 0, 29% 100%, 0 100%)', 'HalfL'), half('polygon(71% 0, 100% 0, 100% 100%, 29% 100%)', 'HalfR'));
-    A.push(el({ position: 'absolute', left: px(lx + mw + 12), top: px(ly - ws * 0.05), height: px(ws * 1.1), overflow: 'hidden', display: 'flex', animation: red ? 'none' : 'plLockOutA 500ms ' + E + ' ' + T.lockOut + 'ms forwards' }, null,
-      'RAC'.split('').map(function (ch, i) { return el(Object.assign({ display: 'inline-block' }, tx(ws, 700, { letterSpacing: '-0.03em', lineHeight: px(ws * 1.1) }), { color: WH, opacity: red ? '1' : '0', animation: red ? 'none' : 'plRiseA 700ms ' + E2 + ' ' + (T.lock + (ret ? 360 : 700) + i * 90) + 'ms both' }), ch); })));
-    A.push(el({ position: 'absolute', left: px(lx + mw + 12 + ws * 2.05 + 14), top: px(ly + mh * 0.09), height: px(mh * 0.82), paddingLeft: '12px', borderLeft: '1px solid rgba(239,230,216,.6)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', opacity: red ? '1' : '0', animation: red ? 'none' : 'plWordA 600ms ' + E2 + ' ' + (T.lock + (ret ? 700 : 1100)) + 'ms both, plLockOutA 500ms ' + E + ' ' + T.lockOut + 'ms forwards' }, null,
+    // RAW as a logo is drawn, never typed: the two halves above are the whole word (RAW OS's Entry does the same).
+    A.push(el({ position: 'absolute', left: px(lx + mw + 14), top: px(ly + mh * 0.09), height: px(mh * 0.82), paddingLeft: '12px', borderLeft: '1px solid rgba(239,230,216,.6)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', opacity: red ? '1' : '0', animation: red ? 'none' : 'plWordA 600ms ' + E2 + ' ' + (T.lock + (ret ? 700 : 1100)) + 'ms both, plLockOutA 500ms ' + E + ' ' + T.lockOut + 'ms forwards' }, null,
       ['BECAUSE EVERY GREAT FRAGRANCE', 'STARTS RAW.'].map(function (t) { return el(Object.assign(tx(mh * 0.3, 600, { letterSpacing: '0.16em', lineHeight: '1' }), { color: CHM, whiteSpace: 'nowrap' }), t); })));
     var dy = red ? ly + mh + 52 : Ht / 2 - (ret ? 12 : 26), dsz = red ? 15 : ret ? Math.min(19, Wd * 0.024) : Math.min(28, Wd * 0.032),
       L1 = ['Because', 'every', 'great', 'fragrance'], L2 = ['starts', 'RAW.'];

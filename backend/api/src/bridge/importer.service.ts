@@ -360,7 +360,7 @@ export class ImporterService {
   /** Who the requirement is for, in the alert's words. A sales request is never called an order
    *  (docs/bridge/EVENT_CONTRACT.md, "Sales requests" rule 2). */
   private static forWhom(n: NormalizedRequirementFields): string {
-    if (n.origin === 'sales_request') return `ALEMBIC sales request ${n.requestRef ?? ''}`.trimEnd();
+    if (n.origin === 'sales_request') return `RAW OS sales request ${n.requestRef ?? ''}`.trimEnd();
     const orders = (n.orderRefs ?? (n.orderRef ? [n.orderRef] : [])).join(', ');
     return orders || 'a RAW OS order';
   }

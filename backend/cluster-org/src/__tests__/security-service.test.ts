@@ -651,7 +651,7 @@ test('N2: changeUserEmail clears alembic_subject on every successful change', as
   const reread = await svc.getUserById(userId);
   assert.equal(reread?.alembicSubject, null);
   assert.equal(audits[0]!.action, 'security.user_email.changed');
-  assert.match(audits[0]!.reason ?? '', /alembic_subject cleared/);
+  assert.match(audits[0]!.reason ?? '', /link to their RAW OS account is cleared/);
 });
 
 test('N2: changeUserEmail REFUSES for a user with a live PENDING vault-authority grant request',

@@ -205,7 +205,7 @@ export class RuhInsightsService {
         await tx`
           update platform.ruh_insight
              set status = 'done', resolved_at = ${nowIso}::timestamptz, acted_by = null, acted_at = ${nowIso}::timestamptz,
-                 act_note = 'Cleared: Ruh no longer sees this.', snoozed_until = null,
+                 act_note = 'Cleared: Rooh no longer sees this.', snoozed_until = null,
                  rev = nextval('platform.ruh_insight_rev_seq'), updated_at = now()
            where ruh_insight_id = ${r.id}::uuid`;
         if (r.mirror) await this.signals.enqueueResolve(tx, r.dedupeKey);
@@ -271,10 +271,10 @@ export class RuhInsightsService {
   async act(principal: AuthPrincipal, id: string, action: 'snooze' | 'done' | 'dismiss', opts: { minutes?: number; note?: string | null } = {}) {
     return this.sql.begin(async (tx) => {
       const [raw] = (await tx.unsafe(`select ${COLS} from platform.ruh_insight where ruh_insight_id = $1::uuid for update`, [id])) as unknown as RawRow[];
-      if (!raw) throw new NotFoundException('That Ruh note no longer exists.');
+      if (!raw) throw new NotFoundException('That Rooh note no longer exists.');
       const row = rowOf(raw);
-      if (!this.sees(principal, row.audienceRoles)) throw new ForbiddenException('This Ruh note is for another role.');
-      if (row.status !== 'open' && row.status !== 'snoozed') throw new ConflictException(`This Ruh note is already ${row.status}.`);
+      if (!this.sees(principal, row.audienceRoles)) throw new ForbiddenException('This Rooh note is for another role.');
+      if (row.status !== 'open' && row.status !== 'snoozed') throw new ConflictException(`This Rooh note is already ${row.status}.`);
       const note = opts.note ? String(opts.note).trim().slice(0, 500) || null : null;
       if (action === 'snooze') {
         const minutes = Math.min(Math.max(Math.trunc(opts.minutes ?? 240) || 240, 5), 7 * 24 * 60);
@@ -324,8 +324,8 @@ export class RuhInsightsService {
         audienceRoles: [...OVERRIDE_AUDIENCE],
         console: input.console,
         subject: input.subject,
-        title: `${who} continued past a Ruh warning: ${input.actionLabel}`,
-        body: `Reason given: “${input.reason}”. Ruh had warned: ${input.risks.map((r) => r.title).join('; ')}.`,
+        title: `${who} continued past a Rooh warning: ${input.actionLabel}`,
+        body: `Reason given: “${input.reason}”. Rooh had warned: ${input.risks.map((r) => r.title).join('; ')}.`,
         deepLink: input.deepLink,
         prediction: null,
         dedupeKey,
