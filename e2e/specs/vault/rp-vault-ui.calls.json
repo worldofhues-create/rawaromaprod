@@ -6,7 +6,9 @@
    "{\"box\":\"/main/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/me\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
    "{\"box\":\"/main/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"POST\",\"path\":\"/auth/alembic-assertion\",\"body\":{\"assertion\":\"<assertion>\"},\"token\":\"no\",\"idempotencyKey\":\"yes\"}",
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
-   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
   ],
   "new formula, then its screen": [
    "{\"box\":\"/main/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formula-grantees\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
@@ -44,6 +46,7 @@
   "recipes needed": [
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formula-setup/recipes\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/history?kind=formulas\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
   ],
   "formula needed": [
@@ -57,7 +60,9 @@
    "{\"box\":\"/main/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/me\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
    "{\"box\":\"/main/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"POST\",\"path\":\"/auth/alembic-assertion\",\"body\":{\"assertion\":\"<assertion>\"},\"token\":\"no\",\"idempotencyKey\":\"yes\"}",
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
-   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
   ],
   "the approval queue": [
    "{\"box\":\"/main/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formula-grantees\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
@@ -135,7 +140,9 @@
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formula-versions/<id>/ingredients\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas/<id>\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
-   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/formulas?limit=100\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}",
+   "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"GET\",\"path\":\"/v1/imports/kinds\",\"body\":\"<none>\",\"token\":\"yes\",\"idempotencyKey\":\"no\"}"
   ],
   "reveal with a reason": [
    "{\"box\":\"/rpc\",\"headers\":[\"content-type\",\"x-ra-key\"],\"method\":\"POST\",\"path\":\"/v1/formula-versions/<id>/actual\",\"body\":{\"reason\":\"Checking the walk\"},\"token\":\"yes\",\"idempotencyKey\":\"yes\"}"
