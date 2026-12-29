@@ -18,7 +18,8 @@ import { PG_CLIENT, emitLotHeld, emitLotHoldReleased, indiaDay, type AuthPrincip
 import { drizzleExec } from '../floor-ops/floor-util.js';
 import { receiptReasonsOf } from './receipt-reasons.js';
 import { scanCode } from '../floor/scan-code.js';
-import { FloorCodeService, LOT_BARCODE_RE } from '../floor/floor-code.service.js';
+import { codeText, FloorCodeService, LOT_BARCODE_RE } from '../floor/floor-code.service.js';
+import { NO_CODE_YET } from '../floor/code-list.js';
 import { PrintService } from '../floor-ops/print.service.js';
 
 type Row = Record<string, unknown>;
@@ -253,11 +254,12 @@ export class LotTraceService {
     const bin = await this.binRef(body.storageLocationId);
     const label = await this.sql.begin(async (tx) => {
       const b = (await tx`select rb.rm_batch_id::text as id, rb.batch_number, rb.status, rb.expiry_date::text as expiry, rb.received_qty::text as qty, u.uom_code,
-                                 rb.storage_location_id::text as loc, ra.alias_name as floor_code, (rb.created_dt at time zone 'Asia/Kolkata')::date::text as received,
+                                 rb.storage_location_id::text as loc, fc.number as floor_number, ff.colour_name, ff.colour_hex, ff.initial, (rb.created_dt at time zone 'Asia/Kolkata')::date::text as received,
                                  nullif(btrim(rb.supplier_lot_ref), '') as supplier_lot
                             from inventory.rm_batch_master rb
                             left join platform.uom_master u on u.uom_id = rb.uom_id
-                            left join lateral (select alias_name from masterdata.rm_alias a where a.material_id = rb.material_id and a.status = 'ACTIVE' order by a.created_dt limit 1) ra on true
+                            left join masterdata.floor_code fc on fc.material_id = rb.material_id
+                            left join masterdata.floor_family_colour ff on ff.family_code = fc.family_code
                            where rb.rm_batch_id = ${rmBatchId} for update of rb`)[0];
       if (!b) throw new NotFoundException('Raw lot not found.');
       const st = String(b.status ?? '').toUpperCase();
@@ -287,7 +289,11 @@ export class LotTraceService {
                                       where inventory_batch_id = ${ib.id as string} and storage_location_id is distinct from ${bin.id}::uuid`;
       const barcode = ib && this.codes ? await this.codes.lotBarcode(String(ib.id), principal) : null;
       const payload = {
-        lotId: String(b.batch_number), barcode, floorCode: (b.floor_code as string) ?? null, qty: b.qty, uom: b.uom_code ?? null, expiry: b.expiry ?? null,
+        lotId: String(b.batch_number), barcode, floorCode: b.colour_name ? codeText(String(b.colour_name), Number(b.floor_number)) : null,
+        // FLOOR-FAULTS: this read the shop's alias (rm_alias), which no kiosk shows, so the drum said "Code —"
+        // while the picker was sent to a colour. Null when the material has no floor code; both prints say so.
+        colourName: (b.colour_name as string | null) ?? null, colourHex: (b.colour_hex as string | null) ?? null, initial: (b.initial as string | null) ?? null,
+        qty: b.qty, uom: b.uom_code ?? null, expiry: b.expiry ?? null,
         // RP-LBL-SUP: the supplier's own lot number, as captured at receipt (FA-1), so a supplier recall
         // that names it finds the drum on the rack. Null when none is on file: the label then prints no
         // supplier-lot line at all, never a placeholder and never our batch number standing in for it.
@@ -309,8 +315,9 @@ export class LotTraceService {
       station, labelKind: 'raw_lot', subjectRef: code,
       content: {
         brand: 'RESEARCH-LED AROMA WORKS',
-        title: label.floorCode ?? 'Raw lot',
+        title: label.floorCode ?? NO_CODE_YET,
         lines: [
+          ['Colour', label.colourName ? `${label.colourName} (${label.initial})` : null],
           ['Lot', label.lotId], ['Supplier lot', label.supplierLot], ['Qty', label.qty == null ? null : `${label.qty}${label.uom ? ' ' + label.uom : ''}`],
           ['Expiry', label.expiry], ['Bin', label.binCode], ['Received', label.received as string | null], ['Hazard', label.hazard],
         ],
