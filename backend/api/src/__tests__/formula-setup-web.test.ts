@@ -52,6 +52,41 @@ test('Factory: the screen — two-owner Ruh card, shells, guarded link; tunnel o
   assert.match(js, /perm: 'packaging:product_formula_link:write'/);
 });
 
+/** The screen's own drafting code, over a stub channel that answers as the server does: at most 200 products in one request. */
+function drafting(answer: (call: number, n: number) => { status: number; json: unknown } | Error) {
+  const js = read('web/ws-formula-setup.js'), sent: string[][] = [];
+  const at = js.indexOf('  var DRAFT_AT_ONCE'), end = js.indexOf('  function draftShells(');
+  assert.ok(at > 0 && end > at, 'the drafting code is in ws-formula-setup.js');
+  const tunnel = async (path: string, o: { body: { products: Array<{ productId: string }> } }) => {
+    assert.equal(path, '/v1/formula-setup/shells');
+    const ids = o.body.products.map((p) => p.productId); sent.push(ids);
+    const a = ids.length > 200 ? { status: 400, json: { error: { message: 'Validation failed' } } } : answer(sent.length, ids.length);
+    if (a instanceof Error) throw a;
+    return a.status >= 400 ? a : { status: 201, json: { data: { results: ids.map((productId) => ({ productId, outcome: 'created' })) } } };
+  };
+  const send = new Function('tunnel', 'data', 'err', `${js.slice(at, end)}; return sendDrafts;`)(tunnel,
+    (r: { json: { data: unknown } }) => r.json.data, (r: { json: { error: { message: string } } }) => r.json.error.message);
+  return { send, sent };
+}
+const many = (n: number) => Array.from({ length: n }, (_, i) => ({ productId: String(i), kind: 'blend' }));
+
+test('Factory: more than 200 ticked products are drafted 200 at a time, each once, and the screen is told how far it is', async () => {
+  const { send, sent } = drafting(() => ({ status: 201, json: null })), steps: number[] = [];
+  const out = await send(many(4100), (done: number) => steps.push(done));
+  assert.equal(sent.length, 21); assert.ok(sent.every((b) => b.length <= 200));
+  assert.deepEqual(sent.flat(), many(4100).map((p) => p.productId));
+  assert.equal(out.results.length, 4100); assert.equal(out.stopped, null);
+  assert.deepEqual([steps[0], steps[1], steps.at(-1)], [0, 200, 4000]);
+});
+
+test('Factory: when one of the requests fails, drafting stops there, keeps what was done and says why', async () => {
+  const refused = drafting((c) => (c === 3 ? { status: 503, json: { error: { message: 'The Vault did not answer.' } } } : { status: 201, json: null }));
+  const a = await refused.send(many(900), () => {});
+  assert.equal(refused.sent.length, 3); assert.equal(a.results.length, 400); assert.equal(a.stopped, 'The Vault did not answer.');
+  const b = await drafting((c) => (c === 2 ? new Error('network') : { status: 201, json: null })).send(many(900), () => {});
+  assert.equal(b.results.length, 200); assert.equal(b.stopped, 'Can\'t connect.');
+});
+
 test('Factory: the New product form\'s Formula dropdown reads /v1/formulas, which now exists on the main box', () => {
   const shell = read('web/shell.js');
   assert.match(shell, /\{ n: 'formulaId', l: 'Formula', t: 'select', fk: '\/v1\/formulas', fv: 'formulaId', fl: 'formulaCode' \}/);

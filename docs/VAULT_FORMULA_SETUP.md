@@ -27,7 +27,7 @@ A tenant with only one owner/admin cannot complete click 2. That is deliberate (
   when it is approved, and each refusal is audited (`security.service_role.refused`).
 - It never signs in. Password, ALEMBIC assertion, refresh, set-password and change-email are all
   refused. CHECK constraints stop a SERVICE row from ever holding a password or an ALEMBIC identity.
-- For each "Draft formula shells" click the factory box mints one short-lived token that carries
+- For each "Draft formulas" click the factory box mints one short-lived token that carries
   only `formula:formula_master:write`, `formula:formula_version:write` and
   `formula:formula_ingredients:write`. It never carries plaintext read or any approval permission.
   The token is used for one Vault call, and every mint is audited (`security.service_token.minted`).
@@ -38,7 +38,7 @@ A tenant with only one owner/admin cannot complete click 2. That is deliberate (
 
 1. **Factory → Formula setup → Products and their formulas.** Tick the products that have no
    formula, check **Single chemical** or **Blend** for each (pre-filled from the ALEMBIC
-   catalogue's classification; see below), then click **Draft formula shells**. Ruh drafts
+   catalogue's classification; see below), then click **Draft formulas**. Ruh drafts
    one Vault formula per product (`F-<product code>`, DRAFT v1), and each product is linked to its
    formula. Each link is audited in `packaging.audit_events`.
    - A single chemical is sealed at once as `[its own material, 100 %, sequence 1]` and sent for

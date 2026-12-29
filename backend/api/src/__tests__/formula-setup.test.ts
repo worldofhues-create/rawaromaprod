@@ -123,6 +123,20 @@ test('list: formula state per product and the single-chemical material (the one 
   assert.deepEqual(masked.material, { materialId: matId, materialCode: null, materialName: null });
 });
 
+test('list: every product, past two thousand (the catalogue has about 4,100), each with its own material', async () => {
+  const sql = testClient(), mark = `ZLIM${randomUUID().slice(0, 6)}`;
+  try {
+    await sql`insert into packaging.product_master (product_code, product_name, status) select ${mark} || '-' || g, 'Many', 'ACTIVE' from generate_series(1, 2300) g`;
+    await sql`insert into masterdata.material (material_code, material_name, status) select ' ' || lower(${mark}) || '-' || g, 'Own material ' || g, 'ACTIVE' from generate_series(1, 2300) g`;
+    const mine = (await svc.listProducts({ reveal: true })).items.filter((i) => i.productCode?.startsWith(mark));
+    assert.equal(mine.length, 2300, 'a product the screen leaves out can never be given a formula there, and its counts are wrong');
+    for (const p of mine) assert.equal(p.material?.materialName, `Own material ${p.productCode!.split('-')[1]}`);
+  } finally {
+    await sql`delete from packaging.product_master where product_code like ${mark + '-%'}`;
+    await sql`delete from masterdata.material where material_code like ${' ' + mark.toLowerCase() + '-%'}`;
+  }
+});
+
 test('shells: one Ruh token for one Vault call; linked products skipped; unresolvable single chemicals refused up front; links audited; a re-run links nothing twice', async () => {
   const blend = await productWithSku({ formulaId: null });
   const single = await productWithSku({ formulaId: null });

@@ -77,7 +77,6 @@ export interface ShellOutcome {
   error?: string;
 }
 
-const MAX_PRODUCTS = 2000;
 const LABEL_CHUNK = 200;
 
 @Injectable()
@@ -100,6 +99,10 @@ export class FormulaSetupService {
    * `reveal` — whether the caller holds masterdata:material:reveal. Without it the single-chemical
    * material is reported as found (its id, which the global masking interceptor replaces with the
    * floor alias) but never by code or name: the same masking every other factory read applies.
+   *
+   * VAULT-SHEET: every product, with no cap. It stopped at the first 2,000 of about 4,100 and the screen
+   * counted those as all of them. The materials are grouped once and joined: looked up product by product
+   * they were read whole for each one, 4.7 seconds of database time at the live size (now 5 ms).
    */
   async listProducts(opts: { reveal: boolean } = { reveal: false }): Promise<{ items: SetupProduct[]; vaultError: string | null }> {
     const rows = (await this.db.execute(sql`
@@ -108,14 +111,13 @@ export class FormulaSetupService {
                         where s.product_id = p.product_id and s.sku_code is not null), '{}') as sku_codes,
              mc.material_id, mc.material_code, mc.material_name, mc.n as material_matches
         from packaging.product_master p
-        left join lateral (
-          select min(m.material_id::text) as material_id, min(m.material_code) as material_code,
+        left join (
+          select lower(btrim(m.material_code)) as code, min(m.material_id::text) as material_id, min(m.material_code) as material_code,
                  min(m.material_name) as material_name, count(*)::int as n
             from masterdata.material m
-           where p.product_code is not null and lower(btrim(m.material_code)) = lower(btrim(p.product_code))
-        ) mc on true
+           group by 1
+        ) mc on mc.code = lower(btrim(p.product_code))
        order by p.product_code nulls last
-       limit ${MAX_PRODUCTS}
     `)) as unknown as Array<{
       product_id: string; product_code: string | null; product_name: string | null; status: string | null;
       formula_id: string | null; sku_codes: string[]; material_id: string | null; material_code: string | null;

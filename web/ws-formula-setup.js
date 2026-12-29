@@ -8,7 +8,7 @@
  *       requests, a DIFFERENT owner approves. Shows the pending request and who may approve it.
  *     · Products and their formulas — which products have no formula, which wait for approval,
  *       which are production-ready; choose single chemical / blend per product (pre-filled from the
- *       catalogue's classification when it has one) and "Draft formula shells": Ruh drafts one
+ *       catalogue's classification when it has one) and "Draft formulas": Ruh drafts one
  *       Vault formula per product (a single chemical sealed at 100 % of its own material and sent
  *       for approval; a blend left as "recipe needed" for the Vault), each product linked to it.
  *     · Link formula… — set or replace one product's formula (audited, a reason is required).
@@ -118,7 +118,7 @@
     }).join('');
     var note = d.vaultError ? '<p class="t-cap" style="color:var(--amber);margin:0 0 var(--s-tight)">The Vault did not answer; formula codes are hidden until it does.</p>' : '';
     var draft = canWrite && counts.none ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px">' +
-      '<button type="button" class="btn p" id="fs-draft">Draft formula shells</button>' +
+      '<button type="button" class="btn p" id="fs-draft">Draft formulas</button>' +
       '<span class="t-cap">For each ticked product Ruh drafts one formula in the Vault. A single chemical is sealed at 100 % of its own material and sent for approval; a blend waits for its recipe in the Vault (“Recipes needed”).</span></div>' : '';
     var sheet = can('masterdata:floor_code:write') && can('masterdata:material:reveal')
       ? '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px"><button type="button" class="btn" id="fs-sheet">Download the recipe sheet</button>' +
@@ -166,6 +166,25 @@
     });
   }
 
+  /* The server takes at most 200 products in one request. Every product without a formula starts ticked, and
+   * the catalogue has about 4,100: one request for them all was refused ("Validation failed") until 3,900
+   * rows were unticked by hand. They go 200 at a time, one request after another. Never rejects: `stopped`
+   * is why it could not go on, with everything drafted before that in `results`. A product already
+   * drafted is answered, not drafted twice, so pressing again is safe. */
+  var DRAFT_AT_ONCE = 200;
+  async function sendDrafts(picks, onStep) {
+    var results = [];
+    for (var i = 0; i < picks.length; i += DRAFT_AT_ONCE) {
+      onStep(i);
+      var res;
+      try { res = await tunnel('/v1/formula-setup/shells', { method: 'POST', body: { products: picks.slice(i, i + DRAFT_AT_ONCE) } }); }
+      catch (e) { return { results: results, stopped: 'Can\'t connect.' }; }
+      if (res.status >= 400) return { results: results, stopped: err(res, 'The formulas could not be drafted.') };
+      results = results.concat((data(res) || {}).results || []);
+    }
+    return { results: results, stopped: null };
+  }
+
   function draftShells(V, btn) {
     var picks = [].filter.call(V.querySelectorAll('.fs-pick'), function (c) { return c.checked; }).map(function (c) {
       var id = c.getAttribute('data-id');
@@ -182,22 +201,24 @@
     var singles = picks.filter(function (p) { return p.kind === 'single_chemical'; }).length;
     var overrides = picks.filter(function (p) { return p.overrideCatalogue; }).length;
     raConfirm('Ruh drafts ' + picks.length + ' formula(s): ' + singles + ' single chemical(s) sealed at 100 % and sent for approval, ' + (picks.length - singles) + ' blend(s) waiting for a recipe in the Vault.' +
-      (overrides ? ' ' + overrides + ' of the single chemicals are blends in the sales catalogue — you are overriding it.' : ''), function () {
-      btn.disabled = true; btn.textContent = 'Drafting…';
-      tunnel('/v1/formula-setup/shells', { method: 'POST', body: { products: picks } }).then(function (res) {
-        btn.disabled = false; btn.textContent = 'Draft formula shells';
-        if (res.status >= 400) { toast(err(res, 'Could not draft. Try again.'), 'bad'); return; }
-        var out = (data(res) || {}).results || [];
+      (overrides ? ' ' + overrides + ' of the single chemicals are blends in the sales catalogue — you are overriding it.' : '') +
+      (picks.length > DRAFT_AT_ONCE ? ' They are drafted ' + DRAFT_AT_ONCE + ' at a time; keep this page open until it finishes.' : ''), function () {
+      btn.disabled = true;
+      sendDrafts(picks, function (done) { btn.textContent = picks.length > DRAFT_AT_ONCE ? 'Drafting… ' + done + ' of ' + picks.length : 'Drafting…'; }).then(function (run) {
+        btn.disabled = false; btn.textContent = 'Draft formulas';
+        var out = run.results;
         var ok = out.filter(function (r) { return r.outcome === 'created' || r.outcome === 'existing'; }).length;
         var bad = out.filter(function (r) { return r.outcome === 'error'; });
-        toast(ok + ' product(s) now have a formula' + (bad.length ? ' · ' + bad.length + ' need attention' : ''), bad.length ? 'bad' : 'good');
+        if (run.stopped && !out.length) { toast(run.stopped + ' Try again.', 'bad'); return; }
+        toast((run.stopped ? 'Stopped after ' + out.length + ' of ' + picks.length + '. ' + run.stopped + ' Press Draft formulas again for the rest. ' : '') +
+          ok + ' product(s) now have a formula' + (bad.length ? ' · ' + bad.length + ' need attention' : ''), run.stopped || bad.length ? 'bad' : 'good');
         if (bad.length) {
           openSheet({ tag: 'div', title: 'Some products need attention', cls: 'xp-wide', body: '<div style="overflow-x:auto"><table><thead><tr><th>Product</th><th>Why</th></tr></thead><tbody>' +
             bad.map(function (r) { return '<tr><td>' + mono(r.productCode || r.productId) + '</td><td>' + escHtml(r.error || '') + '</td></tr>'; }).join('') + '</tbody></table></div>' });
         }
-        loadView();
-      }).catch(function () { btn.disabled = false; btn.textContent = 'Draft formula shells'; toast('Can\'t connect. Try again.', 'bad'); });
-    }, { title: 'Draft formula shells', confirmLabel: 'Draft', tone: 'accent' });
+        if (st.nav === 'formulasetup') loadView(); // a long run may outlast the visit to this screen
+      });
+    }, { title: 'Draft formulas', confirmLabel: 'Draft', tone: 'accent' });
   }
 
   /** Set or replace one product's formula (audited; the server checks the formula exists). */
