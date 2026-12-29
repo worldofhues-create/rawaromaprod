@@ -901,6 +901,12 @@
     var card = document.querySelector('.ra-imp-card');
     if (card) { importWanted = false; card.scrollIntoView({ block: 'start' }); }
   }
+  /** What an import did, said over the screen: the list is drawn again with the new states, and the card that
+   *  showed the result goes with it. */
+  function importedWords(job) {
+    var w = (job && (job.written || job.counts)) || {}, n = (w.create || 0) + (w.update || 0);
+    return n ? n + (n === 1 ? ' row' : ' rows') + ' imported. Waiting for approval.' : 'Nothing new to import.';
+  }
   function importButton() {
     var b = h('button', { type: 'button', class: 'btn', id: 'recipe-import', style: 'display:none', onclick: function () {
       importWanted = true;
@@ -1706,7 +1712,7 @@
       // IMPORT-RP: the spreadsheet template for recipes (VAULT-SHEET: product and ingredient chosen from
       // lists, version, line, parts by weight). Drawn only when the Vault says this person may run it; sealed through the
       // same recipe import as the card below, and nothing of the file is kept with the import.
-      if (window.RaImportPanel) content.appendChild(RaImportPanel.card({ api: api, kinds: ['formulas'], title: 'Upload recipes from a spreadsheet', onCommitted: function () { screenRecipes(); } }));
+      if (window.RaImportPanel) content.appendChild(RaImportPanel.card({ api: api, kinds: ['formulas'], title: 'Upload recipes from a spreadsheet', onCommitted: function (job) { toast(importedWords(job)); screenRecipes(); } }));
       if (canSeal) content.appendChild(recipeUploadCard());
       if (importWanted) showImport();
     } catch (e) {

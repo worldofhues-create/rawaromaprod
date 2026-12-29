@@ -40,6 +40,8 @@ test('a formulator uploads a recipe from a sheet; it is sealed and sent for revi
   await card.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `e2e/.run/shots/vault-imports-${info.project.name}.png`, fullPage: false });
   await card.locator('[data-act="commit"]').click();
+  // The screen is drawn again after an import, the card with it: the person is told on top of that.
+  await expect(page.locator('.toast')).toHaveText('1 row imported. Waiting for approval.');
   await expect.poll(() => sql(`select v.status || ' ' || (select count(*) from formula.formula_ingredients i where i.formula_version_id=v.formula_version_id)
     from formula.formula_version v join formula.formula_master m on m.formula_id=v.formula_id where m.formula_code='${code}'`, 'vault'), { timeout: 20_000 }).toMatch(/^(REVIEW|VERSIONED) 1$/);
   // What the import kept: no cell, and not the ingredient's code.

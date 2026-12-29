@@ -74,7 +74,7 @@
       state = chip('n', 'Not set up');
       if (you.canRequest) action = '<button type="button" class="btn p" id="fs-ruh-request">Let Ruh draft formulas</button>';
     }
-    return '<div class="card" data-testid="ruh-card"><div class="card-hd"><h2>Let Ruh draft formulas</h2><span class="chip k">Two owners</span></div><div class="card-bd">' +
+    return '<div class="card" data-testid="ruh-card" style="margin-bottom:18px"><div class="card-hd"><h2>Let Ruh draft formulas</h2><span class="chip k">Two owners</span></div><div class="card-bd">' +
       '<p style="margin:0 0 10px;color:var(--ink-2)">Ruh (automation) drafts a Vault formula for every product. It never signs in, never sees anything but what it drafts, and can never approve: one person approves each formula in the Vault.</p>' +
       '<ol style="margin:0 0 12px;padding-left:20px;color:var(--ink-2)"><li><b>Owner 1</b> clicks <i>Let Ruh draft formulas</i>.</li><li><b>A different owner</b> opens this screen and clicks <i>Approve</i>.</li></ol>' +
       state + (you.note ? '<p class="t-cap" style="margin:8px 0 0">' + escHtml(you.note) + '</p>' : '') +
